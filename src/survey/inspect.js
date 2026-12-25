@@ -32,6 +32,11 @@ function facade(f,layer){
   const e=f.evidence,finish=e.finish
   const count=(n,label)=>number(n)+' '+label+(n===1?'':'s')
   let info=''
+  if(e.open){
+    const canopy=recordedWalls(f)?.canopy
+    if(canopy)return section('Shelter',style(layers.street,e),'<dl class="rows">'+
+      row('In photos',count(e.open,'open side'))+'</dl>'+streetPhotos(f,layer)+'<p>'+canopy.note+'</p>')
+  }
   if(e.walls){
     info+=row('In photos',count(e.walls,'wall')+(e.windows?' · '+count(e.windows,'window'):''))
   }
@@ -70,14 +75,14 @@ function streetPhotos(f,layer){
       (record.opposite?' The photos come from a neighbouring listing.':'')+
       ' Rear openings and paint colours are estimates.</p>')
   }
-  const source=record?.photo
+  const source=f.evidence.open?record?.canopy:record?.photo
   if(!source)return ''
   const {sequence,date,frames}=source
   const reference='KartaView '+sequence+' · '+(frames.length===1?'frame ':'frames ')+frames.join(', ')
   const when=new Date(date+'T00:00:00Z').toLocaleDateString('en-NZ',{
     day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
-  const note=layer==='street'?'<p>'+(f.evidence.windows?'Green':'Blue')+' lines mark photographed walls.'+
-    (f.evidence.windows?' Zoom in to see the window spans in white. Floors overlap in plan.':'')+'</p>':''
+  const note=layer!=='street'?'':record.canopy?'<p>Blue lines join the visible corner posts.</p>':'<p>'+(f.evidence.windows?'Green':'Blue')+' lines mark photographed walls.'+
+    (f.evidence.windows?' Zoom in to see the window spans in white. Floors overlap in plan.':'')+'</p>'
   return '<div class="source-photos"><span>'+when+'</span><span>'+reference+'</span></div>'+note
 }
 

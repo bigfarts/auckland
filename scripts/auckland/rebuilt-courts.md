@@ -1,15 +1,15 @@
 # Shared pavement at rebuilt homes
 
-Twenty-nine of the 78 [replacement sites](rebuilt.md) in this review had
+Thirty-one of the 78 [replacement sites](rebuilt.md) in this review had
 clearly identifiable shared drives, courts or entrance walks missing from
-the ground layer. They contain 109 mapped building ways and two inferred
-plans at Ayr Road. Some represent several dwellings. The 57 measured
-quadrilaterals cover 1,934 m² on 26 sheets, including about 1,899 m²
+the ground layer. They contain 121 mapped building ways and two inferred
+plans at Ayr Road. Some represent several dwellings. The 59 measured
+quadrilaterals cover 2,043 m² on 27 sheets, including about 1,987 m²
 outside existing approaches and mapped routes. Area is the union on
-each site, subtracting those
-routes at their modelled widths. It is an estimate of additional surface.
+each site, subtracting those routes at their modelled widths. It is an
+estimate of additional surface.
 
-At the time of measurement 18 modelled stair ends fell inside those
+At the time of measurement 21 modelled stair ends fell inside those
 surfaces. This count depends on inferred door positions and does not
 establish independent access to every dwelling. Current steps, footways,
 fences, gates, kerbs, driveways and vehicles keep their own placement and
@@ -47,18 +47,18 @@ estimates. Short grass or a parked vehicle can obscure the true material.
    registrations. Check the original 60 cm cells for low colour spread,
    sufficient brightness and green contamination. Require at least 90%
    neutral samples, no strong green, mean brightness at least 130 and a
-   90th percentile over 155. There were 5,362 distinct colour cells in the
+   90th percentile over 155. There were 5,661 distinct colour cells in the
    retained shapes. The same imagery was used to select and check them.
-3. The 1 m height checks count 1,928 of 1,930 cells within −28 to +42 cm
+3. The 1 m height checks count 2,040 of 2,042 cells within −28 to +42 cm
    of the ground. The other two lie at opposite edges of the Orchard Street
    drive, within 28 cm of the boundary and below 68 cm. The limit for such
    mixed cells is 4% per shape within 30 cm of the edge and below 75 cm.
    Reject adjacent ground cells differing by 30 cm or more.
-4. [Check](register-rebuilt-courts.mjs) 36,936 terrain samples including
+4. [Check](register-rebuilt-courts.mjs) 39,141 terrain samples including
    all sides and corners against active buildings, cut banks, grades,
    mapped zones, bridges and the actual kerb footprint. Trace each strip
    in both directions through live pedestrian collision and floor queries.
-   The accepted courses contain 13,140 samples with a maximum rise of
+   The accepted courses contain 14,628 samples with a maximum rise of
    15 cm between points. One walk at Don Oliver Lane uses the clear side
    of existing stair rails. The other checks follow the long centreline.
    A clear strip does not guarantee an unbroken walk to a public street.
@@ -67,6 +67,13 @@ estimates. Short grass or a parked vehicle can obscure the true material.
    elevations, plus nearby buildings, mapped ways, barriers and addresses.
    The canvas underlay and inferred border-plant clearance both read the
    same vertices. Registration is cached once on each affected sheet.
+
+At 88 and 90 Sylvan Crescent, the pale surface between the buildings
+spans 5.24–5.33 m across the middle 36 m. The two shoulders follow the
+successive rows of homes, overlapping the 2.87 m mapped driveway
+1424760524. They contribute 88 m² beyond the existing drive. The 299
+colour samples and 112 ground samples on these shoulders show no green
+or elevated areas. No additional crossing or route is implied.
 
 ## Replay
 

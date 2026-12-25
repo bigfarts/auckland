@@ -9,7 +9,7 @@ import {finishes} from '../src/survey/finishes.js'
 import {houseWalls} from '../src/auckland/architecture-house-wall-data.js'
 import {photographs,additionalWalls} from '../src/survey/photos.js'
 import {decodeEvidence,recordedWalls} from '../src/survey/evidence.js'
-import {footprint} from '../src/survey/geometry.js'
+import {footprint,interior} from '../src/survey/geometry.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 
 const root=new URL('../',import.meta.url)
@@ -42,7 +42,7 @@ observed.set(3744280,3)
 const finishesLeft=new Set([...houseWalls,...finishes].map(row=>row[0]))
 const references=new Set(photographs.map(q=>q[0]))
 assert.equal(references.size,photographs.length)
-for(const {id,pages,credit} of additionalWalls)if(pages||credit)references.add(id)
+for(const {id,pages,credit,canopy} of additionalWalls)if(pages||credit||canopy)references.add(id)
 for(const [id,stamp,,,,,,x,z,u,v] of wallTints){
   const direct=recordedWalls({id,stamp,evidence:{stamp}})
   assert.deepEqual(direct.lines[0],[x/10,z/10,u/10,v/10])
@@ -102,6 +102,19 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
     totals.interior+=q.valid
     totals.pairs+=q.pairs
     totals.walls+=q.walls
+    if(q.id===3744717){
+      const f=footprint(r,s),open=recordedWalls({...f,evidence:q})
+      assert.equal(q.open,2)
+      assert(!q.walls&&!q.windows&&!open.lines.length&&!open.glass.length)
+      assert(Math.abs(f.height-4.146)<.001)
+      assert.deepEqual(interior(f),[-8586.322,-1582.144])
+      assert.equal(open.canopy.sequence,3590517)
+      assert.deepEqual(open.canopy.frames,[118,119,120])
+      assert(!/[<>]/.test(open.canopy.note))
+      assert(open.canopy.spans.every(([x,z,u,v])=>Math.abs(Math.hypot(x-u,z-v)-5.02)<.002))
+      assert(references.delete(q.id))
+      assert.equal(recordedWalls({...f,evidence:{stamp:q.stamp+1}}),undefined)
+    }
     if(q.walls){
       const f={id:q.id,stamp:q.stamp,evidence:q}
       const record=recordedWalls(f)

@@ -1,6 +1,7 @@
 // The same driveway plans govern kerb cuts, walkways, parking and gates.
 // Store joint coverage and the material in the existing ground atlas.
 // Sealed street begins above 50 in R. Industrial hardstands start at 59 in B.
+import {drivePitch,driveBlue} from './streetscape-drive-finish.js'
 import {sealDistance} from './road-footprint.js'
 import {hash,noise} from './world.js'
 import {pocketMargins} from './streetscape-pockets.js'
@@ -116,9 +117,8 @@ export function trackInfill(g,{x,z,p,w},centre,region){
 // Follow the surveyed path right through bends in shared drives. Give
 // the whole way one mix and joint spacing. The public walk is laid last.
 export function mappedAccess(g,{x,z,p,w,id,flags},sealed=false,finish=null){
-  const stone=(flags>>10&3)===1
-  const pitch=finish?.setts ? .231 : 2.78+noise(id,48)*.83,half=w*.5
-  const blue=finish?.blue??(sealed?48:!stone&&noise(id,107)<.231?18:8)
+  const pitch=drivePitch(id,finish),half=w*.5
+  const blue=driveBlue(id,flags,sealed,finish)
   const ink=finish?.ink||0
   const colour=wear=>'rgb('+Math.round(ink+wear*(1-ink/43))+',219,'+blue+')'
   g.save()

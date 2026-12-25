@@ -1,6 +1,7 @@
 // Detail, medium and outlook use the same decision. The original two-bit
 // group and way type must still match. Keep parking aisles and elevated or
 // underground routes separate from the private surfaces here.
+import {noise} from './world-math.js'
 import data,{count} from './streetscape-drive-data.js'
 
 const styles=[
@@ -51,3 +52,9 @@ export function driveFinish(id,k,flags,aisle){
   }
   return null
 }
+
+// The narrow mapped line and a measured shoulder are one continuous
+// slab. Estimate colour and transverse joints once from the same way.
+export const drivePitch=(id,finish)=>finish?.setts ? .231 : 2.78+noise(id,48)*.83
+export const driveBlue=(id,flags,sealed,finish)=>
+  finish?.blue??(sealed?48:(flags>>10&3)!==1&&noise(id,107)<.231?18:8)

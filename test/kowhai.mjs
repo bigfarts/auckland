@@ -6,7 +6,8 @@ import {district} from './district.mjs'
 import {districtHeights} from './district-heights.mjs'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {registeredBuildings} from '../src/auckland/architecture-registration.js'
-import {gardens,kowhaiID,leafCoords,kowhaiPoint,shell,floor} from '../src/auckland/architecture-kowhai-plan.js'
+import {gardens,kowhaiID,kowhaiPoint,shell,floor,terrace,kowhaiFloor} from '../src/auckland/architecture-kowhai-plan.js'
+import {kowhaiPlants} from '../src/auckland/architecture-kowhai-grounds.js'
 import {insideArcade} from '../src/auckland/architecture-walk.js'
 import {publicFloor} from '../src/auckland/architecture-public-walk.js'
 import {footprint} from '../src/survey/geometry.js'
@@ -120,6 +121,22 @@ for(const q of paths){
   }
 }
 assert(walkway.length>=8050&&interior.length>=320)
+const apron=walkway.flatMap(([x,z])=>{
+  const y=kowhaiFloor(x,z,world)
+  return y<floor?[[x,z,y]]:[]
+})
+assert(apron.length>400)
+let planted=0
+kowhaiPlants(D,(b,[x,z],soil,form,h,r)=>{
+  assert(Math.abs(soil-.059-publicFloor(x,z,world))<.001)
+  assert(h<.62&&r<.43)
+  for(const [X,Z] of walkway)assert(Math.hypot(X-x,Z-z)>r+.253)
+  planted++
+})
+assert(planted>=26)
+const absent={at:()=>original}
+assert.equal(kowhaiFloor(...kowhaiPoint([0,7]),absent),undefined)
+kowhaiPlants({...D,region:absent},()=>assert.fail())
 for(const x of [-4,-2,3,4])assert(world.blocked(...kowhaiPoint([x,4.16]),.81,
   m=>!insideArcade(m,...kowhaiPoint([x,4.16]),.81,world)))
 
@@ -171,18 +188,43 @@ for(let tier=0;tier<=3;tier++){
     if(pavilion){
       assert(Math.abs(aperture(b,3)-2.152)<.012)
       assert(Math.abs(aperture(b,8)-2.062)<.012)
+      // Shared thresholds and walking surface. Check contact above
+      // both terrain grids as well as the outdoor circulation.
+      for(const [a,c,d] of terrace){
+        for(let j=0;j<=23;j++)for(let k=0;k+j<=23;k++){
+          const [u,y,v]=a.map((t,i)=>t+(c[i]-t)*j/23+(d[i]-t)*k/23)
+          const [x,z]=kowhaiPoint([u,v])
+          assert(Math.abs(publicFloor(x,z,world)-y)<.001)
+          assert(groundAt(b,x,z)+.132+.013<y)
+        }
+      }
+      for(const [x,z,y] of apron){
+        const hits=[]
+        trace(x,z,(id,h)=>hits.push(h))
+        assert(hits.some(h=>Math.abs(h-y)<.001))
+        assert(!hits.some(h=>h>y+.024&&h<y+2.091))
+      }
       for(const [x,z] of interior){
         const hits=[]
         trace(x,z,(id,y)=>hits.push(y))
         assert(hits.some(h=>Math.abs(h-floor)<.001))
-        assert(!hits.some(h=>h>floor+.084&&h<floor+2.093))
+        assert(!hits.some(h=>h>floor+.024&&h<floor+2.093))
         assert(groundAt(b,x,z)+.132<floor)
       }
     }
     const {parts,solids,labels}=b.finish()
     assert.equal(labels.length,0)
     if(pavilion){
-      assert(solids.length>=32)
+      assert.equal(solids.length,tier<2?46:32)
+      const chairs=solids.filter(q=>Math.abs(q[2]-.2395)<.0001)
+      const tables=solids.filter(q=>Math.abs(q[2]-.346)<.0001)
+      assert.equal(chairs.length,tier<2?10:0)
+      assert.equal(tables.length,tier<2?4:0)
+      for(const [x,z,w] of [...tables,...chairs]){
+        const y=publicFloor(x,z,world),hits=[]
+        trace(x,z,(material,h)=>hits.push(h))
+        assert(y<floor&&hits.some(h=>Math.abs(h-y-(w>.3?.749:.461))<.008))
+      }
       assert.equal(parts.find(q=>q.id==='screenGlass').i.length/6,17)
     }else{
       // The apartment windows are estimates. Keep both high bays and
@@ -214,4 +256,4 @@ for(let tier=0;tier<=3;tier++){
     console.log(tier,k,e.length,e.filter(Number.isFinite).length,median,p95,e.filter(q=>q>.3).length)
   }
 }
-console.log({walkway:walkway.length,interior:interior.length,totals})
+console.log({walkway:walkway.length,interior:interior.length,apron:apron.length,planted,totals})

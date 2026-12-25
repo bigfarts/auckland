@@ -6,12 +6,13 @@ import {homeFurnishings} from './auckland/architecture-interiors.js'
 import {backend} from './webgpu/backend.js'
 import {rendererFor} from './render.js'
 import {materials} from './materials.js'
+import {requestedQuality} from './starting-view.js'
 import {controls} from './control.js'
 
 const opts=new URLSearchParams(location.search)
 const mark=name=>{if(opts.has('debug'))performance.mark('walk/'+name)}
 const canvas=document.getElementById('walk')
-const quality=['0','1','2'].includes(opts.get('q'))?+opts.get('q'):matchMedia('(pointer:coarse)').matches?0:1
+const quality=requestedQuality(opts)
 // The browser does not know how many source imports remain. Leave
 // the track indeterminate until the first measured loading event.
 let completed=0

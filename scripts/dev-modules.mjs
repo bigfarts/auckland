@@ -17,7 +17,13 @@ async function graph(root){
   })
   try{
     const {output}=await build.generate({
-      format:'es',entryFileNames:'[name].js',chunkFileNames:'s-[hash].js',sourcemap:true
+      format:'es',entryFileNames:'[name].js',chunkFileNames:'s-[hash].js',sourcemap:true,
+      // Shared survey tables made a single 15 MB response. On a cold
+      // visit Chrome fetched it once per worker. Keep each table group
+      // cacheable and preserve which entries consume each group.
+      codeSplitting:{groups:[{
+        name:'tables',test:/-data\.js$/,minShareCount:2,entriesAware:true,maxSize:3200000
+      }]}
     })
     const result=new Map()
     for(const part of output){

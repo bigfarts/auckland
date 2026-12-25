@@ -57,7 +57,7 @@ for(const [key,page] of Object.entries(pages)){
     }
   }
 }
-assert.deepEqual([checked,plans.length,houses,parts],[29,29,111,57])
+assert.deepEqual([checked,plans.length,houses,parts],[31,31,123,59])
 
 // At a join the entire gap must disappear while the original road,
 // private walk or sidewalk still supplies its own geometry and finish.
@@ -78,6 +78,27 @@ for(const [key,id,type,x,z] of [
   assert(lines.some(p=>nearSegment(u,v,p.ax,p.az,p.bx,p.bz)<p.half**2),type)
   assert(rebuiltCourts(s).some(q=>q.id===id&&within(q.p,x,z)),type)
 }
+
+// Both sides of the Sylvan Crescent drive have independently observed
+// shoulders. Leave the mapped route at its surveyed width and test the
+// join over the middle 35 m, allowing the original lane to retain priority.
+const sylvan=get('-8_0'),way=1424760524
+const lane=sylvan.r.find(r=>r[0]===way)
+assert.deepEqual(lane.slice(1,3),[21,287])
+const pair=rebuiltCourts(sylvan)
+assert.equal(pair.length,2)
+const [a,b,c,d]=lane[7].map(t=>t*.05),len=Math.hypot(c-a,d-b)
+const tx=(c-a)/len,tz=(d-b)/len
+for(let station=1.4;station<=36.4;station+=.25){
+  const painted=side=>pair.some(q=>within(q.p,a+tx*station+tz*side,b+tz*station-tx*side))
+  for(const side of [-1,1]){
+    assert(painted(1.4*side))
+    assert(!painted(.96*side))
+    assert(!painted(3.18*side))
+  }
+}
+const widened=sylvan.r.map(r=>r===lane?[r[0],21,322,...r.slice(3)]:r)
+assert.deepEqual(rebuiltCourts({...sylvan,r:widened}),[])
 
 // Check both mapped and inferred replacement plans on the shared walk.
 const ayr=get('9_5')

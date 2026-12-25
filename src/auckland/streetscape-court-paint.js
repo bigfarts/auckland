@@ -2,7 +2,7 @@
 // FIBA rule 2, and FIVB section 1. The measured frame takes precedence
 // where school, youth and half-court dimensions differ.
 import {greenAprons} from './streetscape-green-aprons.js'
-import {courts,greenAttachment,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,playingSize} from './streetscape-courts.js'
+import {courts,greenAttachment,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,PAINT_ONLY,playingSize} from './streetscape-courts.js'
 
 const pi=Math.PI
 function style(colour,ink=0){
@@ -37,7 +37,7 @@ function tennis(g,q){
   })
 }
 function netball(g,q){
-  boundary(g,q,NETBALL,!!(q.kind&(BASKET|TENNIS)),(l,w,line,arc)=>{
+  boundary(g,q,NETBALL,!(q.kind&PAINT_ONLY)&&!!(q.kind&(BASKET|TENNIS)),(l,w,line,arc)=>{
     const ratio=Math.min(l/15.25,w/7.625)
     arc(0,0,.45*ratio)
     for(const sign of [-1,1]){
@@ -101,6 +101,34 @@ function bowlingGreen(g,q){
   }
 }
 
+// Two antialiased rectangles that just touch can leave 25% of the
+// underlying lawn mask in a pixel. Back the shared edges first. Each
+// narrow strip stays entirely inside the two measured rectangles.
+function layApron(g,q,pieces){
+  const l=Math.round(q.length*100),w=Math.round(q.width*100)
+  const areas=[...pieces,[-l/2,-w/2,l,w]]
+  for(let i=0;i<pieces.length;i++){
+    const [u,v,a,c,ink]=pieces[i]
+    g.fillStyle=ink
+    for(let j=i+1;j<areas.length;j++){
+      const [x,z,h,k]=areas[j]
+      const left=Math.max(x,u),top=Math.max(z,v)
+      const dx=Math.min(x+h,u+a)-left,dz=Math.min(z+k,v+c)-top
+      if(!dx&&dz>0){
+        const d=Math.min(32,a,h)
+        g.fillRect((left-d)*.01,top*.01,d*.02,dz*.01)
+      }else if(!dz&&dx>0){
+        const d=Math.min(32,c,k)
+        g.fillRect(left*.01,(top-d)*.01,dx*.01,d*.02)
+      }
+    }
+  }
+  for(const [x,z,l,w,mask] of pieces){
+    g.fillStyle=mask
+    g.fillRect(x*.01,z*.01,l*.01,w*.01)
+  }
+}
+
 export function sportPaving(g,b,pad){
   const list=[...courts(b.region,b.cx,b.cz,b.size*.5+pad,true)]
   if(!list.length)return
@@ -115,10 +143,7 @@ export function sportPaving(g,b,pad){
     g.transform(q.tx,q.tz,-q.tz,q.tx,q.x,q.z)
     if(q.ink){
       if(pass)bowlingGreen(g,q)
-      else for(const [x,z,l,w,mask] of apron){
-        g.fillStyle=mask
-        g.fillRect(x*.01,z*.01,l*.01,w*.01)
-      }
+      else layApron(g,q,apron)
       g.restore()
       continue
     }
@@ -126,7 +151,12 @@ export function sportPaving(g,b,pad){
     if(!pass)g.fillRect(-q.left,-q.back,q.left+q.right,q.back+q.front)
     else{
       g.fillRect(-q.length*.5,-q.width*.5,q.length,q.width)
-      if(q.kind&TENNIS)tennis(g,q)
+      if(q.tennisShift){
+        g.save()
+        g.transform(1,0,0,1,0,q.tennisShift)
+        tennis(g,q)
+        g.restore()
+      }else if(q.kind&TENNIS)tennis(g,q)
       if(q.kind&BASKET)basketball(g,q)
       if(q.kind&NETBALL)netball(g,q)
       if(q.kind&VOLLEY)volleyball(g,q)

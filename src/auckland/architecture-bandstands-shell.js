@@ -2,12 +2,14 @@ import {library,profile} from './architecture-albany-plan.js'
 import {tram,gable,cover} from './architecture-tram-plan.js'
 // Signed historical roof pages. A mismatched or already-claimed range
 // must retain its own envelope, without adding a second one above it.
+import {gardenShelters,shelterShape} from './architecture-park-shelter-plan.js'
 import {pergola} from './architecture-pergola-plan.js'
 import {frame} from './architecture-frame.js'
 import {shapeHash} from './architecture-clearance.js'
 import {domain,zoo,cornwall,stage,portals,fanPoint,stageHeight,bandRing} from './architecture-bandstands-plan.js'
 
 const spans={
+  '-8_-2':[226322,297504,199391,62,3141005483,gardenShelters[0]],
   '-4_-13':[77131,101391,72267,160,2878214057,library],
   '1_0':[71313,93993,58498,305,1240478350,domain],
   '-3_0':[118354,156414,112257,102,516909746,zoo],
@@ -47,6 +49,25 @@ function vineTunnel(b){
   }
 }
 
+function gardenShell(s,{face,box,line}){
+  const {corners,posts,beams,slats}=shelterShape(s)
+  const {peak,run,colour:c,post,deck,pad:[left,right,r]}=s
+  box((right+left)/2,deck-.34,0,right-left,.34,r*2,c.stone)
+  for(let j=0;j<4;j++){
+    const a=corners[j],b=corners[(j+1)%4]
+    face(c.sheet,a,b,[0,peak,0],null,25)
+    line(a,b,.175,c.rail,.09)
+  }
+  line([0,peak,0],[0,s.spire,0],.072,c.wood)
+  for(const [u,v,h,w] of posts){
+    box(u,deck,v,w,s.cap-deck,w,c.pier)
+    const top=u>post?h:s.eave
+    box(u,s.cap,v,.44,top-s.cap,.44,c.light)
+  }
+  for(const u of beams)box(u,run.top-.397,0,.21,.197,2*post+.6,c.wood)
+  for(const v of slats)box((post+run.end)*.5,run.top-.2,v,run.end-post,.2,.12,c.wood,c.wood,true)
+}
+
 export function stageShell(b,s,packed=false){
   if(s===pergola)return vineTunnel(b)
   if(s===tram)return shelterShell(b)
@@ -55,6 +76,7 @@ export function stageShell(b,s,packed=false){
   const [x,z]=s.axis
   b.cell(x,z)
   const {face,line,box}=frame(b,s.axis,0)
+  if(s.kind==='gardenShelter')return gardenShell(s,{face,box,line})
   if(s===stage){
     const {left:l,right:r,front:v,back:a}=s
     box((l+r)/2,s.deck-1.12,(a+v)/2,r-l,1.12,v-a,0x817b76)

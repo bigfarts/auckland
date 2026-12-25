@@ -47,7 +47,15 @@ def colour(native, f, trace):
         assert 0 <= red <= 17 and 0 <= light <= 21 and 0 <= blue <= 10
         ink = f"rgb({10+red},{190+light},{242+blue})"
     else:
-        ink = {"red": "#00e81c", "grey": "#00e810", "slab": "#00e808"}[style]
+        # R8 is the paved end of the turf palette. Keep the same
+        # material family when a filtered sample straddles the join.
+        light = round((g-100)/6)
+        warmth = round((r-b-3)/7)
+        assert 0 <= light <= 21 and 0 <= warmth <= 10
+        mid = 100 + light*6
+        decoded = np.array([mid+warmth*3.5, mid, mid-3-warmth*3.5])
+        assert np.max(abs(decoded-[r, g, b])) <= 6
+        ink = f"rgb(8,{190+light},{242+warmth})"
     print(style, "exposed stations", seen.sum(), "/", len(seen), "median", r, g, b)
     return ink
 

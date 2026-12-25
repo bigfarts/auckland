@@ -16,7 +16,7 @@ import {forest} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const stats={hosts:0,roofs:0,posts:0,triangles:[0,0,0],removed:0}
-const footprints=[],pins=[]
+const footprints=[],pins=[],plateLift=.132
 const roads=r=>!(r.flags&6)&&(r.k<=17||r.k===21)
 const local=(r,x,z)=>[(x-r.x)*Math.cos(r.angle)-(z-r.z)*Math.sin(r.angle),
   (x-r.x)*Math.sin(r.angle)+(z-r.z)*Math.cos(r.angle)]
@@ -49,6 +49,22 @@ function exercise(q,plan,level){
       stats.posts++
     }
   }
+  // Find the actual underside of each 86 × 88 mm post. The ground
+  // tile and the furniture can be at different levels during streaming.
+  const transition=Object.assign(Object.create(b),{level:b.level?0:1})
+  const points=b.batches.get('metal').p
+  for(const [a,c] of b.obstacles){
+    let low=Infinity
+    for(let j=0;j<points.length;j+=3){
+      const x=b.ox+points[j],z=b.oz+points[j+2]
+      if(Math.abs(Math.hypot(x-a,z-c)-Math.hypot(.043,.044))<1e-5)
+        low=Math.min(low,points[j+1])
+    }
+    for(const t of [b,transition]){
+      assert(low-groundAt(t,a,c)-plateLift<-.05)
+      assert(r.eave-groundAt(t,a,c)>1.85)
+    }
+  }
   let high=0,sheet=0
   for(const {p,n,i} of b.batches.values()){
     assert(p.every(Number.isFinite))
@@ -60,12 +76,12 @@ function exercise(q,plan,level){
         // parts of the apron have a slightly different ground slope.
         const [u,v]=local(r,b.ox+p[j],b.oz+p[j+2])
         if(Math.abs(Math.abs(u)-r.l)<1e-5&&Math.abs(Math.abs(v)-r.w)<1e-5&&
-          Math.abs(p[j+1]-(eave+(v>0?rise:0))*.01)<1e-5)sheet++
+          Math.abs(p[j+1]-plateLift-(eave+(v>0?rise:0))*.01)<1e-5)sheet++
       }
       assert(Math.abs(Math.hypot(n[j],n[j+1],n[j+2])-1)<1e-5)
     }
   }
-  assert(Math.abs(high-(eave+rise)*.01)<.08)
+  assert(Math.abs(high-plateLift-(eave+rise)*.01)<.08)
   if(form===2)assert.equal(sheet,4)
   if(r.l>4){
     assert(r.feet.length>=10)

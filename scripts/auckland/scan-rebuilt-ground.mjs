@@ -1,5 +1,7 @@
 // Extract the active buildings and obstacles at each completed replacement.
 // Every position in the evidence packet is in sheet-local metres.
+import {readFileSync} from 'node:fs'
+import {driveFinish} from '../../src/auckland/streetscape-drive-finish.js'
 import {district} from '../../test/district.mjs'
 import {District} from '../../src/auckland/batch.js'
 import {rebuiltPages} from '../../src/auckland/architecture-rebuilt-data.js'
@@ -17,15 +19,40 @@ import {measuredStems} from '../../src/auckland/vegetation-measured.js'
 import {pathBounds} from '../../src/auckland/world-math.js'
 import {loadingStrips} from '../../src/auckland/streetscape-loading.js'
 import {marginQuads} from '../../src/auckland/access-surface.js'
-import {houseCourts,innerCourts,stepLinks,sharedAprons} from '../../src/auckland/streetscape-house-courts.js'
+import {rebuiltCourts,houseCourts,innerCourts,stepLinks,sharedAprons} from '../../src/auckland/streetscape-house-courts.js'
 import {parkingSurface} from '../../src/auckland/parking-surface.js'
 
 const {get,world:w,area}=district()
-for(const [key,page] of Object.entries(rebuiltPages)){
+// The optional input contains already measured strips beside mapped
+// drives. Keep their neighbouring replacement terraces out of this pass.
+const drives=process.argv[2]&&JSON.parse(readFileSync(process.argv[2]))
+function* sites(s,key,page){
+  if(!drives){
+    for(const [,rows] of page.slice(2))yield {rows,rect:rows.map(r=>pathBounds(r[1],.1))}
+    return
+  }
+  const reserved=new Set()
+  for(const [,rows] of rebuiltPages[key]?.slice(2)||[])for(const r of rows)reserved.add(r[0])
+  for(const [way,paving] of page){
+    const lane=s.r.filter(r=>r[0]===way)
+    if(lane.length!==1)continue
+    const [r]=lane
+    if(r[1]!==21||r[2]!==287||r[4]&6||r[4]>>10&3||parkingSurface(s).aisles[s.r.indexOf(r)])continue
+    const finish=driveFinish(way,21,r[4],false)
+    if(finish&&finish.mask!=='#00db08')continue
+    const box=pathBounds(paving.flat(),.1)
+    const rows=s.b.filter(r=>{
+      const p=pathBounds(r[1],.1)
+      return p.a<box.c+14&&p.c>box.a-14&&p.b<box.d+14&&p.d>box.b-14
+    })
+    if(rows.some(r=>reserved.has(r[0]))||!rows.some(r=>r[6]===1||r[6]===2))continue
+    yield {way,rows,rect:[box]}
+  }
+}
+for(const [key,page] of Object.entries(drives||rebuiltPages)){
   const s=get(key),{x:X,z:Z}=s
-  for(const [,rows] of page.slice(2)){
+  for(const {way,rows,rect} of sites(s,key,page)){
     const ids=rows.map(r=>r[0])
-    const rect=rows.map(r=>pathBounds(r[1],.1))
     const centre=(a,c)=>(Math.min(...rect.map(p=>p[a]))+Math.max(...rect.map(p=>p[c])))*.5
     const cx=centre('a','c')+X,cz=centre('b','d')+Z
     const radius=24+Math.max(...rect.map(p=>Math.max(cx-X-p.a,p.c-cx+X,cz-Z-p.b,p.d-cz+Z)))
@@ -38,12 +65,13 @@ for(const [key,page] of Object.entries(rebuiltPages)){
     for(const m of w.houses(cx,cz,radius+15,true)){
       walls.push([m.id,local(m.r[1].map((v,i)=>v*.1+(i%2?m.s.z:m.s.x)))])
       if(!ids.includes(m.id))continue
+      if(way&&m.s!==s)continue
       const q=frontagePlan(b,m)
       const f=q?.f||frontage(b,m),st=f&&stepPlan(w,m,f)
       const e=st?.e
       const toe=st&&!st.turn&&!st.flights?st.depth+st.count*st.run:0
       const anchor=toe?[e.cx+e.nz*st.x+e.nx*toe-X,e.cz-e.nx*st.x+e.nz*toe-Z,e.nx,e.nz]:null
-      entries.push([m.id,anchor,q?.paths?.length,!!(q?.yard||q?.observed),q?.road?.name])
+      entries.push([m.id,anchor,q?.paths?.length,!!(q?.yard||q?.observed),q?.road?.name,...(way?[m.r[6]]:[])])
     }
     if(ids.length!==entries.length)throw Error('Changed group '+ids[0])
     for(const r of w.segments(cx,cz,radius+12)){
@@ -73,7 +101,7 @@ for(const [key,page] of Object.entries(rebuiltPages)){
     }
     marginQuads(b,3,(...pts)=>margins.push(local(pts)))
     // Exclude prior residential registrations while allowing this pass to replay.
-    for(const layer of [houseCourts,innerCourts,stepLinks,sharedAprons,loadingStrips])
+    for(const layer of [houseCourts,innerCourts,stepLinks,sharedAprons,loadingStrips,...(way?[rebuiltCourts]:[])])
       for(const q of layer(s))if(q.a<cx-X+radius&&q.c>cx-X-radius&&q.b<cz-Z+radius&&q.d>cz-Z-radius)
         margins.push(q.p)
     const inRange=p=>{
@@ -87,7 +115,7 @@ for(const [key,page] of Object.entries(rebuiltPages)){
     }
     for(const [,,p] of parkingSurface(s).sites)if(inRange(p))margins.push(p.map(v=>v*.1))
     for(const [k,,p] of s.a)if(k!==1&&k!==2&&k!==16&&inRange(p))margins.push(p.map(v=>v*.1))
-    const output={key,ids,entries,centre:[cx-X,cz-Z],radius,walls,paths,lanes,lots,trees,obstacles,margins}
+    const output={key,way,ids,entries,centre:[cx-X,cz-Z],radius,walls,paths,lanes,lots,trees,obstacles,margins}
     console.log(JSON.stringify(output,(k,v)=>typeof v==='number'?+v.toFixed(4):v))
   }
 }

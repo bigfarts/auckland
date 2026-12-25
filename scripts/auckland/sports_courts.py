@@ -18,6 +18,7 @@ from collections import Counter,defaultdict
 
 from common import E,N,SPAN,Path,math,np,shp,gzip,json,localize,store
 from sample import gather,lookup
+from tennis_frames import register
 
 TENNIS,NETBALL,BASKET,VOLLEY=1,2,4,8
 SINGLE,JOINT=16,32
@@ -179,6 +180,7 @@ def output(data):
         edge=sum(v<<(n*4) for n,v in enumerate(limits))
         pages[i,j].extend(struct.pack('<I5H2BH',ident,round((x-i*SPAN)*40),round((z-j*SPAN)*40),
             round(l*100),round(w*100),round(rot*65536/math.tau)%65536,kind,colour,edge))
+    register(pages)
     print('outdoor courts',len(records),'sheets',len(pages),'kinds',dict(Counter(r[6] for r in records)))
     print('colours',dict(Counter(r[7] for r in records)))
     result={str(i*32768+j):base64.b64encode(b).decode() for (i,j),b in sorted(pages.items())}

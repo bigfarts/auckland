@@ -1,18 +1,31 @@
 // Vite and the portable viewer start main.js directly.
 async function launch(){
   await import('./source-connection.js').then(m=>m.prepareModules()).catch(()=>{})
-  let release
+  let release,discard,failed=false
   try{
     const [{reserveDevice},{hosted,prepareSurvey}]=await Promise.all([
       import('./webgpu/device.js'),import('./auckland/published.js')
     ])
-    if(hosted()){
+    const onPages=hosted()
+    const opts=new URLSearchParams(location.search)
+    if(onPages){
       release=await reserveDevice()
       const packets=import('./auckland/packet-reader.js').catch(()=>null)
-      prepareSurvey(new URLSearchParams(location.search),packets)
+      prepareSurvey(opts,packets)
     }
-    await import('./main.js')
+    const entry=import('./main.js')
+    // The material reader has a small, independent graph. Start decoding
+    // while the native street modules arrive. Both imports use the same URL
+    // and module map, even when the full entry finishes first.
+    if(onPages&&!navigator.connection?.saveData){
+      import('./materials.js').then(m=>{
+        if(!failed)discard=m.prepareMaterials(opts)
+      }).catch(()=>{}) // A failed static dependency is reported by entry.
+    }
+    await entry
   }catch(error){
+    failed=true
+    discard?.()
     const message=error.unavailable?error.message:'The viewer could not finish loading. Check your connection.'
     window.dispatchEvent(new CustomEvent('walk-load-failure',{detail:{message,retry:!error.unavailable}}))
   }finally{release?.()}

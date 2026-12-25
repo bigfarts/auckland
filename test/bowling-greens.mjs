@@ -20,6 +20,38 @@ for(const text of Object.values(others)){
 }
 
 const stats={sheets:0,pitches:0,area:0,mottled:0,banks:0,aprons:0,probes:0,boundarySamples:0,mesh:[0,0,0],low:0,high:0}
+const joins=new Set()
+function checkJoins(q,pieces,bridges){
+  // Match each undercoat to one entire shared edge, including the small
+  // T joints. Verify that it stays under the union, and that the two
+  // colours can blend without passing through a court-line material.
+  const areas=pieces.map(([x,z,l,w,ink])=>[x*.01,z*.01,l*.01,w*.01,ink])
+  areas.push([-q.left,-q.back,q.length,q.width,q.ink])
+  const near=(x,z)=>Math.abs(x-z)<1e-6
+  const rgb=s=>s.match(/\d+/g).map(Number)
+  let count=0
+  for(const [i,[x,z,l,w,ink]] of areas.entries())for(let j=i+1;j<areas.length;j++){
+    const [a,c,h,k,other]=areas[j]
+    const left=Math.max(a,x),top=Math.max(z,c)
+    const r=Math.min(a+h,x+l),d=Math.min(c+k,z+w)
+    if(r-left<-.0001||d-top<-.0001||near(r,left)===near(d,top))continue
+    const u=near(left,r)?0.32:0,v=near(top,d)?0.32:0
+    assert(l>=u&&h>=u&&w>=v&&k>=v)
+    assert(bridges.some(([style,m,n,s,t])=>style===ink&&near(m,left-u)&&near(n,top-v)&&
+      near(m+s,r+u)&&near(n+t,d+v)))
+    const A=rgb(ink),B=rgb(other)
+    for(let index=0;index<=32;index++){
+      const [red,green,blue]=A.map((a,i)=>a+(B[i]-a)*index/32)
+      const family=(blue-72)/16
+      assert(red>.028*255&&red<.184*255&&green>.739*255&&green<.835*255)
+      assert(family>10.58&&family<11.32)
+    }
+    joins.add(q.id+':'+i+'-'+j)
+    count++
+  }
+  assert.equal(bridges.length,count)
+}
+
 function painted(q,b,sides){
   // Use the normal painting order. A streamed block receives the
   // complete shape in its own transform, even near a sheet boundary.
@@ -35,7 +67,9 @@ function painted(q,b,sides){
     stroke(){assert(!active)}
   }
   sportPaving(brush,b,2)
-  for(const [x,z,l,w,ink] of greenAprons[q.id]?.[5]||[])
+  const pieces=greenAprons[q.id]?.[5]||[]
+  checkJoins(q,pieces,calls.splice(0,calls.length-pieces.length-1-sides.length))
+  for(const [x,z,l,w,ink] of pieces)
     assert.deepEqual(calls.shift(),[ink,x*.01,z*.01,l*.01,w*.01])
   assert.deepEqual(calls.shift(),[q.ink,-q.left,-q.back,q.length,q.width])
   for(const side of sides){
@@ -58,11 +92,8 @@ function apron(q,sides){
   for(const [u,v,l,w,ink] of pieces){
     stats.aprons++
     assert(l>0&&w>0)
-    if(ink.startsWith('#'))assert(['#00e808','#00e810','#00e81c'].includes(ink))
-    else{
-      const [r,g,b]=ink.match(/\d+/g).map(Number)
-      assert(r>=10&&r<=27&&g>=190&&g<=211&&b>=242&&b<=252)
-    }
+    const [r,g,b]=ink.match(/\d+/g).map(Number)
+    assert((r===8||r>=10&&r<=27)&&g>=190&&g<=211&&b>=242&&b<=252)
     for(const a of [u,u+l])for(const c of [v,v+w]){
       const [x,z]=courtPosition(q,.01*a,.01*c)
       assert(Math.max(Math.abs(q.x-x),Math.abs(q.z-z))<33)
@@ -199,6 +230,7 @@ for(const [code,text] of Object.entries(greens)){
     for(const level of [0,1,2])banks(q,level)
   }
 }
+stats.joins=joins.size
 stats.area=Math.round(stats.area)
 stats.pigments=inks.size
 console.log(stats)
@@ -207,6 +239,7 @@ assert.equal(stats.pitches,69)
 assert.equal(stats.mottled,23)
 assert.equal(stats.banks,246)
 assert.equal(stats.aprons,19)
+assert.equal(stats.joins,25)
 assert.equal(surveyed.size,2)
 assert.equal(surveyed.size,Object.keys(greenCaps).length)
 assert(stats.probes>48000)

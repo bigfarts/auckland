@@ -5,6 +5,7 @@ import {tramShelter} from './architecture-tram.js'
 // Public performance shelters. The sets of risers and the footprints of
 // the central slab and exposed posts are identical at every streamed LOD.
 import {pergola} from './architecture-pergola-plan.js'
+import {gardenShelter} from './architecture-park-shelter.js'
 import {coveredWalk} from './architecture-pergola.js'
 import {shade} from '../mesh.js'
 import {turn,oval} from './vegetation-turned.js'
@@ -433,6 +434,7 @@ export function parkStage(b,r){
   if(!s)return false
   const [x,z,a]=s.axis
   b.at(x,0,z,-a,()=>{
+    if(s.kind==='gardenShelter')return gardenShelter(b,s)
     if(s===tram)return tramShelter(b,r)
     if(s===library)return memorialLibrary(b)
     if(s===pergola)return coveredWalk(b)

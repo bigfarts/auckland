@@ -2,6 +2,7 @@ import {library,libraryFloor,libraryVolumes} from './architecture-albany-plan.js
 import {tram,tramApproach,shelterFloor,shelterVolumes} from './architecture-tram-plan.js'
 // Measured outdoor stages. The first bay (+v) contains the entrance.
 // All roof and deck levels in metres NZVD2016, all radii to flat sides.
+import {gardenShelters,shelterShade} from './architecture-park-shelter-plan.js'
 import {pergola,pergolaFloor,pergolaVolumes} from './architecture-pergola-plan.js'
 import {laneStamp,structureStamp} from './architecture-plan-stamp.js'
 
@@ -42,6 +43,7 @@ const plans=new Map(sites.map(s=>[s.id,s]))
 plans.set(pergola.id,pergola)
 plans.set(tram.id,tram)
 plans.set(library.id,library)
+for(const s of gardenShelters)plans.set(s.id,s)
 export const stageIDs=[...plans.keys()]
 
 export function bandSite(r){
@@ -151,6 +153,14 @@ export function platformFloor(x,z,world){
     if(s.court&&Math.hypot(u,v)<=s.court)
       return courtHeight(s,u,v,world.terrain(x,z))
   }
+  for(const s of gardenShelters){
+    const [a,b,t]=s.axis,[left,right,r]=s.pad
+    const dx=x-a,dz=z-b
+    if(Math.abs(dx)>right+r||Math.abs(dz)>right+r)continue
+    const u=dx*Math.cos(t)+dz*Math.sin(t),v=dz*Math.cos(t)-dx*Math.sin(t)
+    if(u<left||u>right||Math.abs(v)>r)continue
+    if(world?.at?.(a,b)?.b?.some(q=>q[0]===s.id&&bandSite(q)===s))return s.deck
+  }
   return pergolaFloor(x,z,world)??shelterFloor(x,z,world)??libraryFloor(x,z,world)
 }
 
@@ -178,7 +188,7 @@ export const stageVolumes=sites.map(s=>{
   return [s.id,s.axis,parts]
 })
 
-stageVolumes.push(pergolaVolumes,shelterVolumes,libraryVolumes)
+stageVolumes.push(pergolaVolumes,shelterVolumes,libraryVolumes,...gardenShelters.map(shelterShade))
 
 export function stageHeight(u,v){return 27.415+.15725*u-.09748*v}
 

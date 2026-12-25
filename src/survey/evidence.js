@@ -63,12 +63,13 @@ for(const [key,page] of Object.entries(bandPages))for(const plan of page.plans){
     }
   }
 }
-for(const {id,stamp,segments,pages,opposite,single,note,credit} of additionalWalls){
+for(const {id,stamp,segments,pages,opposite,single,note,credit,canopy} of additionalWalls){
   const existing=wallTable.get(id)
   const q=existing?.stamp===stamp?existing:{stamp,walls:0,lines:[],glass:[]}
   const previous=q.lines.length
   for(const span of segments)elevation(q,...span)
   q.walls+=q.lines.length-previous
+  if(canopy?.spans?.length)q.canopy=canopy
   if(pages||credit)Object.assign(q,{pages,opposite,single,note,credit})
   wallTable.set(id,q)
 }
@@ -97,6 +98,7 @@ function entry(v,p,id,stamp){
     difference:distance===65535?null:distance/100,
     total:v.getUint32(p+19,true),valid:v.getUint32(p+23,true),high:v.getUint32(p+27,true),
     pairs:v.getUint16(p+31,true),edges:v.getUint16(p+33,true),height:height===-32768?null:height/100,
+    open:walls?.stamp===stamp?walls.canopy?.spans.length??0:0,
     walls:walls?.stamp===stamp?walls.walls:0,windows:walls?.stamp===stamp?walls.glass.length:0}
 }
 

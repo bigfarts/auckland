@@ -47,7 +47,12 @@ the fit differ by 10.8–13.7 pixels. This limits the precision of wall
 placement. The broad sliding front is visible. Its panel widths are
 estimates, as are the return opening along the mapped route, interior
 layout, Quail's windows and balcony divisions. Both openings are shown
-open for the walk.
+open for the walk. The two planting strips follow the low growth along
+the pergolas in the garden views. The species, number of plants and
+terrace falls are estimates. The terrace connects the room to the
+existing terrain and retains every path vertex. The four tables and
+ten chairs suggest the arrangement in the rear terrace photograph.
+Their exact number and positions can change.
 
 ## Replay
 
@@ -74,7 +79,10 @@ are retained at Quail. These mesh comparisons are in-sample vertical
 checks. They cannot validate horizontal accuracy.
 
 The JavaScript test changes each source record, mapped path and packed
-jump in turn. It checks 8,069 walking positions, including 326 inside.
+jump in turn. It checks 8,069 walking positions, including 326 inside
+and 566 on the terrace. It measures headroom across both openings,
+checks 31 plants against the walk and compares the rendered slab
+with the walking surface and both terrain grids.
 A cross-section through the actual wall and glazing triangles at 1.143 m
 above the floor checks both clear widths within 12 mm of the modelled
 2.152 m front and 2.062 m return. All walking levels keep 17 glazing

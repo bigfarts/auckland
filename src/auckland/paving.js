@@ -11,6 +11,7 @@ import {surveyedDivider} from './streetscape-centre-gaps.js'
 import {shoreCuts} from './shore-subdivide.js'
 import {outcrops} from './coastal-mesh.js'
 import {summitWay} from './maungakiekie-plan.js'
+import {gardenPaving} from './architecture-park-shelter-plan.js'
 import {shelterApron} from './architecture-tram-plan.js'
 import {summitRoad} from './maungakiekie-road.js'
 import {summitPaving,summitMarkings} from './maungakiekie-paint.js'
@@ -396,6 +397,7 @@ export function raster(b,size,groundHeight=null){
   summitPaving(g,b)
   savagePaving(g,b)
   if(Math.abs(cx-1239)<radius+12&&Math.abs(cz-206)<radius+12)shelterApron(g,b,bitumenPath)
+  gardenPaving(g,b,pad,PATH)
   gardenCourts(g,b,pad)
   ngaohoPaint(g,b)
   druryMarkings(g,b,pad,deck)

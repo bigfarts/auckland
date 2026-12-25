@@ -11,7 +11,9 @@ import {within} from '../../src/auckland/world-math.js'
 import {vicinityStamp} from '../../src/auckland/architecture-passage-stamp.js'
 import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {surfaceStamp} from '../../src/auckland/architecture-paving.js'
-import review from './open-pitches.json' with {type:'json'}
+import bowls from './open-pitches.json' with {type:'json'}
+import tennis from './tennis-pitches.json' with {type:'json'}
+const review=[...bowls,...tennis]
 
 const base=resolve(process.argv[2]),work=resolve(process.argv[3])
 const source=(dir,file)=>import(pathToFileURL(join(dir,file)).href)
@@ -24,7 +26,11 @@ const read=(key,layer)=>{
 const plans={},changes={},ranges={},seen=new Set()
 for(const {key,id,stamp,kind,surface,witness,context,survey} of review){
   const [source,modified,overlap,total,high,pairs,edges]=survey
-  assert(source===2017&&modified===2019&&overlap>=9800&&total>=100&&high<.22*total&&edges<.4*pairs)
+  assert(source===2017&&overlap>=9800&&total>=100&&high<.22*total&&edges<.4*pairs)
+  if(tennis.some(t=>t.id===id)){
+    assert(overlap>=9900&&total>=400&&high<.09*total&&pairs>=60&&edges===0)
+    assert(modified===2019||modified===2024&&high<=2)
+  }else assert.equal(modified,2019)
   const raw=read(key,'sheets'),s=unpackSheet(raw,false,read(key,'roofs'))
   const original=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b.find(q=>q[0]===id)
   const r=s.b.find(q=>q[0]===id)

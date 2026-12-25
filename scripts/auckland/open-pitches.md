@@ -141,8 +141,9 @@ of embedded contact.
 Use the dependencies and 23 December 2026 PBF of the bowling greens
 replay plus tifffile and requests for the native block cache. Install
 laspy with lazrs and set `TILE` to the LAZ above for the bank check.
-`BASE` points to a complete copy before the correction. `WORK` is a
-scratch directory. Use an existing cache or allow up to 8 MB of public
+`BASE` points to a complete copy before the first bowling correction.
+The registration now includes the additional [tennis courts](tennis-pitches.md).
+`WORK` is a scratch directory. Use an existing cache or allow up to 8 MB of public
 LINZ range requests with `--download 8000000`. No photographs are shipped.
 
 ```sh
@@ -161,7 +162,7 @@ the original AKV2 spans. Any change to a bound walking plan, access,
 address context or surface cancels that local disposition. A byte-range,
 shape or allocation change cancels the corresponding packed edit. No
 rule applies to unreviewed pitches. The tests reinsert each original
-shell and check 3,364 walking probes, light interception, the two
+shell and check 3,364 bowling green walking probes, light interception, the two
 previously occupied vertex spans and absence of previously registered
 roof finishes, age or stack measurements.
 

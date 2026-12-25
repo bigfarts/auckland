@@ -1,5 +1,6 @@
 // A surface in the private front garden does not imply a driveway,
 // parking space, kerb crossing or any change to an existing entrance.
+import driveSites from './streetscape-drive-court-data.js'
 import {rebuiltSurfaces} from './streetscape-rebuilt-courts.js'
 import aprons from './streetscape-shared-apron-data.js'
 import links from './streetscape-step-link-data.js'
@@ -72,7 +73,9 @@ function courts(s){
     if(common.length)list=list.length?list.concat(common):common
     const rebuilt=rebuiltSurfaces(s,key)||empty
     if(rebuilt.length)list=list.length?list.concat(rebuilt):rebuilt
-    all={front,inner,paths,common,rebuilt,list}
+    const drives=rebuiltSurfaces(s,key,driveSites)||empty
+    if(drives.length)list=list.length?list.concat(drives):drives
+    all={front,inner,paths,common,rebuilt,drives,list}
     cache.set(s,all)
   }
   return all
@@ -81,6 +84,7 @@ export const houseCourts=s=>courts(s).front
 export const innerCourts=s=>courts(s).inner
 export const stepLinks=s=>courts(s).paths
 export const rebuiltCourts=s=>courts(s).rebuilt
+export const driveCourts=s=>courts(s).drives
 export const sharedAprons=s=>courts(s).common
 
 // A few inferred border plants would stand in the new concrete. Query
@@ -100,11 +104,18 @@ export function courtMargins(block,pad){
 
 // Interpolate between matching edges, keeping inferred control joints
 // inside the exact rounded survey corners at every atlas resolution.
-function seams(g,p,x,z,chip){
+function seams(g,p,x,z,chip,joints){
   g.save()
   g.lineCap='butt'
   g.beginPath()
-  for(const [a,b,c,d] of [[0,2,6,4],[0,6,2,4]]){
+  if(joints){
+    const {first,pitch,length}=joints
+    for(let t=first;t<length;t+=pitch){
+      const v=t/length,u=1-v
+      g.moveTo(x+p[0]*u+p[2]*v,z+p[1]*u+p[3]*v)
+      g.lineTo(x+p[6]*u+p[4]*v,z+p[7]*u+p[5]*v)
+    }
+  }else for(const [a,b,c,d] of [[0,2,6,4],[0,6,2,4]]){
     const span=Math.hypot(p[b]-p[a],p[b+1]-p[a+1])
     const count=Math.round(span/3.01)
     for(let i=1;i<count;i++){
@@ -126,14 +137,16 @@ export function paintHouseCourts(g,tile,concrete,block,pad){
   const x=block?tile.x:0,z=block?tile.z:0
   const u=block?block.cx-x:0,v=block?block.cz-z:0
   const r=block?block.size*.5+pad:Infinity
-  for(const {a,b,c,d,p,chip} of courts(tile).list){
+  for(const {a,b,c,d,p,chip,joints} of courts(tile).list){
     if(a>u+r||c<u-r||b>v+r||d<v-r)continue
     g.beginPath()
     g.moveTo(x+p[0],z+p[1])
     for(let i=2;i<p.length;i+=2)g.lineTo(x+p[i],z+p[i+1])
     g.closePath()
-    g.fillStyle=block?(chip?'#00db12':'#00db08'):concrete
+    // Keep continuous colour where the mapped drive loses its joints.
+    const flat=joints&&block&&block.level&&block.size>=120
+    g.fillStyle=!block?(joints?.far??concrete):flat?joints.mask:chip?'#00db12':'#00db08'
     g.fill()
-    if(block&&block.level<2)seams(g,p,x,z,chip)
+    if(block&&block.level<2&&!flat)seams(g,p,x,z,chip,joints)
   }
 }

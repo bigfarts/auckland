@@ -234,6 +234,10 @@ https://kartaview.org/details/3590517/137
 https://www.openstreetmap.org/way/44673207
 https://doi.org/10.5069/G9HH6H8T
 
+The open garden shelter between Tuscany Way and Rhone Avenue, Te Atatū Peninsula. NZ Building Outlines © LINZ and Auckland 2024 LiDAR, tile BA31_3533, Regional Software Holdings Limited and LINZ, CC BY 4.0. Public footway © OpenStreetMap contributors, ODbL 1.0. KartaView contributor 40982 and Grab, sequence 3590517, frames 118–120 on 22 August 2020, CC BY-SA 4.0. Adapted observations appear in src/auckland/architecture-park-shelter-plan.js, src/auckland/architecture-park-shelter.js, the survey references and scripts/auckland/park-shelters.md. Rear trim, colours and planting are estimates. No photographs are distributed.
+https://doi.org/10.5069/G9HH6H8T
+https://creativecommons.org/licenses/by-sa/4.0/
+
 The suspended lamp geometry, street-side hedge, feather palm, paling screen, kerb and gravel in src/auckland/streetscape-lane-survey.js, src/auckland/streetscape-side-beds.js, src/auckland/streetscape-power.js and corresponding lane tests use 2024 Auckland LiDAR, tile BA31_3533, Regional Software Holdings Limited and LINZ, CC BY 4.0, with adaptations of KartaView contributor 40982 and Grab, sequence 3590517, frames 281–287, 22 August 2020, CC BY-SA 4.0. Fitting notes in scripts/auckland/berm-profiles.md.
 
 Vin Santo Lane. The road alignment, measured seal and walking links in src/auckland/streetscape-lane-survey.js are derived from © OpenStreetMap contributors under ODbL 1.0 and Auckland 2024 LiDAR, tile BA31_3533, Regional Software Holdings Limited and LINZ, CC BY 4.0. Adapted tree, sign and road paint observations in that file, scripts/auckland/lane-profiles.py and test/lane-profiles.mjs use KartaView contributor 40982 and Grab, sequence 3590517, frames 281–287 on 22 August 2020, CC BY-SA 4.0. No photographs are distributed.

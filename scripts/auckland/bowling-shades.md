@@ -87,6 +87,15 @@ slope (2). A nonzero rise distinguishes gables from level sheets.
   approximate open frames are local detail, separate from the old
   distant whole-site roofs. No additional tree removals are required.
 
+## Placement
+
+The recorded elevations are relative to the survey datum. As with
+the adjoining [surveyed banks](open-pitches.md), the shelter mesh adds
+132 mm to match the raised parcel in the terrain mesh. The post bases
+extend to the lower of the two rendered grades. At one foot these
+grades differ by over 35 cm. Test both against the mesh, including
+during transitions between the close and coarse terrain.
+
 ## Reproduction
 
 Use the [paired grids](street-surveys.py) and the native range cache

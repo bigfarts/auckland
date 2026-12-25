@@ -544,7 +544,14 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
             let mask = ids * 255f;
             let g = 100f + 5.25f * (mask.y - 190f);
             let mottled = step(27.5f, mask.x);
-            let rgb = vec3f(g + 22f - 2f * (mask.x - 18f * mottled), g, g - 8f - 4.6f * (mask.z - 242f));
+            let lawnRGB = vec3f(g + 22f - 2f * (mask.x - 18f * mottled), g, g - 8f - 4.6f * (mask.z - 242f));
+            // Turf begins at R10. R8 carries the adjoining paving in
+            // this same slot so filtering cannot decode court lines.
+            let paving = 1f - smoothstep(8f, 10f, mask.x);
+            let lightness = 100f + 6f * (mask.y - 190f);
+            let warmth = 3.5f * (mask.z - 242f);
+            let pavedRGB = vec3f(lightness + warmth, lightness, lightness - warmth - 3f);
+            let rgb = mix(lawnRGB, pavedRGB, vec3(paving));
             let pigment = pow(max(rgb + vec3(14.025f), vec3(0f)) / 269.025f, vec3(2.4f));
             let p = mat2x2f(vec2f(0.847998f, -0.529999f), vec2f(0.529999f, 0.847998f)) * xz;
             let tuft = flecks(p * 0.423f) - 0.5f;
@@ -554,11 +561,13 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
             let grain = flecks(xz * 5.04f) - 0.5f;
             let wear = 0.103f * spread + 0.084f * tuft + 0.096f * grain;
             let nap = 1f + wear * (1f + 1.93f * mottled) + 0.376f * pile * close;
-            landSlope = relief(p * 0.853f + vec2f(tuft, spread) * 0.106f, 1f) * (0.071f + 0.173f * close);
-            landRoughness = 0.914f + 0.062f * grain;
+            let grit = 1f + 0.112f * grain + 0.051f * spread + 0.182f * pile * close;
+            let scale = mix(0.071f + 0.173f * close, 0.182f + 0.156f * close, paving);
+            landSlope = relief(p * 0.853f + vec2f(tuft, spread) * 0.106f, 1f) * scale;
+            landRoughness = mix(0.914f + 0.062f * grain, 0.836f + 0.094f * grain, paving);
             // Convert the sunlit photograph to diffuse reflectance
             // before applying the current sky and solar exposure.
-            return pigment * nap * 0.315f;
+            return pigment * mix(nap, grit, paving) * 0.315f;
         }
         var pigment2: vec3f;
         if (family < 0.5f) {

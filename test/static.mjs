@@ -9,6 +9,12 @@ import assert from 'node:assert/strict'
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json',
   '.wasm':'application/wasm','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'}
 let failures=0,workerDownloads=0
+// PAGES_START=1 exercises the native startup with the local fixture's
+// survey and assets. Hold the controls until the texture graph is running.
+const pages=!!process.env.PAGES_START&&!process.env.URL
+const mapRequests=new Map()
+let releaseEntry,overlapped=false
+const surfaces=new Promise(done=>releaseEntry=done)
 const retryWorker=!!process.env.RETRY_WORKER
 const retrySources=!!process.env.RETRY_SOURCES
 const sourceFaults=new Map(retrySources?[
@@ -51,7 +57,23 @@ const serve=createServer(async(req,res)=>{
   const name=path==='/auckland/'?'index.html':path.slice('/auckland/'.length)
   try{
     if(!path.startsWith('/auckland/')||!(/^(?:(?:src|public|vendor|Auckland-data)\/[\w/.-]+|index\.html|source-worker\.js)$/.test(name))||name.includes('..'))throw Error()
-    const data=await readFile(new URL('../'+name,import.meta.url))
+    let data=await readFile(new URL('../'+name,import.meta.url))
+    if(pages&&name==='src/auckland/published.js'){
+      const site=data.toString()
+        .replace("globalThis.location?.hostname==='bigfarts.github.io'",'true')
+        .replace(/const source='[^']+'/, 'const source='+JSON.stringify(base+'Auckland-data/'))
+      assert(!site.includes('raw.githubusercontent.com'))
+      data=Buffer.from(site)
+    }
+    if(pages&&name==='src/control.js'){
+      let timeout
+      overlapped=await Promise.race([surfaces,new Promise(done=>{timeout=setTimeout(()=>done(false),7500)})])
+      clearTimeout(timeout)
+    }
+    if(pages&&/^public\/(assets\/daylight\.bin|assets\/road_diff\.jpg|atlas\/garden\.webp)$/.test(name)){
+      mapRequests.set(name,1+(mapRequests.get(name)||0))
+      if(mapRequests.size===3)releaseEntry(true)
+    }
     res.setHeader('Content-Type',types[extname(name)]||'application/octet-stream')
     res.setHeader('Cache-Control','max-age=60')
     res.end(data)
@@ -78,6 +100,7 @@ try{
   })
   // Observe the same text and progress indicator a visitor sees.
   await page.addInitScript(()=>{
+    performance.setResourceTimingBufferSize(12000)
     const frames=window.loadFrames=[]
     const observer=new MutationObserver(()=>{
       const value=document.getElementById('percentage')
@@ -108,6 +131,13 @@ try{
   assert.ok(await page.evaluate(()=>!!window.pilot&&!document.querySelector('#loading')),status||'Missing pilot')
   await page.waitForFunction(()=>view.info.sample>=view.samples)
   console.log('First view',Date.now()-begin,'ms',n,'requests',data,'sheets',await page.locator('#street').textContent())
+  if(pages){
+    assert(overlapped,'Surface requests must start before the last native module')
+    const counts=await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>/\/(?:daylight\.bin|road_diff\.jpg|garden\.webp)$/.test(r.name)&&r.responseStatus===200).length)
+    assert.equal(counts,3)
+    assert.deepEqual([...mapRequests.values()],[1,1,1])
+    console.log('Sky, street and foliage loaded once while the controls were still pending')
+  }
   const frames=await page.evaluate(()=>window.loadFrames)
   assert.deepEqual(frames.shift(),['',true])
   assert.ok(frames.length>=3)

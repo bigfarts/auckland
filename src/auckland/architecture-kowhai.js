@@ -5,6 +5,7 @@ import {finishUV,counter,contact} from './architecture-showroom-room.js'
 import {facade} from './architecture-survey-wall.js'
 import {gardens,axis,kowhaiPoint,floor,roofHeight,shell,gaps,kowhaiID} from './architecture-kowhai-plan.js'
 import {gardenRoof} from './architecture-kowhai-roof.js'
+import {kowhaiApron} from './architecture-kowhai-grounds.js'
 import {quailApartments} from './architecture-quail.js'
 
 const cedar=0x885d45,gold=0xdda331,pine=0xc79e73
@@ -47,7 +48,12 @@ function glazing(w,left,right,sill,top,n,gap){
     w.band(l,r,y,h,.035,-.087,gold,true,!w.far)
     inside(w,l,r,y,h,h,gold)
   }
-  for(const y of [sill,top-.058])bar(left,right,y,y+.058)
+  bar(left,right,top-.058,top)
+  if(gap){
+    bar(left,gap[1],sill,sill+.058)
+    bar(gap[2],right,sill,sill+.058)
+    bar(gap[1],gap[2],sill,sill+.009)
+  }else bar(left,right,sill,sill+.058)
   const stations=[]
   for(let i=0;i<=n;i++){
     const t=left+(right-left)*i/n
@@ -116,7 +122,9 @@ function room(b,f){
   if(!f.coarse){
     contact(b,-1.623,-1.076,.751,2.931,carpet)
     box(-2.901,floor+.944,-1.68,.032,.729,1.894,0xf6eacb)
-    box(-2.841,floor+1.649,-1.68,.081,.024,1.784,0xffe9bf)
+    const strip=-2.823,y=floor+1.658
+    b.face('archAisle',0xffecc0,[strip,y,-.786],[strip,y,-2.574],
+      [strip,y+.021,-2.574],[strip,y+.021,-.786],finishUV(5,1.788,.021))
     box(-2.862,floor+.935,-2.137,.351,.018,.548,0x797b7c)
     box(-2.794,floor+.952,-2.494,.031,.299,.031,0xd6d5cf)
     box(-2.794,floor+1.226,-2.395,.031,.031,.203,0xd6d5cf)
@@ -126,10 +134,17 @@ function room(b,f){
       box(-2.672,floor+1.686,-2.628+j*.315,.022,.767,.017,0x99968f)
       box(-2.676,floor+.04,-2.61+j*.314,.013,.844,.011,0x96948b)
     }
-    for(let j=0;j<38;j++)box(-1.252,floor+.021,-2.504+j*.077,.051,.882,.029,edge)
+    const ribs=b.level?19:38
+    for(let j=0;j<ribs;j++)box(-1.252,floor+.021,-2.504+j*2.926/ribs,.051,.882,b.level?.052:.029,edge)
     function light(x,y,z,h,r){
       const uv=b.batch('archAisle').u,start=uv.length
-      b.pipe([x,y,z],[x,y+h,z],r,0xfff1d3,'archAisle',r,10)
+      const curve=h>.141&&!b.level?.04:0
+      const ring=(a,d,w,u)=>b.pipe([x,y+a,z],[x,y+d,z],w,0xfff1d3,'archAisle',u,b.level?6:10)
+      ring(curve,h-curve,r,r)
+      if(curve){
+        ring(0,curve,.056,r)
+        ring(h-curve,h,r,.056)
+      }
       for(let i=start;i<uv.length;i+=2)uv[i]=-5*128-uv[i]
     }
     for(const z of [-1.892,-.365]){
@@ -139,6 +154,17 @@ function room(b,f){
     for(const z of [-1.7,1.7])for(const x of [-4.75,-2.485,.27,3.25,5.77]){
       light(x,roofHeight(x,z)-.202,z,.035,.071)
     }
+    if(!b.level)b.at(-1.622,floor+.958,.149,0,()=>{
+      b.pipe([0,0,0],[0,.127,0],.068,0xceac86,'archAisle',.082,10)
+      for(let j=0;j<20;j++){
+        const t=j*2.4,d=.116+j%5*.035,h=.337-j%5*.031
+        const c=Math.cos(t),s=Math.sin(t)
+        const a=[0,.115,0],l=[d*c*.51-s*.026,h,d*s*.51+c*.026]
+        const r=[d*c*.51+s*.026,h,d*s*.51-c*.026],p=[d*c,h+.074-d*.5,d*s]
+        b.face('archAisle',0x52713a,a,l,p,r)
+        b.face('archAisle',0x426033,a,r,p,l)
+      }
+    })
   }
 }
 
@@ -150,7 +176,10 @@ export function gardenBuildings(b,r){
     const f=frame(b,axis,0)
     for(let i=0;i<shell.length;i++)wall(b,i)
     if(f.far)room(b,f)
-    else b.at(axis[0],0,axis[1],-axis[2],()=>room(b,f))
+    else b.at(axis[0],0,axis[1],-axis[2],()=>{
+      room(b,f)
+      kowhaiApron(b)
+    })
     gardenRoof(b,f,shell)
   }
   return true

@@ -4,20 +4,23 @@ import {district} from '../../test/district.mjs'
 import {nearCut} from '../../src/auckland/streetscape-retaining.js'
 import {sealDistance} from '../../src/auckland/road-footprint.js'
 import {rebuiltCourtStamp} from '../../src/auckland/streetscape-rebuilt-courts.js'
-import registered from '../../src/auckland/streetscape-rebuilt-court-data.js'
+import shoulders from '../../src/auckland/streetscape-drive-court-data.js'
+import terraces from '../../src/auckland/streetscape-rebuilt-court-data.js'
 import {pathBounds} from '../../src/auckland/world-math.js'
 import {walking} from './inner-step-walk.mjs'
 
-const [input,output]=process.argv.slice(2)
+const [input,output,mode]=process.argv.slice(2)
+const drives=mode==='drives',registered=drives?shoulders:terraces
 const {area,get,world}=district(),walk=walking(world)
 const pages={},stats={probes:0,rise:0,sides:0,cells:0,slope:0,clearance:5}
 const errors=[]
 const sites=JSON.parse(readFileSync(input))
-for(const {street,sheet,owners,paving} of sites){
-  const stamp=rebuiltCourtStamp(get(sheet),owners,paving)
+for(const {street,sheet,owners,paving,way} of sites){
+  if(drives!==!!way)throw Error('Invalid court type')
+  const stamp=rebuiltCourtStamp(get(sheet),owners,paving,way)
   if(!Number.isInteger(stamp))throw Error('Missing owners at '+street)
   pages[sheet]??=[]
-  pages[sheet].push([owners,stamp,paving])
+  pages[sheet].push(way?[owners,stamp,paving,way]:[owners,stamp,paving])
 }
 // Stage every candidate together for this process. An inferred pot or
 // border may already have been suppressed by a previous edition of the
@@ -53,7 +56,7 @@ for(const {street,sheet,owners,paving} of sites){
       }
       prior=strip
     }
-    if(!(maxSlope<=.35))problems.add('slope '+maxSlope)
+    if(!(maxSlope<=(drives ? .20 : .35)))problems.add('slope '+maxSlope)
     stats.slope=Math.max(stats.slope,maxSlope)
     // Check both directions inside the longest axis. The court is a
     // change in ground finish only, never a new navigable route.
@@ -61,12 +64,12 @@ for(const {street,sheet,owners,paving} of sites){
     // walk. In this case test an unbroken line on either shoulder.
     const side=.22/(m>=n?Math.min(width(2,4),width(6,0)):Math.min(width(0,2),width(4,6)))
     let clear=false
-    for(const t of [.5,1-side,side]){
+    for(const t of drives?[.5]:[.5,1-side,side]){
       const [x,z]=point(m>=n?0:t,m>=n?t:0)
       const [a,b]=point(m>=n?1:t,m>=n?t:1)
       const length=Math.hypot(a-x,b-z)
       const path=walk((_,d)=>[x+(a-x)*d/length,z+(b-z)*d/length],length-.39)
-      if(path.blocked||!(path.worst<.21))continue
+      if(path.blocked||!(path.worst<(drives ? .065 : .21)))continue
       if(t!==.5)stats.sides++
       stats.probes+=path.probes
       stats.rise=Math.max(stats.rise,path.worst)
@@ -79,10 +82,14 @@ for(const {street,sheet,owners,paving} of sites){
 }
 console.log(stats)
 if(errors.length)throw Error(JSON.stringify(errors))
-const f=new URL('../../src/auckland/streetscape-rebuilt-court-data.js',import.meta.url)
+const file=drives?'drive':'rebuilt'
+const f=new URL('../../src/auckland/streetscape-'+file+'-court-data.js',import.meta.url)
 const rows=Object.entries(pages).map(([key,value])=>'  '+JSON.stringify(key)+':'+JSON.stringify(value))
-const result=`// Measured shared pavement at replacement houses. See scripts/auckland/rebuilt-courts.md.
-// Each site records all owners, a context signature and quadrilaterals in decimetres.
+const source=drives?`// Measured paved shoulders on shared drives. See scripts/auckland/drive-courts.md.
+// [Adjacent plans, context signature, decimetre quads, mapped way].`:
+`// Measured shared pavement at replacement houses. See scripts/auckland/rebuilt-courts.md.
+// Each site records all owners, a context signature and quadrilaterals in decimetres.`
+const result=`${source}
 export default {
 ${rows.join(',\n')}
 }

@@ -8,7 +8,7 @@ import {unpackSheet} from '../src/auckland/archive.js'
 import {roadPage} from '../src/auckland/outlook-routes.js'
 import {raster} from '../src/auckland/paving.js'
 import {within} from '../src/auckland/world-math.js'
-import {houseCourts,courtMargins,innerCourts,stepLinks,sharedAprons,rebuiltCourts} from '../src/auckland/streetscape-house-courts.js'
+import {houseCourts,courtMargins,innerCourts,stepLinks,sharedAprons,rebuiltCourts,driveCourts} from '../src/auckland/streetscape-house-courts.js'
 import data from '../src/auckland/streetscape-house-court-data.js'
 import walks from '../src/auckland/streetscape-entrance-data.js'
 import lawns from '../src/auckland/streetscape-entrance-lawns.js'
@@ -126,7 +126,8 @@ try{
     ['-10_-3',3684329,stepLinks],['-5_-26',3778640,stepLinks],['11_20',4169357,stepLinks],
     ['-3_-12',3802166,sharedAprons],['11_8',4053445,sharedAprons],['-8_2',3746139,sharedAprons],
     ['8_11',-1363962886,rebuiltCourts],['-9_5',-1335865399,rebuiltCourts],
-    ['-5_2',-1431471039,rebuiltCourts],['11_7',-1526885522,rebuiltCourts]
+    ['-5_2',-1431471039,rebuiltCourts],['11_7',-1526885522,rebuiltCourts],
+    ['-10_1',3673073,driveCourts],['-2_-47',3903321,driveCourts],['-6_2',3704748,driveCourts]
   ]){
     const s=get(key),q=read(s).find(t=>t.id===id)
     const x=s.x+(q.a+q.c)/2,z=s.z+(q.b+q.d)/2
@@ -141,11 +142,12 @@ try{
     }
     for(const [size,level] of [[60,0],[48,1],[120,1],[120,2]]){
       raster(new District(world,x-size*.5,z-size*.5,size,level,1),128)
-      verify(q.chip?'#00db12':'#00db08',s.x,s.z,level<2)
+      if(q.joints&&size>=120)verify(q.joints.mask,s.x,s.z)
+      else verify(q.chip?'#00db12':'#00db08',s.x,s.z,level<2)
     }
     for(const integrated of [false,true]){
       roadPage(raw(key),302,integrated)
-      verify('#00ba00',0,0)
+      verify(q.joints?.far??'#00ba00',0,0)
     }
   }
 }finally{globalThis.OffscreenCanvas=saved}

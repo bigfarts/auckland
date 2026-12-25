@@ -1,3 +1,4 @@
+import {surfaceLoader} from './starting-view.js'
 import {loadImage,fetchAsset} from './asset-load.js'
 import * as T from '../vendor/three/three.module.js'
 import {probeOrigin} from './reflections.js'
@@ -41,7 +42,9 @@ function foliage(map,plane){
   mat.customProgramCacheKey=()=>plane?'plane':'bush'
   return mat
 }
-export async function materials(scene,quality,progress,relief=true){
+export const {prepareMaterials,materials}=surfaceLoader(readMaterials)
+
+async function readMaterials(quality,progress,relief){
   const loader=new T.TextureLoader(),mat={}
   let n=0
   // The embedded viewer retains the original PNGs. Use the same logical
@@ -88,7 +91,6 @@ export async function materials(scene,quality,progress,relief=true){
     progress(++n)
     return t
   }
-  const skyTask=daylight(asset('daylight.bin'),!quality)
   const base=(options={})=>new T.MeshLambertMaterial({vertexColors:true,...options})
   const pbr=(options={})=>new T.MeshStandardMaterial({vertexColors:true,...options})
   mat.paint=base()
@@ -108,7 +110,8 @@ export async function materials(scene,quality,progress,relief=true){
     ['aggregate',2.45,[1,1.22,1.5],.42],['earth',1.7,[.85,.85,.9],.6],
     ['lawn',2.1,[.453,.934,.539],.72],['bark',2.4,[1.93,2.22,2.29],.72]
   ]
-  await Promise.all([
+  const [hdr]=await Promise.all([
+    daylight(asset('daylight.bin'),!quality),
     ...[['siding','white_planks_clean'],['roof','corrugated_iron_03']].map(async([key,name])=>{
       const [map,normalMap]=await Promise.all([image('detail/'+name+'_diff.jpg'),image('detail/'+name+'_nor_gl.jpg',true)])
       if(key==='roof'){
@@ -160,7 +163,6 @@ export async function materials(scene,quality,progress,relief=true){
       mat[id]=foliage(t,id==='plane')
     })
   ])
-  const hdr=await skyTask
   // The preview uses the photograph branch of the same sky program.
   // Leave the other sampler slots bound even after the weather maps close.
   const empty={value:null}
@@ -171,8 +173,7 @@ export async function materials(scene,quality,progress,relief=true){
   }))
   sky.frustumCulled=false
   sky.renderOrder=100
-  scene.add(sky)
-  return mat
+  return {sky,mat}
 }
 
 // Canvas type stays sharp on street plates at close range, including macrons.

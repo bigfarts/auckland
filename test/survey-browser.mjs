@@ -249,7 +249,8 @@ try{
       await capture(phone?'cottage-phone':'cottage')
       for(const [location,id,source,spans,label] of [
         ['-234,190',-948842806,'HMOA · David Straight','1 wall · 8 windows','rose'],
-        ['-8598,-1436',3744280,'KartaView 3590517 · frames 442, 439','3 walls · 3 windows','raked']
+        ['-8598,-1436',3744280,'KartaView 3590517 · frames 442, 439','3 walls · 3 windows','raked'],
+        ['-8586.322,-1582.144',3744717,'KartaView 3590517 · frames 118, 119, 120','2 open sides','shelter']
       ]){
         views.search='here='+location+'&id='+id+'&layer=street&scale=11'
         await page.goto(views.href)
@@ -257,6 +258,10 @@ try{
         await record.locator('.source-photos').waitFor({state:'attached'})
         const text=await record.textContent()
         assert(text.includes(source)&&text.includes(spans),text)
+        if(label==='shelter'){
+          assert.match(text,/Blue lines join the visible corner posts/)
+          assert.doesNotMatch(text,/No photos|0 windows|0 walls/)
+        }
         if(label==='rose'){
           assert.match(text,/Highest tier20\.5/)
           assert.match(text,/Main outline15\.9 m/)

@@ -8,7 +8,7 @@ import {greenShades,shadeFrame} from './streetscape-green-shades.js'
 import {groundAt} from './streetscape-height.js'
 import {basket} from './streetscape-plaza.js'
 import {greenCaps} from './streetscape-green-survey.js'
-import {courts,courtPosition,greenAttachment,playingSize,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,BOWLS} from './streetscape-courts.js'
+import {courts,courtPosition,greenAttachment,playingSize,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,BOWLS,PAINT_ONLY} from './streetscape-courts.js'
 
 const white=0xd4d6cf,steel=0x8d9692,black=0x263737
 const road=r=>!(r.flags&6)&&(r.k<=14||r.k===16||r.k===17||r.k===21)
@@ -87,6 +87,7 @@ function endPlan(b,q,side){
 
 export function* courtKits(b,withBanks=false){
   for(const q of courts(b.region,b.cx,b.cz,b.size*.5+1.8)){
+    if(q.kind&PAINT_ONLY)continue
     if(q.kind&(BASKET|NETBALL)){
       for(const side of q.kind&SINGLE?[1]:[-1,1]){
         const [l]=playingSize(q,q.kind&BASKET?BASKET:NETBALL)
@@ -229,7 +230,7 @@ function greenBanks(b,q){
 
 export function sportsGrounds(b){
   for(const kit of courtKits(b,true)){
-    if(kit.cover){shadeFrame(b,kit.cover);continue}
+    if(kit.cover){shadeFrame(b,kit.cover,plateLift);continue}
     if(kit.bank){greenBanks(b,kit.q);continue}
     if(kit.net){courtNet(b,kit);continue}
     const {q,ax,az,side,base,basketball,combo,shared}=kit

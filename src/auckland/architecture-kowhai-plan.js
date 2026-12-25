@@ -51,6 +51,37 @@ const garden=[[-10.52,-.86],[-10.38,2.65],[-8.36,6.2],[-5.89,8.48],[-3.12,9.7],
   [10.1,-2.91],[8.84,-5.91],[6.4,-8.43],[3.45,-10.14],[.22,-10.38],
   [-2.7,-9.98],[-5.41,-8.75],[-7.78,-6.93],[-9.54,-4.14]]
 
+// Connect both thresholds to the raised surface of the walk. The second
+// landMesh band carries paving at +132 mm. The intermediate ring keeps
+// the slab above that band where the terrain rises close to the doors.
+const levels=[25.099,25.151,25.108,25.076,25.04,24.958,24.948,24.995,24.994,
+  24.96,24.999,25.001,25.003,24.96,24.964,25.025,25.053,25.079,25.072,25.068]
+export const rim=garden.map(([u,v],i)=>[u,levels[i]+.132,v])
+export const terrace=[]
+const inner=[0,1,2,3,3,3.5,4,4,5,6,6,7,8,9,9,9.5,10,10,11,11].map(t=>{
+  const i=Math.floor(t),[x,z]=shell[i],[u,v]=shell[(i+1)%shell.length]
+  return [x+(u-x)*(t-i),floor,z+(v-z)*(t-i)]
+})
+const shoulder=inner.map(([u,,z],i)=>{
+  const [r,y,d]=rim[i]
+  const f=i<=3?.61:.51
+  const h=i<=3?25.29:i<=8?25.257:floor+(y-floor)*f
+  return [u+(r-u)*f,h,z+(d-z)*f]
+})
+for(const [core,edge] of [[inner,shoulder],[shoulder,rim]])for(const [i,r] of edge.entries()){
+  const j=(i+1)%rim.length,a=core[i],d=core[j]
+  terrace.push([a,r,edge[j]])
+  if(a[0]!==d[0]||a[2]!==d[2])terrace.push([a,edge[j],d])
+}
+
+export function terraceLevel(u,v){
+  for(const [[x,y,z],[a,b,d],[p,q,r]] of terrace){
+    const h=(z-d)*(p-x)+(a-x)*(r-z)
+    const m=((r-z)*(u-x)+(x-p)*(v-z))/h,n=((z-d)*(u-x)+(a-x)*(v-z))/h
+    if(m>=-1e-8&&n>=-1e-8&&m+n<=1.00000001)return y+(b-y)*m+(q-y)*n
+  }
+}
+
 export const gardens=apartmentSite({
   i:0,j:-6,axis:main.axis,stamp:592724568,counts:[75868,100380],
   routes:[[1132349748,1000322636],[1353277267,1873932108],[1353277268,63782884],
@@ -76,8 +107,8 @@ export function kowhaiOpen(m,X,Z,r){
 }
 
 export function kowhaiFloor(X,Z,world){
-  if(Math.abs(X-x)>9.42||Math.abs(Z-z)>9.42)return
+  if(Math.abs(X-x)>10.84||Math.abs(Z-z)>10.84)return
   const [u,v]=leafCoords(X,Z)
-  if(!within(face,u,v)||!world?.at?.(X,Z)?.b?.some(q=>q[0]===kowhaiID&&gardens.unit(q)))return
-  return floor
+  if(!world?.at?.(X,Z)?.b?.some(q=>q[0]===kowhaiID&&gardens.unit(q)))return
+  return within(face,u,v)?floor:terraceLevel(u,v)
 }

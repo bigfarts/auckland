@@ -46,7 +46,7 @@ export function* greenShades(b,q){
   }
 }
 
-export function shadeFrame(b,r){
+export function shadeFrame(b,r,plateLift){
   const {x,z,angle,l,w,eave:y,rise,form,bays,rgb,feet}=r
   const hip=form===1,lean=form===2
   const crown=y+rise,ridge=l-(hip?w:0)
@@ -56,7 +56,10 @@ export function shadeFrame(b,r){
     b.face('paint',sheet,...points)
     b.face('paint',underside,...points.reverse().map(low))
   }
-  b.at(x,0,z,angle,()=>{
+  // Translate the whole frame onto the raised parcel. Both terrain
+  // grades must reach the posts while the mesh and ground swap LODs.
+  const transition=Object.assign(Object.create(b),{level:b.level?0:1})
+  b.at(x,plateLift,z,angle,()=>{
     const a=[-l,y,-w],c=[-l,edge(w),w],d=[l,edge(w),w],e=[l,y,-w]
     const left=[-ridge,crown,0],right=[ridge,crown,0]
     if(rise&&!lean){
@@ -81,7 +84,9 @@ export function shadeFrame(b,r){
       for(const dir of [-1,1])
         b.line(u,y,dir*w,u,crown,0,.05,.055,pale)
     }
-    for(const [u,h,v] of feet){
+    for(const [u,grade,v] of feet){
+      const a=b.worldPoint(u,0,v)
+      const h=Math.min(grade,groundAt(transition,a.x,a.z))
       const top=edge(v)-.055
       b.box(u,(h+top)*.5-.022,v,.086,top-h+.066,.088,frame,'metal')
       if(lean)b.line(u,y-.055,-w,u,crown-.055,w,.084,.075,pale)

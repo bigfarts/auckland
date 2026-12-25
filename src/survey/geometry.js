@@ -1,3 +1,4 @@
+import {gardenShelters} from '../auckland/architecture-park-shelter-plan.js'
 import {gardens,kowhaiID} from '../auckland/architecture-kowhai-plan.js'
 import {standPlan,standPeak} from '../auckland/architecture-grandstand-plan.js'
 import {surveyedApartment} from '../auckland/architecture-apartment-survey.js'
@@ -15,6 +16,8 @@ import {boatSurvey} from '../auckland/coastal-boatshed-plan.js'
 import {recoverRoof} from '../auckland/architecture-recovery.js'
 import {clamp,pathBounds,within,nearSegment} from '../auckland/world-math.js'
 
+const shelters=new Map(gardenShelters.map(s=>[s.id,s]))
+
 function area(p){
   let a=0
   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)a+=p[j]*p[i+1]-p[i]*p[j+1]
@@ -28,6 +31,9 @@ export function contains(f,x,z){
 // Use an interior point for links, including L-shaped plans and courtyards.
 // The box centre alone can land across the road or on another property.
 export function interior(f){
+  // For a long, open pergola the outline centre may be a planting bed.
+  const s=shelters.get(f.id)
+  if(s&&s.stamp===f.stamp&&contains(f,s.axis[0],s.axis[1]))return s.axis.slice(0,2)
   if(contains(f,f.x,f.z))return [f.x,f.z]
   let best=0,point
   for(const t of [.5,.25,.75,.125,.875]){
@@ -57,10 +63,12 @@ export function footprint(r,s){
   const stand=r[6]===11&&standPlan(r,s)
   const apartment=surveyedApartment(r,s)
   const pavilion=id===kowhaiID&&s.i===0&&s.j===-6&&gardens.unit(r)
-  const base=shed?.floor??shop?.base??r[2]*.1
+  const registered=shelters.get(id),stamp=structureStamp(r)
+  const open=registered?.stamp===stamp?registered:null
+  const base=open?.deck??shed?.floor??shop?.base??r[2]*.1
   // The original highest point remains in the archive for registration.
   // The atlas reports the crest of the roof that is actually drawn.
-  const lower=apartment||pavilion?r[3]*.1:stand?standPeak(stand):shed?shed.peak-base:store?Math.max(...store.h):section?.stepped?sectionPeak(section.sections.roofs):
+  const lower=open?open.peak-base:apartment||pavilion?r[3]*.1:stand?standPeak(stand):shed?shed.peak-base:store?Math.max(...store.h):section?.stepped?sectionPeak(section.sections.roofs):
     section?.sections.peakHeight??shop?.crest??baySurvey(s,r)?.peak??recoverRoof(r)[4]*.1
   // In a stepped plan the principal outline can be a low podium.
   // Each upper ring carries its own height above the same base.
@@ -70,8 +78,8 @@ export function footprint(r,s){
   }
   const moved=placement(r)
   const offset=moved&&{dx:moved.dx,dz:moved.dz}
-  const name=landmark(null,null,id)?.name??apartment??((stand||pavilion||ridgeSite(r))&&r[9]||undefined)
-  return {id,kind:r[6],offset,stamp:structureStamp(r),name,owner:s.i+'_'+s.j,
+  const name=open?'Open garden shelter':landmark(null,null,id)?.name??apartment??((stand||pavilion||ridgeSite(r))&&r[9]||undefined)
+  return {id,kind:r[6],offset,stamp,name,owner:s.i+'_'+s.j,
     ...pathBounds(path),path,holes,area:Math.max(0,area(path)-holes.reduce((n,q)=>n+area(q),0)),
     height,base,lower:height>lower+.04?lower:undefined}
 }

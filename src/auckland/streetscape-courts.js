@@ -5,7 +5,7 @@ import greens from './streetscape-green-survey.js'
 import pages from './streetscape-court-survey.js'
 import {nearSegment} from './world.js'
 
-export const TENNIS=1,NETBALL=2,BASKET=4,VOLLEY=8,SINGLE=16,BOWLS=64
+export const TENNIS=1,NETBALL=2,BASKET=4,VOLLEY=8,SINGLE=16,BOWLS=64,PAINT_ONLY=128
 const cells=new WeakMap(),checked=new WeakMap(),empty=[]
 const margin=33
 
@@ -87,7 +87,10 @@ function unpack(s){
     const right=length*.5+(ends&15)*.32,front=width*.5+((ends>>4)&15)*.32
     const left=length*.5+((ends>>8)&15)*.32,back=width*.5+(ends>>12)*.32
     const radius=Math.hypot(Math.max(left,right),Math.max(back,front))
-    const q={id,x,z,tx,tz,kind,colour,length,width,right,front,left,back,radius}
+    // On surveyed mixed-use surfaces the white tennis markings can
+    // be offset from the netball axis. Reserve the spare colour bits.
+    const q={id,x,z,tx,tz,kind,colour:colour&15,length,width,right,front,left,back,radius}
+    if(kind&PAINT_ONLY)q.tennisShift=(colour>>4)*.15
     list.push(q)
   }
   return list

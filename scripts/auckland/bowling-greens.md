@@ -109,8 +109,25 @@ Kohimarama offsets refer to the [measured bank](open-pitches.md)
 in the point cloud after correcting the shadow boundaries.
 
 Green strips use the median exposed colour with the regular turf palette.
-The pale, grey and reddish paths use the existing hard-surface materials.
-Substrate, hidden portions, individual joints and repairs are uncertain.
+The ten pale, grey and reddish paved strips have their own medians.
+The red mask byte 8 marks the paving end of the turf palette. Its green
+byte records brightness in six-level steps from 100. Its blue byte records
+warmth in steps of 3.5 channel levels from neutral. On the ten paths the
+decoded triplets differ from the exposed source medians by 1.67 channel
+values on average and 4.5 at most, before conversion to reflectance and
+scene lighting. Substrate, hidden portions, individual joints and repairs
+are uncertain.
+
+Two touching masks can each cover half of a pixel, leaving a quarter
+of the previous material visible. Paint across 25 shared edges first,
+extending up to 32 cm beneath the two adjoining rectangles. Keep the
+extra paint entirely inside the union. The test inspects the canvas
+operations and 33 blends per edge. Both end colours and their blends
+stay in the final court slot. The original playing fields begin at
+red byte 10. Between bytes 8 and 10 blend colour, grain strength, slope
+and roughness into the paving finish. The ground shader reuses the
+same grain and relief samples.
+
 These rectangles only change the paint and require the exact registered
 green pose. They occupy the existing 33 m court query margin and precede
 the playing surface, public road and mapped access passes. The test
