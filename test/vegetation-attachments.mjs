@@ -6,13 +6,14 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {inflateSync} from 'node:zlib'
 import {Vector3} from '../vendor/three/three.module.js'
+import {plant} from '../src/auckland/vegetation-flora.js'
 import {crown} from '../src/auckland/vegetation-growth.js'
 import {seasonalShoots} from '../src/auckland/vegetation-phenology.js'
 
 // The atlas is non-interlaced RGBA8. Only the alpha lane is needed,
 // including the PNG row predictors. The viewer loads the image Y up.
-function opacity(){
-  const file=readFileSync(new URL('../public/assets/plane.png',import.meta.url))
+function opacity(name){
+  const file=readFileSync(new URL('../public/assets/'+name+'.png',import.meta.url))
   assert.deepEqual([...file.subarray(24,29)],[8,6,0,0,0])
   const w=file.readUInt32BE(16),h=file.readUInt32BE(20),parts=[]
   for(let i=8;i<file.length;){
@@ -49,7 +50,7 @@ function opacity(){
   return (u,v,level=0)=>sample(u,v,level)/255
 }
 
-const alpha=opacity()
+const alpha=opacity('plane')
 // When a spray spans roughly 20 pixels its root should still overlap
 // the carrier. The middle tier creases through the stem, the last
 // tier joins by the midpoint of its unsplit lower edge.
@@ -95,4 +96,63 @@ for(const form of forms){
 }
 assert(arms>1000&&pairs>1000,'sample both split and folded tips')
 assert.equal(connected,arms,'lateral rooted in a transparent texel')
-console.log({connected,arms,pairs})
+
+// A clipped hedge has six-vertex sheltered shoots behind its outer
+// nine-vertex folds. Middle shrubs use six vertices, distant ones
+// four. Check the actual joint on every template.
+const garden=opacity('garden')
+let joints=0
+for(const form of ['hedge','topiary','shrub','sideShrub','scrub','flowers']){
+  for(const level of [0,1,2]){
+    const {position:p,shootRoot:r,uv}=plant(form,level).at(-1)[0].attributes
+    const heart=!level&&form==='hedge'?64*6:0
+    for(let i=0;i<p.count;){
+      const n=i<heart?6:[9,6,4][level]
+      const u=n===4?.5*(uv.getX(i)+uv.getX(i+1)):uv.getX(i+1)
+      const v=n===4?.5*(uv.getY(i)+uv.getY(i+1)):uv.getY(i+1)
+      if(n===9)assert(position.fromBufferAttribute(p,i+1)
+        .distanceTo(origin.fromBufferAttribute(r,i+1))<.00001,'detached close shoot')
+      assert(garden(u,v)>.9,'clear garden joint on '+form)
+      if(i===0||i===heart)for(let mip=1;mip<=(level===2?6:5);mip++)
+        assert(garden(u,v,mip)>.489,'lost garden joint at mip '+mip)
+      i+=n
+      joints++
+    }
+  }
+}
+
+// Transparent corners of a wide spray can hold up the measured
+// envelope while the actual crest drops away in the distance. Sample
+// the opaque silhouette of the same hedge at six azimuths.
+function crest(level){
+  const {index,attributes:{position:p,uv}}=plant('hedge',level).at(-1)[0]
+  const width=32,rows=14,views=6
+  let hit=0
+  for(let j=0;j<views;j++){
+    const cs=Math.cos(Math.PI*j/views),sn=Math.sin(Math.PI*j/views)
+    const project=i=>p.getX(i)*cs+p.getZ(i)*sn
+    const mask=new Uint8Array(width*rows)
+    for(let i=0;i<index.count;i+=3){
+      const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2)
+      const y=p.getY(a),yb=p.getY(b),yc=p.getY(c)
+      if(Math.max(y,yb,yc)<8.8)continue
+      const x=project(a),bx=project(b)-x,cx=project(c)-x
+      const by=yb-y,cy=yc-y,area=bx*cy-by*cx
+      if(Math.abs(area)<.00001)continue
+      for(let k=0;k<mask.length;k++){
+        if(mask[k])continue
+        const u=(k%width+.5)*5/width-2.5-x,v=8.8+(Math.floor(k/width)+.5)*1.16/rows-y
+        const s=(u*cy-v*cx)/area,t=(v*bx-u*by)/area
+        if(s<0||t<0||s+t>1)continue
+        const U=(1-s-t)*uv.getX(a)+s*uv.getX(b)+t*uv.getX(c)
+        const V=(1-s-t)*uv.getY(a)+s*uv.getY(b)+t*uv.getY(c)
+        if(garden(U,V)>.489){mask[k]=1;hit++}
+      }
+    }
+  }
+  return hit/(width*rows*views)
+}
+const cover=[0,1,2].map(crest)
+assert(cover.every(x=>x>.87),'thin hedge crest')
+assert(Math.max(...cover)-Math.min(...cover)<.08,'visible hedge height changed on approach')
+console.log({connected,arms,pairs,joints,cover})

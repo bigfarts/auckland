@@ -123,13 +123,33 @@ export function gardenTip(compact=false,near=false){
   return g.geometry()
 }
 
+// The photographed evergreen in the upper left of garden.png forks
+// at x=340, well to the left of the 381 px cell centre. Register the
+// crease on the woody internode and follow it up into the blade cover.
+function gardenJoint(g,level,start){
+  const uv=g.uv,dir=uv[start]<uv[start+2]?1:-1
+  if(level===2){
+    // A single quad has no centre vertex. Keep the middle of the
+    // bottom edge over the thicker fork, enough to read in small mips.
+    uv[start]=(346-341*dir)/1536
+    uv[start+2]=(346+341*dir)/1536
+    uv[start+1]=uv[start+3]=1-430/1024
+    return
+  }
+  uv[start+2]=(level?341:340)/1536
+  uv[start+3]=1-(level?445:459)/1024
+  uv[start+8]=(level?435:396)/1536
+}
+
 function foliage(geo,roots,shoots,level,o,u,v,r,box,tone,bias,shade,outer=true,trim=false){
   const color=tint(tone,shade*bias)
   if(!level&&outer){
     shoots.push({o,u,v,r,bias,shade})
   }
-  if(trim)foldedSpray(geo,o,u,v,r*(1.14+.104*Math.sin(o.y+o.z)),r,color,box,2-level)
+  const start=geo.uv.length
+  if(trim)foldedSpray(geo,o,u,v,r*((level===2?1.31:1.14)+.104*Math.sin(o.y+o.z)),r,color,box,2-level)
   else spray(geo,o,u,v,r*(box===4?1.216:1.124),r,color,box,2-level)
+  if(box===1)gardenJoint(geo,level,start)
   // Shrink a sheltered fan around its own stem near the lens. Anchoring
   // each corner separately would leave a flat sheet across the view.
   if(!level)while(roots.length<geo.p.length)roots.push(o.x,o.y,o.z)
@@ -181,6 +201,7 @@ export function clipped(g,bark,photos,level,roots,shoots){
     const a=j*turn+rnd(-.119,.114)
     const dir=polar(a,Math.sqrt(1-f*f),f)
     const cap=move(ctr,dir,rnd(3.926,4.122))
+    cap.y+=Math.max(f,0)**2*[0,.116,.289][level]
     const v=move(dir,up,.518).normalize()
     const u=axisFor(v,rnd(-1.49,1.49))
     const r=rnd(1.712,2.152)*[1,1.51,1.951][level]
@@ -222,7 +243,9 @@ function hedgeHeart(g,level,roots){
     const u=axisFor(v,rnd(-1.126,1.219))
     const r=rnd(1.896,2.89)*(level?1.143:1)
     const c=tint(0xbbc297,rnd(.316,.506)*(.687+.413*f))
+    const start=g.uv.length
     spray(g,base,u,v,r*1.17,r,c,1,1)
+    gardenJoint(g,1,start)
     if(!level)while(roots.length<g.p.length){
       const i=roots.length
       roots.push(mix(base.x,g.p[i],.69),mix(base.y,g.p[i+1],.69),mix(base.z,g.p[i+2],.69))
@@ -310,6 +333,11 @@ export function shrub(g,photos,form,level,roots,shoots){
   const rnd=jitterSeed(trim?45216:flower?34162:scrub?7382:35593)
   const count=(trim?[145,51,24]:scrub?[119,45,19]:[103,41,16])[level]
   const center=vec(0,4.69,0),tone=scrub?0xd7ddc6:0xe2edcd
+  // At distance one photograph spans several shoots. Put the leading
+  // leaves, rather than the transparent corners, on the pruning line.
+  // hedgeClip still sets the surveyed crest, width and ground clearance.
+  const crownLift=trim?[0,.24,2.45][level]:[0,.239,1.38][level]
+  const sideRise=[8.481,8.643,9.46][level]
   const row=Math.round(Math.sqrt(count*.246)),sideCount=count-row*row
   const sides=trim&&hedgeShoots(sideCount)
   const R=trim?3.712:scrub?4.781:4.51
@@ -339,16 +367,16 @@ export function shrub(g,photos,form,level,roots,shoots){
       const x=((k%row+rnd(.094,.909))/row-.5)*6.846
       const z=((Math.floor(k/row)+rnd(.103,.903))/row-.5)*6.862
       const rim=Math.max(0,Math.hypot(x,z)-2.56)
-      end=vec(x,9.941+rnd(-.245,.206)-.24*rim*rim,z)
+      end=vec(x,9.941+rnd(-.245,.206)-.24*rim*rim+crownLift,z)
       v=polar(k*turn,rnd(.121,.619),1).normalize()
     }else if(trim){
       const {t,f}=sides[j],side=Math.floor(t)
       const a=side*tau/4+Math.atan(2*(t-side)-1)+rnd(-.072,.076)
       const shape=(Math.sin(a)**6+Math.cos(a)**6)**(-1/6)
       const radius=R*shape*rnd(.912,1.055)*(1.045-.083*f)
-      end=polar(a,radius,1.246+f*8.202+rnd(-.151,.13))
-      v=polar(a+rnd(-1.027,1.021),1.079-.564*f,
-        .276+.556*f+rnd(-.342,.312)).normalize()
+      end=polar(a,radius,.907+f*sideRise+rnd(-.151,.13))
+      v=polar(a+rnd(-1.186,1.19),1.079-.564*f,
+        .389+.463*f+rnd(-.342,.312)).normalize()
     }else if(scrub){
       // Wild scrub has a few taller leaders with sprays at their sides.
       // Group the outer tips around these branches, leaving gaps between
@@ -366,13 +394,13 @@ export function shrub(g,photos,form,level,roots,shoots){
     }else{
       const f=(j+.516)/count,a=turn*j+rnd(-.113,.151)
       const m=Math.sqrt(Math.max(.01,1-Math.pow((f-.386)*1.61,2)))
-      end=polar(a,R*m*rnd(.793,1.042),1.302+f*8.713+rnd(-.173,.181))
+      end=polar(a,R*m*rnd(.793,1.042),1.302+f*8.713+rnd(-.173,.181)+f*f*crownLift)
       v=polar(a+rnd(-.587,.584),1.079-.564*f,
         .174+1.023*f+rnd(-.284,.182)).normalize()
     }
     const u=axisFor(v,rnd(-1.52,1.524))
     const tip=move(end,v,-r*.959)
-    const shade=.482+.0534*end.y,bias=rnd(.759,1.123)
+    const shade=.482+.0534*Math.min(10.17,end.y),bias=rnd(.759,1.123)
     if(!level&&trim){
       hedgeSetback(tip,v,r)
       const base=hedgeFork(stems,tip,fork)
@@ -400,7 +428,11 @@ export function shrub(g,photos,form,level,roots,shoots){
   // shoots, extend into a path that was clear at walking distance.
   for(let i=0;i<photos.p.length;i+=3){
     if(trim){hedgeClip(photos.p,i);continue}
-    const scale=Math.max(1,Math.hypot(photos.p[i],photos.p[i+2])/(scrub?6.71:6.281))
+    // Turn the outer corners of broad distant sprays back inside the
+    // rounded crown. Their shoulders must also clear the side gate.
+    const shoulder=level===2&&!scrub?Math.max(0,photos.p[i+1]-5.96):0
+    const limit=scrub?6.71:6.281-shoulder*(.35+.135*shoulder)
+    const scale=Math.max(1,Math.hypot(photos.p[i],photos.p[i+2])/limit)
     photos.p[i]/=scale
     photos.p[i+2]/=scale
     photos.p[i+1]=Math.min(photos.p[i+1],10.117+.142*Math.cos(photos.p[i+2]*1.812))
