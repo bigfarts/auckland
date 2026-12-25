@@ -1,4 +1,4 @@
-// Check the actual walking builder with both tables in place. The detailed
+// Check the actual walking builder with all tables in place. The detailed
 // packed-byte and palette comparison lives in architecture-colour.mjs.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
@@ -6,23 +6,25 @@ import {District} from '../src/auckland/batch.js'
 import {pathBounds} from '../src/auckland/world.js'
 import {homes} from '../src/auckland/homes.js'
 import {surveyTone} from '../src/auckland/architecture-colour.js'
+import {shedPages} from '../src/auckland/architecture-shed-colour-data.js'
 import {interiorPages} from '../src/auckland/architecture-interior-data.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
 import {attachedCandidate} from '../src/auckland/architecture-attached.js'
 
 const atlas=district()
 const stats={roofs:0,meshes:0,iron:0,tile:0}
-const keys=Object.keys(interiorPages)
+const table=process.argv.includes('--sheds')?shedPages:interiorPages
+const keys=Object.keys(table)
 const all=process.argv.includes('--all')
 const complete=Symbol('main face')
 for(const key of keys.filter((_,i)=>all||i%Math.max(1,Math.floor(keys.length/10))===0)){
-  const s=atlas.get(key),page=interiorPages[key]
+  const s=atlas.get(key),page=table[key]
   atlas.area(s.x+600,s.z+600,725)
   const before=new Set()
   try{
-    delete interiorPages[key]
+    delete table[key]
     for(const r of s.b)if(surveyTone(r,s)!=null)before.add(r[0])
-  }finally{interiorPages[key]=page}
+  }finally{table[key]=page}
   for(const r of s.b){
     const id=r[0],tone=surveyTone(r,s)
     if(tone==null||before.has(id))continue

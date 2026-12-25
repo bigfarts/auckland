@@ -38,7 +38,7 @@ const candidates=new Map()
     const {r}=m.s
     const stamp=laneEntryStamp(m,f,r.find(a=>a[0]===way),r.find(a=>a[0]===chord))
     if(stamp==null){count('inactive');continue}
-    candidates.set(q.id,[stamp,way,chord,q.old,face,Math.round(t*100)])
+    candidates.set(q.id,[stamp,way,chord,q.old,face,Math.round(t*100),...(q.widths||[])])
   }
 }
 for(const [id,r]of candidates)entries.set(id,r)
@@ -77,6 +77,7 @@ function route(m,f,q){
 function check(q){
   const {b,m,f}=load(api,q)
   if(!f.laneWalk)return 'inactive'
+  if(q.widths&&!f.laneWalk.slab)return 'shoulder'
   if(f.garage||f.door.observed||f.number!==q.a.number||f.street!==q.a.street)return 'door'
   const plan=frontagePlan(b,m)
   if(!plan?.foot||plan.paths.length!==1||!plan.lane||
@@ -86,9 +87,13 @@ function check(q){
   const toe=steps.depth+steps.run*steps.count
   if(plan.depth-toe<.214||Math.abs(steps.rise)>.201)return 'grade'
   for(const k of [-.53,.53]){
-    const {bx,bz}=f.laneWalk
+    const {door:{x:X,z:Z,nx,nz}}=f
+    const bx=X+nx*(plan.depth+.18),bz=Z+nz*(plan.depth+.18)
     const x=bx+k*f.door.nz,z=bz-k*f.door.nx
     if(!world.roadAt(x,z,.01,r=>r.id===q.test.way))return 'edge'
+  }
+  for(const [x,z] of f.laneWalk.slab?.slice(0,2)||[]){
+    if(!world.roadAt(x,z,.01,r=>r.id===q.test.way))return 'corner'
   }
   const path=route(m,f,q)
   if(!path||path.length<10)return 'route'
@@ -129,14 +134,16 @@ writeFileSync(fixture,'{\n'+data.join(',\n')+'\n}\n')
 
 const code=kept.map(q=>'  '+JSON.stringify([q.id,entries.get(q.id)]))
 writeFileSync(table,'// Shared driveway approaches at registered homes. See scripts/auckland/lane-entries.md.\n'+
+  '// Optional final values are the left and right paving widths in cm, zero retains the walk edge.\n'+
   '// House ID, previous context, driveway, civic street, prior edge, inferred edge, offset in cm.\n'+
   'export default new Map([\n'+code.join(',\n')+'\n])\n')
 writeFileSync(log,kept.map(q=>JSON.stringify(q)).join('\n')+'\n')
 console.error(stats,failures)
 const sum=f=>kept.reduce((a,q)=>a+f(q),0)
 console.error({
-  doors:kept.length,pages:pages.size,shutters:sum(q=>q.g?1:0),
-  fences:sum(q=>q.oldRays[1][0]==='fence'?1:0),
+  doors:kept.length,expanded:sum(q=>q.widths?1:0),pages:pages.size,shutters:sum(q=>q.g?1:0),
+  fences:sum(q=>q.old!==q.test.face&&q.oldRays[1]?.[0]==='fence'?1:0),
+  same:sum(q=>q.old===q.test.face?1:0),
   probes:sum(q=>q.verification[0]),peak:Math.max(...kept.map(q=>q.verification[1])),
   height:[0,1,2,3].map(i=>sum(q=>q.test.heldh[i])),
   paving:[0,1,2].map(i=>sum(q=>q.test.heldp[i]))

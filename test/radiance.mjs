@@ -95,6 +95,19 @@ for(const quality of process.argv.includes('--all')?[0,1,2]:[1]){
   const closed=bake()(0,0,2)
   assert.ok(closed.sky<open.sky*.5&&closed.direct===0&&closed.g<open.g*.7)
   fine.fill(0);coarse.fill(0)
+  // No colour, sky fraction or direct sun may bleed through a closed
+  // box, including the air immediately touching any of its six faces.
+  for(let y=1;y<=5;y++)for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++){
+    if(Math.max(Math.abs(x),Math.abs(z),Math.abs(y-3))===2)fine[at(x,z,y)]=0xfd000000
+  }
+  const shell=bake(0,0,1,1,1,1,1,1,1)
+  for(let y=2;y<=4;y++)for(let z=-1;z<=1;z++)for(let x=-1;x<=1;x++){
+    const {r,g,b,direct,sky}=shell(x,z,y)
+    assert.equal(r+g+b+direct+sky,0,'Light crossed a closed wall')
+  }
+  assert.equal(shell(0,0,6).direct,255)
+  assert(shell(0,0,6).sky>75)
+  fine.fill(0)
   for(let x=-10;x<=10;x++)for(let z=-10;z<=10;z++)coarse[at(x,z,8)]=0xfd181818
   // Geometry outside the inner grid must cast down into the inner samples.
   assert.ok(bake()(0,0,1).direct<15)

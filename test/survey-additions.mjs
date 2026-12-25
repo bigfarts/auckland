@@ -1,4 +1,4 @@
-// node test/survey-additions.mjs [all-held-out-cells.json]
+// node test/survey-additions.mjs [all-held-out-cells.json] [survey-support.json]
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {district} from './district.mjs'
@@ -20,6 +20,8 @@ import controls from '../scripts/auckland/survey-additions.json' with {type:'jso
 
 const {get,area,world}=district()
 const full=process.argv[2]?JSON.parse(readFileSync(process.argv[2])):null
+const clouds=process.argv[3]?JSON.parse(readFileSync(process.argv[3])):null
+const laser={count:0,points:0,error:0}
 const stats={homes:0,checks:0,error:0,rays:0,max:0,labels:0,paths:0,steps:0}
 const checked=new Set(),addresses=new Set()
 
@@ -92,6 +94,22 @@ for(const [key,page] of Object.entries(surveyAdditions)){
     const samples=full?full[id]:control.checks
     if(full)assert.deepEqual(control.checks,control.checks.map((_,k)=>samples[Math.round(k*(samples.length-1)/4)]))
     const surface=openingHeight(m,edges(corners(ring,s)))
+    if(clouds?.[key]){
+      // The 1 m grid and point cloud come from the same survey. This
+      // checks the realised roof at raw, ungridded echo positions.
+      const {pulses,ground}=clouds[key][id]
+      assert.equal(ground,0,'Terrain cuts through the occupied core '+id)
+      assert(pulses.length>=150,'Few building returns '+id)
+      let error=0
+      for(const [u,v,h] of pulses){
+        assert(within(ring,u,v,.1))
+        error+=Math.abs(h-r[2]*.1-surface(s.x+u,s.z+v))
+      }
+      assert(error/pulses.length<.34,'Roof height error '+id)
+      laser.points+=pulses.length
+      laser.error+=error
+      laser.count++
+    }
     const compare=(probe,tier)=>{
       for(const [u,v,h] of samples){
         const x=s.x+u,z=s.z+v
@@ -153,6 +171,13 @@ for(const [key,page] of Object.entries(surveyAdditions)){
     }
     stats.homes++
   }
+}
+if(clouds){
+  const keys=Object.keys(clouds)
+  assert(keys.length&&keys.every(k=>surveyAdditions[k]))
+  assert.equal(laser.count,controls.filter(q=>keys.includes(q.sheet)).length)
+  assert(laser.points>0&&laser.error/laser.points<.2)
+  console.log({...laser,error:laser.error/laser.points})
 }
 assert.equal(stats.homes,controls.length)
 assert.equal(stats.labels,stats.homes)

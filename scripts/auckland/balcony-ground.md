@@ -121,15 +121,18 @@ This check cannot establish which sort of window or door is behind the
 former balcony. All labels, stair links and nearby unrelated projections
 must survive a replay of the actual meshes.
 
-This pass tested 2,801 positions on 123 of the 148 available tiles.
-The roof check rejected 1,236. Another 968 showed possible obstructions
-or supported features. Coverage, margin and grade checks rejected 356.
-Of 241 physical candidates, 225 additional spans on 203 houses survived
+This pass tested 2,838 positions on 123 of the 148 available tiles.
+The roof check rejected 1,236. Another 976 showed possible obstructions
+or supported features. Coverage, margin and grade checks rejected 374.
+Of 252 physical candidates, 236 additional spans on 213 houses survived
 the prior registrations and actual building replay. Those matches span
-58 laser tiles and 66 viewer sheets. They contain 6,620 low echoes within
-the landing and 20,038 high echoes under the corresponding roof test.
-All 593 excluded projections from both passes were checked at the three
-walking levels. The checks also retain 358 nearby unrelated projections.
+58 laser tiles and 66 viewer sheets. They contain 6,866 low echoes within
+the landing and 20,649 high echoes under the corresponding roof test.
+These totals include 11 rejected projections on ten recently fitted
+houses in Flat Bush. Of 37 possible projections on these new plans,
+26 remain unconfirmed. All 604 excluded projections from both passes
+were checked at the three walking levels. The checks also retain 358
+nearby unrelated projections.
 
 ### Reproduce the point check
 

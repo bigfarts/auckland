@@ -1,6 +1,7 @@
 // One record serves a dwelling in the walking mesh, diffuse light grid,
 // direct skyline and packed AKV2 pages. Each consumer decodes the sheet
 // it has loaded. The two representations have independent geometry stamps.
+import {shedPages} from './architecture-shed-colour-data.js'
 import {interiorPages} from './architecture-interior-data.js'
 import {stepTones,stepPages} from './architecture-step-colour-data.js'
 import {tonePages} from './architecture-colour-data.js'
@@ -78,6 +79,11 @@ export function surveyTone(r,s,skyline=false){
   const page=interiorPages[key]
   const q=page&&records(page).get(r[0])
   if(q&&matches(r,s,q.plan,interiorPlan,skyline))return q.tone
+  if(kind===9){
+    const list=shedPages[key]?.[2]
+    const roof=list?.find(v=>v.id===r[0])
+    if(roof&&!r[13]?.length&&!r[14]?.length&&r[5]===(skyline?roof.prior:roof.raw)&&matches(r,s,roof.plan,shedPlan,skyline))return roof.tone
+  }
 }
 
 // A changed setback can exchange the dark and light regions of a
@@ -90,6 +96,14 @@ export function stepStamp(r){
     add(height)
     for(const v of ring)add(v)
   }
+  return h>>>0
+}
+
+// The visible strips depend on a specific roof plane. Keep the floor
+// count and the full measured pitch in addition to the eave and peak.
+export function shedPlan(r){
+  let h=Math.imul(stepStamp(r)^r[7],16777619)
+  for(const v of r[12]||[])h=Math.imul(h^v,16777619)
   return h>>>0
 }
 
@@ -106,6 +120,8 @@ export function finishPackedTones(i,j,p,n,size,colour,replaced){
   const key=i+'_'+j
   apply(tonePages[key],p,n,size,colour,replaced,shapeHash)
   apply(interiorPages[key],p,n,size,colour,replaced,interiorShape)
+  const sheds=shedPages[key]
+  if(sheds)apply(sheds,p,n,size,colour,replaced,interiorShape,sheds[2])
   const stepped=stepPages[key]
   if(stepped)apply(stepped,p,n,size,colour,replaced,interiorShape,stepped[2])
 }

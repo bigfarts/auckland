@@ -158,3 +158,85 @@ fell from 2.98 to 1.35 levels for walking and 3.07 to 1.38 for the skyline.
 On 319,655 additional roofs with unchanged swatches, testing separate
 subsets of the local image pixels gave 3.02 to 1.13 and 3.17 to 1.20
 respectively. All three variation settings improved in aggregate.
+
+## Native strips on small outbuildings
+
+The [sampling frame](roof-shed-plans.json) contains 208 previously
+unmeasured rectangles on 109 sheets with cached native coverage.
+A [separate inventory](roof-overview-plans.json) adds 1,039 other
+rectangles on 196 sheets with cached 15 cm overview coverage. Those
+IDs are disjoint even where the two inventories use the same sheets.
+Require an ordinary single-storey plan
+and exclude existing roof colours, registered materials, garage rows,
+custom shells and low-confidence outlines before taking measurements.
+The source is the Auckland Council [2024–25 urban aerial photography](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/)
+and the 2024 Auckland LiDAR terrain and surface models via LINZ,
+with NZ Building Outlines, CC BY 4.0. Usage tags include
+© OpenStreetMap contributors, ODbL.
+
+* Compare each roof elevation to the surface model at the actual
+  1 m cell centres at least 65 cm inside the outline. Require seven
+  cells and at least 70% agreement within 42 cm, a median difference
+  at most 20 cm on the matching cells and no low ground in the inset.
+* Sample 7.5 cm pixels above those cells. Omit every third 22.5 cm
+  strip parallel to the first wall. Check the remaining median at
+  a 1.05 m inset, on both halves along both axes and against the
+  60 cm image. Keep shadows in the ordinary measurement. Reject
+  substantial colour or brightness disagreement.
+* Foliage can overwhelm a small roof. An alternative fit requires
+  excess green in 20–60% of the training pixels, two cells over a
+  metre above the roof and at least twelve cells matching the roof.
+  Accept only pale, near-neutral strips visible on both sides. Require
+  660 native pixels, 40% usable coverage of the training area, 90
+  samples per half and close agreement with similarly neutral pixels
+  from the coarser image. Other ambiguous roofs stay unchanged.
+* At 15 cm, keep the physical sample area thresholds. Use 45 cm
+  strips and require at least 80% agreement on the height controls.
+  Skip all canopy fits at this resolution. The candidate must bring
+  the displayed colour closer to the median in each of the four
+  halves, the inner inset and each of the two fitting strip groups.
+  Drop a candidate if any of these seven regions spans more than 64
+  levels in mean-channel brightness between percentiles 10 and 90.
+* Confirm the prior RGB, use, footprint, heights, floor count, measured
+  pitch and original AKV2 roof triangles. The three representations
+  keep their own colour checks. Walking plans have a raw source colour.
+  Replacement skyline rows carry the palette colour. Archived vertices
+  must still have the matching position, tags and palette colour.
+  Preserve existing registered measurements.
+
+The native sample gave 22 ordinary fits and one canopy fit on 21 sheets. The latter
+is 4235585 behind the [Heybridge house](yard-survey.md#heybridge-street).
+In BB32_1000_1324, 15 of 21 interior elevation controls match the
+roof. The median absolute residual there is 6.5 cm. On the exposed
+roof, 853 native fitting pixels give RGB (209, 212, 209), consistent
+with (202, 210, 200) at 60 cm. The former raw swatch (157, 164, 136)
+included leaves. Using the existing palette changes the displayed
+base from (141, 148, 120) to (190, 193, 190).
+
+Against the omitted 7.5 cm strips the 23 selected surface colours
+averaged 11.90 levels of absolute error per channel before correction
+and 0.93 afterwards. All 23 improved. The additional 54 fits from 15 cm
+coverage on 39 sheets went from 12.49 to 0.75, with all improving.
+The combined table holds 77 roofs on 58 sheets, including three
+replacement pitches. This is a consistency check
+within the same photography, after a development pass over the same
+roofs. It cannot establish current paint, reflectance, or generalisation
+to buildings outside this sample.
+
+Use `OUTLINES` and `OUT` as above. `TERRAIN` contains the 1 m
+`dem` and `dsm` GeoTIFF folders. Use full 7.5 cm NZTM RGB GeoTIFFs
+or [cached TIFF blocks](architecture-courses.md) from both the native
+and first overview levels under `RGB`.
+Additional RGB directories may follow the first. No image data
+is included in the generated table.
+
+```sh
+node scripts/auckland/roof-tone-rows.mjs "$OUTLINES" --sheds > "$OUT/small.jsonl"
+python3 -B scripts/auckland/roof-sheds.py "$OUT/small.jsonl" "$TERRAIN" \
+  "$OUT/strips.jsonl" --rgb "$RGB"
+node scripts/auckland/roof-interior.mjs --sheds "$OUT/strips.jsonl" \
+  "$OUT/sheds.js" "$OUT/sheds.json"
+cmp "$OUT/sheds.js" src/auckland/architecture-shed-colour-data.js
+node test/architecture-colour.mjs --sheds --report="$OUT/sheds.json"
+node test/roof-interior.mjs --sheds --all
+```

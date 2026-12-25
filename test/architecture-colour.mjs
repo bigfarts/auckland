@@ -9,7 +9,8 @@ import {outlook,blocks} from '../src/auckland/outlook-build.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {shapeHash} from '../src/auckland/architecture-clearance.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
-import {surveyTone,finishPackedTones,interiorPlan,interiorShape} from '../src/auckland/architecture-colour.js'
+import {shedPages} from '../src/auckland/architecture-shed-colour-data.js'
+import {surveyTone,finishPackedTones,interiorPlan,interiorShape,shedPlan} from '../src/auckland/architecture-colour.js'
 import {interiorPages} from '../src/auckland/architecture-interior-data.js'
 import {tonePages as priorPages} from '../src/auckland/architecture-colour-data.js'
 import {finishes} from '../src/auckland/architecture-residence.js'
@@ -18,11 +19,13 @@ import {hash,pathBounds} from '../src/auckland/world.js'
 import {roofColour} from '../src/auckland/homes.js'
 import {withSeed} from '../src/mesh.js'
 
-// Exercise each independent report by disabling the other table.
-const interior=process.argv.includes('--interior')
-const tonePages=interior?interiorPages:priorPages
-const disabled=interior?priorPages:interiorPages
-for(const key of Object.keys(disabled))delete disabled[key]
+// Exercise each independent report by disabling the other tables.
+const sheds=process.argv.includes('--sheds')
+const interior=sheds||process.argv.includes('--interior')
+const tonePages=sheds?shedPages:interior?interiorPages:priorPages
+for(const disabled of [shedPages,interiorPages,priorPages]){
+  if(disabled!==tonePages)for(const key of Object.keys(disabled))delete disabled[key]
+}
 // Later roof geometry can replace a recorded AKV2 range. In that case
 // its former vertices are inactive. Independently rebuild the stand-alone
 // roof and locate *every* appended triangle by exact packed coordinates.
@@ -34,7 +37,13 @@ function liveRoof(entry,row,s,city,original,n){
   assert.equal(live[6],r[6])
   const flip=[]
   for(let i=r[1].length-2;i>=0;i-=2)flip.push(r[1][i],r[1][i+1])
-  if(surveyTone(live,s)==null)assert.deepEqual(live[1],flip)
+  if(sheds){
+    assert.equal(surveyTone(live,s),undefined)
+    assert.deepEqual(live[1],live[1][0]===flip[0]&&live[1][1]===flip[1]?flip:r[1])
+    const repaint=live.slice()
+    repaint[5]++
+    assert.equal(surveyTone(repaint,s,true),undefined)
+  }else if(surveyTone(live,s)==null)assert.deepEqual(live[1],flip)
   else assert.deepEqual(live[1],r[1])
   assert.equal(surveyTone(live,s,true),tone)
   const changed=live.slice()
@@ -75,7 +84,7 @@ const read=(kind,key)=>{
 }
 const file=process.argv.find(x=>x.startsWith('--report='))?.slice(9)
 const expected=file?new Map(JSON.parse(readFileSync(file)).map(r=>[r.id,r])):null
-const full=!!file||process.argv.includes('--all')
+const full=sheds||!!file||process.argv.includes('--all')
 const bytes=v=>Buffer.from(v.buffer,v.byteOffset,v.byteLength)
 const stats={pages:0,roofs:0,vertices:0,shapes:0,replacements:0,liveVertices:0}
 const seen=new Set(),keys=Object.keys(tonePages)
@@ -100,6 +109,15 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
     moved[1]=r[1].slice()
     moved[1][1]++
     assert.equal(surveyTone(moved,s),undefined)
+    if(sheds){
+      assert.equal(r[6],9)
+      for(const field of [2,3,4,5,7,8,12,13,14]){
+        const altered=r.slice()
+        if(field>=12)altered[field]=[...(r[field]||[]),37]
+        else altered[field]++
+        assert.equal(surveyTone(altered,s),undefined,id+' field '+field)
+      }
+    }
     const m={...pathBounds(r[1],.1,s.x,s.z),id,r,s}
     if(r[6]===4||r[6]===6){
       changes.push({id,r,tone})
@@ -151,11 +169,21 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
           assert.deepEqual(e.r[12],r[12])
         }
         assert.equal(q.raw,r[5])
-        assert.equal(q.plan,interiorPlan(r))
+        assert.equal(q.plan,sheds?shedPlan(r):interiorPlan(r))
         assert.equal(q.shape,interiorShape(p,n,q.first,q.count))
-        const [a,b]=q.observations
-        assert(a[0]>=18&&a[0]===a[1])
-        if(q.reason!=='narrow')assert(b[0]>=18&&b[0]===b[1])
+        if(sheds){
+          const {controls,matched,native,bands,withheld}=q.observations
+          assert(q.resolution===.075||q.resolution===.15)
+          const coarse=q.resolution===.15,area=coarse?4:1
+          assert(!coarse||q.reason==='strip'&&bands.length===7)
+          assert(matched>=7&&matched>=controls*(coarse?.8:.7))
+          assert(native*area>=600&&Math.min(...bands)*area>=90&&withheld*area>=150)
+          assert.equal(roofColour(q.colour[0]<<16|q.colour[1]<<8|q.colour[2]),tone)
+        }else{
+          const [a,b]=q.observations
+          assert(a[0]>=18&&a[0]===a[1])
+          if(q.reason!=='narrow')assert(b[0]>=18&&b[0]===b[1])
+        }
         assert(Math.max(...[0,8,16].map(k=>Math.abs((q.swatch>>k&255)-(tone>>k&255))))>=7)
       }else{
         assert.equal(q.previous,r[5])
@@ -176,10 +204,15 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
     }
     assert(same(original.colour,tinted.colour),key+' unexpected surface change')
     const flags=new Uint8Array(4*n).fill(19)
+    if(sheds)for(const {first,count,prior} of page[2]){
+      for(let k=first;k<first+count;k++)flags.set([prior>>16,prior>>8&255,prior&255],k*4)
+    }
+    const unchanged=sheds?flags.slice():null
     finishPackedTones(s.i,s.j,stale,n,size,flags)
     finishPackedTones(s.i,s.j,p,n,size,flags,[{first:0,end:n}])
     finishPackedTones(s.i,s.j,p,n,size+1,flags)
-    assert(flags.every(t=>t===19))
+    if(sheds)assert(same(flags,unchanged))
+    else assert(flags.every(t=>t===19))
   }else{
     let count=0,appended=0
     for(let i=0;i<original.colour.length;i+=4){
@@ -198,4 +231,16 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
   stats.pages++
 }
 if(expected)assert.equal(expected.size,seen.size)
+if(sheds&&expected){
+  let before=0,after=0,better=0
+  for(const {swatch,tone,observations:{reference}} of expected.values()){
+    const loss=rgb=>reference.reduce((e,v,k)=>e+Math.abs(v-(rgb>>(16-8*k)&255)),0)/3
+    const a=loss(swatch),b=loss(tone)
+    before+=a
+    after+=b
+    if(b<a)better++
+  }
+  assert(after<before&&better>expected.size*.8)
+  console.log('Strip consistency', {before:before/expected.size,after:after/expected.size,better})
+}
 console.log('Roof colour and unaffected geometry verified',stats)

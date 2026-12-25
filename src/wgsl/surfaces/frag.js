@@ -237,10 +237,16 @@ const bounceLightUltra=[
   LightFunctions.transformNormalByInverseViewMatrix, LightFunctions.getIBLIrradianceFar
 ]
 
+const satinLight=[
+  LightFunctions.transformDirectionByInverseViewMatrix, LightFunctions.pow4,
+  LightFunctions.getIBLRadiance, LightFunctions.pow2, LightFunctions.distributionGGX,
+  LightFunctions.visibilityGGXSmithCorrelated, StreetFunctions.paintEnergy
+]
+
 export const paint=[
   ...lambertTypes, Uniforms.ironFrag, Fragments.paint, Bindings.surfaceFrag, Variables.surfaceFrag,
   ...viewAndOutput, LightFunctions.transformNormalByInverseViewMatrix, ...irradiance, ...lambertLight,
-  ...shadows, ...grainNoise, StreetFrag.paint
+  ...shadows, ...grainNoise, LightFunctions.roughnessToMip, ...satinLight, StreetFrag.paint
 ]
 
 export const depth=[
@@ -1704,7 +1710,7 @@ export const vehicleShadow=[
 export const paintUltra=[
   ...lambertTypes, Uniforms.ironFrag, Fragments.paint, Bindings.surfaceFrag, Variables.surfaceFrag,
   ...viewAndOutput, LightFunctions.transformNormalByInverseViewMatrix, ...irradiance,
-  ...lambertLightUltra, ...shadows, ...grainNoise, StreetFrag.paint
+  ...lambertLightUltra, ...shadows, ...grainNoise, LightFunctions.roughnessToMipRoad, ...satinLight, StreetFrag.paint
 ]
 
 export const detailUltra=[

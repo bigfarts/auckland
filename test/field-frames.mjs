@@ -5,13 +5,13 @@ import {District} from '../src/auckland/batch.js'
 import {Stream} from '../src/auckland/stream.js'
 import {toVilla} from '../src/auckland/archive.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
-import {fieldFrames,fieldLights,fieldEquipment} from '../src/auckland/streetscape-field-kit.js'
+import {fieldFrames,fieldLights,trainingLights,fieldSoccer,fieldEquipment} from '../src/auckland/streetscape-field-kit.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
 import {streetscape} from '../src/auckland/streetscape.js'
 
 const {world,area}=district()
 if(process.argv.includes('--model')){
-  console.log(JSON.stringify({fieldFrames,fieldLights}))
+  console.log(JSON.stringify({fieldFrames,fieldLights,trainingLights,fieldSoccer}))
   process.exit(0)
 }
 const path=Object.assign(Object.create(Stream.prototype),{world,marina:{},obstacles:new Map(),
@@ -20,12 +20,12 @@ const path=Object.assign(Object.create(Stream.prototype),{world,marina:{},obstac
 const blocked=(x,z)=>path.blocked(...toVilla(x,z).slice(0,2))
 const count=[0,0,0]
 let through=0,posts=0
-function inspect(q,end=null,height=0){
+function inspect(q,end=null,height=0,width=5.6){
   const [x,z,h]=q
   area(x,z,170)
   const d=end?Math.hypot(x-end[0],z-end[1]):1
   const tx=end?(end[1]-z)/d:0,tz=end?(x-end[0])/d:0
-  const half=q[3]===undefined?2.8:3.68
+  const half=q[3]===undefined?width*.5:3.68
   const pos=u=>[x+tx*u,z+tz*u]
   const stance=end?[-half,half]:[0]
   const bases=stance.map(pos)
@@ -50,21 +50,22 @@ function inspect(q,end=null,height=0){
       assert(Math.min(...vertical(a,c,.145))<=base)
     }
     if(end){
-      const tip=groundAt(b,x,z)+.132+height
+      const tip=height?groundAt(b,x,z)+.132+height:h+.132+.057
       for(const sign of [-1,1]){
-        const ridge=vertical(...pos(sign*2.8),.16)
-        assert(Math.abs(Math.max(...ridge)-tip)<.002)
+        const ridge=vertical(...pos(sign*width*.5),.16)
+        assert(Math.abs(Math.max(...ridge)-tip)<(height?.002:.008))
         assert(ridge.some(y=>Math.abs(y-h-.132)<.061))
         if(q[3])assert(Math.min(...ridge)>groundAt(b,x,z)+2.3)
       }
     }else{
-      const cap=vertical(q[2],q[3],.71)
+      const cap=vertical(q[2],q[3],1.62)
       assert(Math.abs(Math.max(...cap)-q[4])<.13)
-      const [X,Z,top,offset,yaw]=q.slice(2)
+      const [X,Z,top,spacing,yaw,n=3]=q.slice(2)
+      const offset=spacing*((n===6?4:n)-1)*.5
       for(const sign of [-1,1]){
         const u=X+sign*Math.cos(yaw)*offset,v=Z-sign*Math.sin(yaw)*offset
-        const head=vertical(u,v,.58)
-        assert(Math.abs(Math.max(...head)-top)<.13)
+        const head=vertical(u,v,n===1?.684:.58)
+        assert(Math.abs(Math.max(...head)-top)<.13,q.join(" "))
       }
     }
     // Moving a road across a support retires the affected frame.
@@ -72,6 +73,10 @@ function inspect(q,end=null,height=0){
     altered.region=Object.assign(Object.create(world),{roadAt:()=>true})
     fieldEquipment(altered)
     assert(!altered.finish().parts.length)
+    const raised=district(level)
+    raised.ground=()=>q[2]+24
+    fieldEquipment(raised)
+    assert.equal(raised.finish().parts.length,0)
   }
 
   // Real street fixtures are indexed together, including those on the
@@ -102,5 +107,13 @@ for(const [,a,c,h] of fieldFrames){
 }
 for(const m of fieldLights)inspect(m)
 assert.equal(posts,30)
-assert(count[0]<2400&&count[1]<1800&&count[2]<1050)
+for(const m of trainingLights)inspect(m)
+assert.equal(posts,57)
+for(const [,a,c,width] of fieldSoccer){
+  inspect(a,c,0,width)
+  inspect(c,a,0,width)
+}
+assert.equal(posts,77)
+assert.equal(through,8568)
+assert(count[0]<7600&&count[1]<5900&&count[2]<4030)
 console.log({posts,through,triangles:count})

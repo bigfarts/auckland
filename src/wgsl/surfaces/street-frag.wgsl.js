@@ -1,5 +1,5 @@
 import * as Shading from './shading.wgsl.js'
-import {firedCourse,paintFinish,paintAxis} from './street-functions.wgsl.js'
+import {firedCourse,paintFinish,paintReflection,paintAxis} from './street-functions.wgsl.js'
 
 export const paint=`
 @fragment
@@ -19,9 +19,11 @@ ${Shading.safeNormal}
 ${Shading.directionalSun}
     RE_Direct_Lambert(directLight, geometryNormal, material, &reflectedLight);
 ${Shading.diffuseSky}
+${paintReflection}
 ${Shading.localIrradiance}
 ${Shading.distanceFade}
-    let outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
+    let outgoingLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * (1f - coating)
+        + reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance;
     fragmentColor = vec4f(outgoingLight, 1f);
 ${Shading.lightCurvature}
     fragmentColor = linearToOutputTexel(fragmentColor);

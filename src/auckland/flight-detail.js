@@ -110,7 +110,7 @@ export class FlightDetail{
       if(abort.signal.aborted||this.target?.id!==area.id){image.close();return}
       try{
         const start=performance.now()
-        const field=flightField(area,plans,pixels)
+        const field=flightField(area,plans,pixels,this.source.directories)
         this.stats.refined=field.refined
         this.stats.plans=field.count
         this.stats.aligned=field.aligned

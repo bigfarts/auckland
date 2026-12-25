@@ -164,8 +164,56 @@ fn word(channels: vec4f) -> u32 {
   let c=vec4u(clamp(channels+.5,vec4f(0.),vec4f(255.)));
   return c.x|(c.y<<8u)|(c.z<<16u)|(c.w<<24u);
 }
+// Average the last bounce only across open faces of the fine grid.
+// Preserve the unfiltered solar exposure in moment.w. The field is
+// immutable during this dispatch and needs no intermediate volume.
+fn incident(i: u32, again: bool) -> Field {
+  if(again){return Field(light[i],light[i+cells]);}
+  return field[i];
+}
+fn nearby(i: u32, again: bool) -> Field {
+  let centre=incident(i,again);
+  let x=i%stride;
+  let z=(i/stride)%stride;
+  if(i<plane || i>=cells-plane || scene[i]!=0u ||
+     x==0u || x+1u==stride || z==0u || z+1u==stride){return centre;}
+  var rgb=centre.raw*2.;
+  var moment=centre.moment.xyz*2.;
+  var w=2.;
+  let taps=array<u32,6>(i-1u,i+1u,i-stride,i+stride,i-plane,i+plane);
+  for(var k=0u;k<6u;k++){
+    let j=taps[k];
+    if(scene[j]==0u){
+      let q=incident(j,again);
+      rgb+=q.raw;
+      moment+=q.moment.xyz;
+      w+=1.;
+    }
+  }
+  return Field(rgb*(1./w),vec4f(moment*(1./w),centre.moment.w));
+}
+// Both outgoing-light grids are dead after tracing. Store a first
+// reconstruction there and run the second only under shelter.
+@compute @workgroup_size(128)
+fn reconstruct(@builtin(global_invocation_id) invocation: vec3u){
+  let i=invocation.x;
+  if(i>=cells){return;}
+  let q=nearby(i,false);
+  light[i]=q.raw;
+  light[i+cells]=q.moment;
+}
+fn filtered(i: u32) -> Field {
+  if(i>=cells){return field[i];}
+  let first=incident(i,true);
+  let t=clamp(2.-first.raw.w*(6./${last}.),0.,1.);
+  if(t==0. || scene[i]!=0u){return first;}
+  let second=nearby(i,true);
+  let incoming=first.raw+(second.raw-first.raw)*t;
+  let moment=first.moment.xyz+(second.moment.xyz-first.moment.xyz)*t;
+  return Field(incoming,vec4f(moment,first.moment.w));
+}
 fn encode(i: u32) -> vec2u {
-  let f=field[i];
+  let f=filtered(i);
   let value=sqrt(f.raw.xyz*(1./(1.69*${last}.)))*255.;
   let m=f.moment.xyz*(127./max(f.raw.y,.0001))+127.;
   let direct=f.moment.w;

@@ -11,10 +11,11 @@ to the side of an ordinary house all the way back to its named street.
 This pass moves an inferred entrance at 99 houses in 44 suburbs. Each
 new entrance faces one of 96 existing private drives. Five unsupported
 garage shutters also faced an obstruction. Their old positions now use
-the normal wall generator. The short walks use a nominal 1.096 m width
-and extend 18 cm into the drive to close the seam. The door position,
-steps, exact paving, wall finish and windows remain estimates. The model
-indicates a physical connection only. It cannot establish legal access.
+the normal wall generator. A narrow branch uses a nominal 1.096 m
+width. At 62 homes the visible paving extends to one or both sides.
+Each connection continues 18 cm into the drive to close the seam.
+The door position, steps, exact paving, wall finish and windows remain
+estimates. The model indicates a physical connection only. It cannot establish legal access.
 
 ## Selection
 
@@ -58,19 +59,54 @@ indicates a physical connection only. It cannot establish legal access.
   barriers, parcel lines and civic points, the driveway and the street.
   Reordering independent building rows does not affect the match.
 
+## Existing doors on the correct wall
+
+At 19 more homes, an existing door already faced the drive. The new
+walks preserve each door’s exact station, width and threshold. The
+check excludes all buildings with a garage.
+It adds no separate gate or public kerb cut.
+
+Of 159 potential links from the original door to a parallel drive, 27
+passed the initial ground and image tests. For these openings the scan
+allows no high or green reserved samples. It keeps the same lateral
+station throughout, with no search along this wall. Twenty passed
+the route and aperture checks, and 19 passed the final replay.
+The combined set covers 118 houses on 71 sheets in 47 suburbs.
+
+## Paved shoulders
+
+The entry point stays fixed. Wider paving uses overlapping strips along
+the wall, out to 4.02 m either side of the door. The strip must connect
+to the same straight segment of drive. The survey stops at any likely
+building, boundary, tree or other path. Require three or more fitting
+image cells and low laser support in each strip. Keep only neutral, light
+surfaces with a similar brightness to the entry. Leave a 15–17 cm margin
+inside the supported edge. A high return or vegetation on a reserved cell
+also vetoes that strip and any more distant extension on that side.
+
+This gives 62 wider pads across 29 suburbs, from 1.68 to 6.58 m wide.
+The ground mask uses the measured angle of the drive across the full
+apron, with softened outer corners. The increase is about 346 m² before
+the corner rounding, measured from the wall to the drive edge. The same
+door, step, lane and public connection remain active in each case.
+There are 163 overlapping bands with 296 low fitting returns and 850
+neutral samples out of 855 fitting pixels. The additional reserved
+cells serve as exclusions for the shoulders and cannot independently
+validate their outer edges.
+
 ## Checks and limits
 
-The paired collision test made 121,958 floor probes in both directions
+The paired collision test made 144,690 floor probes in both directions
 from the door to the named street centre via every bend of the drive.
 The largest height increment was 19.0 cm. The test uses the live tread,
 obstacle and parking generators. Tests also check room glazing, path
 reservations, barriers against stale records and priority for newly
 measured doors.
 
-One in five grid positions in the proposed corridor was excluded from
-the alignment and scoring. 114 of 124 reserved height samples were within
-65 cm of terrain and 338 of 348 reserved image pixels met the paving
-rule. Three reserved heights exceeded 1.43 m. Parked vehicles, planting,
+For the 99 changed doors the survey excluded one in five grid positions
+in each proposed corridor from alignment and scoring. Of the 124
+reserved height samples, 114 were within 65 cm of terrain. Of the 348
+reserved image pixels, 338 met the paving rule. Three reserved heights exceeded 1.43 m. Parked vehicles, planting,
 eaves and changes between surveys can affect these readings. Adjacent
 pixels are correlated. These checks test consistency of the ground
 estimate and cannot verify the exact door, presence of a garage, or
@@ -97,8 +133,9 @@ mkdir -p "$work"
 node scripts/auckland/lane-entry-rows.mjs "$OUTLINES" > "$work/rows.jsonl"
 python3 scripts/auckland/lane_entries.py "$work/rows.jsonl" "$SURVEY" > "$work/paving.jsonl"
 node scripts/auckland/lane-entry-clearance.mjs "$work/paving.jsonl" > "$work/clear.jsonl"
+python3 scripts/auckland/lane_entries.py "$work/clear.jsonl" "$SURVEY" --widths > "$work/widths.jsonl"
 node --max-old-space-size=650 scripts/auckland/register-lane-entries.mjs \
-  "$work/clear.jsonl" "$work/entries.js" "$work/accepted.jsonl" "$work/pages.json"
+  "$work/widths.jsonl" "$work/entries.js" "$work/accepted.jsonl" "$work/pages.json"
 cmp "$work/entries.js" src/auckland/architecture-lane-entry-data.js
 cmp "$work/pages.json" test/lane-entry-pages.json
 node test/lane-entries.mjs

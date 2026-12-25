@@ -10,6 +10,7 @@ import {dripRecord} from '../src/auckland/architecture-dripline.js'
 import {shelter} from '../src/auckland/architecture-overhang.js'
 import {clearSpans} from '../src/auckland/architecture-balcony-survey.js'
 import {frontagePlan,accessPaths} from '../src/auckland/streetscape-access.js'
+import {accessFinish} from '../src/auckland/access-surface.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {laneEntry,laneEntryStamp} from '../src/auckland/architecture-lane-entries.js'
 import entries from '../src/auckland/architecture-lane-entry-data.js'
@@ -21,7 +22,47 @@ const pages=JSON.parse(readFileSync(new URL('lane-entry-pages.json',import.meta.
 const planned=new Map(entries)
 assert.deepEqual(Object.values(pages).flat().sort(),[...entries.keys()].sort())
 const rows=Object.entries(pages).flatMap(([key,ids])=>ids.map(id=>[key,id]))
-let triangles=0,shutters=0,parcels=0
+const same=new Map()
+let triangles=0,shutters=0,parcels=0,shoulders=0
+function checkWidth(f,row,world){
+  const {laneWalk:p,door:d,near:{road:r}}=f
+  if(row.length===6){
+    assert(!p.slab&&p.half===.548)
+    return
+  }
+  const left=row[6]*.01||.548,right=row[7]*.01||.548
+  assert.equal(p.half*2,left+right)
+  const across=([x,z])=>(x-d.x)*d.nz-(z-d.z)*d.nx
+  const along=([x,z])=>(x-d.x)*d.nx+(z-d.z)*d.nz
+  for(const [i,point] of p.slab.entries()){
+    assert(Math.abs(across(point)-([0,3].includes(i)?-left:right))<.0001)
+    if(i>=2){
+      assert(Math.abs(along(point)+.14)<.0001)
+      continue
+    }
+    const near=world.roadAt(...point,.01,q=>q.id===r.id)
+    assert(near)
+    assert(along(point)>1)
+  }
+  // The canvas mask should cover the surveyed trapezoid. Its two
+  // softened outer corners land just inside the existing drive.
+  let clips=0,edge=0,corners=0
+  const g={save(){},restore(){},transform(){},beginPath(){},closePath(){},
+    moveTo(){},lineTo(){},clip(){clips++},
+    quadraticCurveTo(x,z){
+      assert.deepEqual([x,z],p.slab[corners++])
+    },
+    fillRect(x,z,w,h){
+      assert.equal(this.fillStyle,'rgb(0,255,8)')
+      assert.equal(w,p.half*2)
+      assert.equal(x,-p.half)
+      edge=z+h
+    }}
+  accessFinish(g,p,false)
+  assert(clips===1&&corners===2&&edge>=Math.max(...p.slab.map(along)))
+  shoulders++
+}
+
 function checkGlass(b,d,level,id){
   // Ignore the glazing of the door itself, including villa privacy glass.
   const privacy=8192+(hash(0,1.47,id+364)&1023)
@@ -52,6 +93,7 @@ function checkPrior(b,m,f,lines,a,row){
   const {s,id,r}=m,[stamp,way,street,prior]=row
   assert(f?.door&&!f.door.observed&&!f.laneWalk&&f.front===lines[prior],id)
   assert(!f.garage||f.garage.inferred,id)
+  if(row[3]===row[4])same.set(id,structuredClone(f.door))
   if(f.garage)shutters++
   assert(!frontagePlan(b,m)?.paths?.length,id)
   const lane=s.r.find(q=>q[0]===way),road=s.r.find(q=>q[0]===street)
@@ -102,20 +144,22 @@ for(const active of [false,true]){
       continue
     }
     const [,way,,old,face,cm]=row
-    assert(f?.door&&!f.garage&&!f.door.observed&&f.front===lines[face]&&old!==face,id)
+    assert(f?.door&&!f.garage&&!f.door.observed&&f.front===lines[face],id)
+    if(old===face)assert.deepEqual(f.door,same.get(id))
     assert.equal(f.number,points[0].number)
     assert.equal(f.street,points[0].street)
     assert.equal(f.near.road.id,way)
     assert.equal(f.near.road.k,21)
-    assert(Math.abs(f.door.t-.01*cm)<.004)
+    assert(Math.abs(f.door.t-.01*cm)<.0051)
     const walk=f.laneWalk,lot=frontagePlan(b,m)
     assert(walk&&!walk.drive&&lot.shared&&lot.lane&&!lot.drive&&lot.paths.length===1,id)
     for(const k of ['ax','az','bx','bz','half'])assert.equal(lot.foot[k],walk[k])
     assert(world.roadAt(walk.bx,walk.bz,.01,a=>a.id===way))
     assert(accessPaths(b,18).some(a=>a.courtHouse===id&&!a.drive),id)
+    checkWidth(f,row,world)
     const step=stepPlan(world,m,f)
     assert(step&&!step.turn&&!step.flush&&step.room>2.18&&step.depth+step.count*step.run<lot.depth-.21,id)
     checkGlass(b,f.door,step.base+step.y,id)
   }
 }
-console.log({doors:entries.size,shutters,triangles,parcels})
+console.log({doors:entries.size,shutters,triangles,parcels,shoulders,unchanged:same.size})

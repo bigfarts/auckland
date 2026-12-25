@@ -6,7 +6,8 @@ import {corners} from './architecture-rings.js'
 import {flightSlope} from './flight-slope.js'
 import {home} from './archive.js'
 import {registration} from './flight-fit.js'
-import {pitch} from './flight-raster.js'
+import {pitch,flightEdition} from './flight-raster.js'
+import {registeredProjection} from './architecture-renewed.js'
 
 const half=DataUtils.toHalfFloat
 const cell=pitch*4
@@ -49,19 +50,30 @@ export function flightPlans(world,area){
     const rings=[r[1],...(r[11]||[])].map(path=>corners(path,m.s)
       .map(([u,v])=>[(u-area.x)/cell,(v-area.z)/cell]))
     const slope=flightSlope(m.x,m.z)
-    plans.push({id:m.id,rings,ground:r[2]*.1-home.alt,eave,slope})
+    const prior=slope?null:registeredProjection(m)
+    plans.push({id:m.id,rings,ground:r[2]*.1-home.alt,eave,slope,prior})
   }
   return plans
 }
 
-export function flightField(area,plans,pixels){
+export function flightField(area,plans,pixels,directories){
   const w=area.w/4,h=area.h/4
   const grid=new Uint16Array(w*h),data=new Uint16Array(w*h*4)
   const values=[null]
-  let aligned=0,refined=0
+  let aligned=0,refined=0,editions
   for(const plan of plans){
     let slope=plan.slope
-    const fit=pixels&&registration(area,pixels,plan)
+    if(!slope&&plan.prior&&directories){
+      // The collection and block directory are known only after load.
+      // A changed tile keeps the normal dynamic fit and inner margin.
+      if(!editions){
+        const keys=new Set(area.blocks.map(b=>b.key))
+        editions=new Set([...keys].map(key=>flightEdition(key,directories.get(key))))
+      }
+      const [edition,dx,dz,confidence]=plan.prior
+      if(editions.has(edition))slope=[dx*.01,dz*.01,confidence*.01]
+    }
+    const fit=pixels&&registration(area,pixels,slope===plan.slope?plan:{...plan,slope})
     if(fit?.accepted){
       slope=[fit.x/plan.eave,fit.z/plan.eave,Math.min(1,.64+.42*fit.check)]
       refined++

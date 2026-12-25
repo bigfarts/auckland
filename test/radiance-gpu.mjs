@@ -100,8 +100,28 @@ function replay({options,count,plan,size},stages,jobs,voxels){
       }
       assert.equal(writes,count,'unvisited voxels')
     }
-    if(kernel==='finish'){
-      assert(X*512>=2*count)
+    if(kernel==='reconstruct'||kernel==='finish'){
+      const first=kernel==='reconstruct'
+      assert(first?X*128>=count:X*512>=2*count)
+      // Last-bounce smoothing crosses shared, open cell faces only.
+      const air=voxels[0],plane=n*n
+      const colour=raw.slice(0,count*4),lobe=moment.slice(0,count*4)
+      for(let i=plane;i<count-plane;i++){
+        const x=i%n,z=Math.floor(i/n)%n
+        if(air[i]||!x||x===n-1||!z||z===n-1)continue
+        const amount=first?1:clamp(f(2-mul(colour[4*i+3],f(6/last))),0,1)
+        if(!amount)continue
+        const taps=[i,i,i-1,i+1,i-n,i+n,i-plane,i+plane].filter(j=>!air[j])
+        for(const [v,a] of [[raw,colour],[moment,lobe]]){
+          for(let k=0;k<4;k++){
+            let total=0
+            for(const j of taps)total=f(total+a[4*j+k])
+            const local=mul(total,f(1/taps.length))
+            v[4*i+k]=first?local:mix(a[4*i+k],local,amount)
+          }
+        }
+      }
+      if(first)continue
       for(let i=0;i<2*count;i++){
         const p=(i+(i>=count?count:0))*4
         const factor=f(1/mul(f(1.69),last)),gain=f(127/Math.max(f(.0001),raw[i*4+1]))

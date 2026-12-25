@@ -1,7 +1,7 @@
 // Deterministic, offline exercise of the optional source. Fabricate tiny
 // directories with the same layout. Never fetch aerials in the unit test.
 import assert from 'node:assert/strict'
-import {flightSheet,flightWindow,flightDirectory,FlightImages,strips,pitch} from '../src/auckland/flight-raster.js'
+import {flightEdition,flightSheet,flightWindow,flightDirectory,FlightImages,strips,pitch} from '../src/auckland/flight-raster.js'
 import {flightPlans,flightField} from '../src/auckland/flight-projection.js'
 import {FlightDetail} from '../src/auckland/flight-detail.js'
 import {DataUtils} from '../vendor/three/three.module.js'
@@ -63,8 +63,13 @@ const b=area.blocks[0]
 const ranges=flightDirectory(directory(b.i,b.j),b.i,b.j)
 const dict=new Map([[b.key,ranges]])
 assert.equal(strips(area.blocks,dict).length,3)
+const edition=flightEdition(b.key,ranges)
+assert(edition)
+assert.notEqual(edition,flightEdition(b.key,ranges,'changed'))
+assert.notEqual(edition,flightEdition('adjacent',ranges))
 ranges[b.index+1]=[0,0]
 assert.equal(strips(area.blocks,dict).length,4)
+assert.notEqual(edition,flightEdition(b.key,ranges))
 
 const original=globalThis.fetch
 try{
@@ -119,6 +124,25 @@ assert.equal(at(16,29)[3],0)
 const [u,v,y,strength]=at(34,40)
 assert(strength>.9&&Math.abs(u/strength-.206)<.001&&Math.abs(v/strength+.143)<.001)
 assert(Math.abs(y/strength-(87.4-55.54))<.03)
+// Exercise a verified eave separately from the regional fallback and
+// from the live contrast fit. No camera fit for a changed acquisition.
+const image={...site,blocks:[b]}
+const imagePlans=[{...plans[0],slope:null,prior:[edition,-24,11,69]}]
+const old=[...ranges]
+old[b.index+1]=[8192+264*(b.index+1),256]
+const source=new Map([[b.key,old]])
+assert.equal(edition,flightEdition(b.key,old))
+const projected=flightField(image,imagePlans,undefined,source)
+assert.equal(projected.aligned,1)
+const pos=4*(34+40*projected.w)
+const channel=j=>DataUtils.fromHalfFloat(projected.data[pos+j])
+assert(Math.abs(channel(0)/channel(3)+.24)<.001&&Math.abs(channel(1)/channel(3)-.11)<.001)
+assert.equal(flightField(image,imagePlans,undefined,dict).aligned,0)
+assert.equal(flightField(image,imagePlans).aligned,0)
+assert.equal(flightField({...image,blocks:[]},imagePlans,undefined,source).aligned,0)
+imagePlans[0].slope=plans[0].slope
+assert.deepEqual(flightField(image,imagePlans,undefined,source).data,field.data)
+
 const opt=new URLSearchParams('native=1&surface=0')
 assert.equal(new FlightDetail(2,opt,()=>{}).active,false)
 console.log('Flight coverage, seam cropping, offset and mask, bounded byte ranges, neighbour reuse and failure cases passed')

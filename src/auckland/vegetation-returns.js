@@ -29,6 +29,10 @@ export const shadePeaks=[
 ]
 
 const spikes=[
+  // Flat Bush. Two packed stems in the newly recovered roof spans.
+  // 22 and 70 building returns within a metre, no class 3–5 vegetation.
+  // See survey-additions.md for the packed positions and heights.
+  [14009,13694,28,-40,-24],[14214,13727,28,-34,-46],
   // Northcroft Street, 1_-7. The eight apparent ground roots fall
   // inside the parking structure, including a pool coping and pergola.
   // See takapuna.md for the actual raised beds over the garage.

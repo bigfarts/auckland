@@ -13,7 +13,9 @@ const photoX=shift?x+shift[0]*h:x
 const photoZ=shift?z+shift[1]*h:z
 ```
 
-A null result means keep the original projection. Confidence is a dimensionless quality index between 0 and 1 based on separation of peaks, spatial support and agreement of independent fits. It is not a probability or an extra displacement multiplier. `flightSupport(x,z)` reports the largest number of contributing roof plans in one supporting neighbourhood, or zero. Neighbourhoods can share plans. The fit uses height breaks from 2.18 m up to 17 m. It does not justify arbitrary extrapolation on a tower, nor establish the true position of a wall.
+A null result leaves the original projection in place unless there is a [surveyed local prior](survey-additions.md#measured-aerial-registration) for this exact roof and source image directory. The worker checks it only in the absence of a regional result. The ordinary image refinement still applies.
+
+Confidence is a dimensionless quality index between 0 and 1 based on separation of peaks, spatial support and agreement of independent fits. It is not a probability or an extra displacement multiplier. `flightSupport(x,z)` reports the largest number of contributing roof plans in one supporting neighbourhood, or zero. Neighbourhoods can share plans. The fit uses height breaks from 2.18 m up to 17 m. It does not justify arbitrary extrapolation on a tower, nor establish the true position of a wall.
 
 ## Estimation
 

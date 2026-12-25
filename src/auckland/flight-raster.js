@@ -9,7 +9,19 @@ const data=atob(coverage)
 const [left,top,width,height]=bounds
 const bands=['AY','AZ','BA','BB','BC']
 const two=n=>String(n).padStart(2,'0')
-const BASE='https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/'
+export const flightCollection='auckland_2024_0.075m'
+const BASE='https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/'+flightCollection+'/rgb/2193/'
+
+// A local measurement is valid only for its own image collection, tile
+// and layout of compressed blocks. Do not add requests for this check.
+export function flightEdition(key,spans,collection=flightCollection){
+  if(!key||spans?.length!==247)return
+  let h=2166136261
+  const add=n=>{h=Math.imul(h^n,16777619)}
+  for(const c of collection+'/'+key)add(c.charCodeAt(0))
+  for(const [offset,size] of spans){add(offset);add(size)}
+  return h>>>0
+}
 
 export function flightSheet(i,j){
   const u=i-left,v=j-top,k=u+width*v

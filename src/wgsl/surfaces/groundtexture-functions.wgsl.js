@@ -512,6 +512,17 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         // and alternative finishes which returned above.
         let turf = smoothstep(0.12f, 0.125f, label) * (1f - smoothstep(0.13f, 0.141f, label));
         mownCover = turf * (1f - smoothstep(0.045f, 0.151f, ids.z)) * (1f - smoothstep(0.003f, 0.026f, ids.x));
+        // Coverage of chalk on short grass. The mask keeps G32 and
+        // adds R4 B10. Check both channels through antialiased edges.
+        // Skia can round the two blended G32 contributions to G31.
+        // Account for one level of rounding per channel and mip level.
+        if (ids.x > 0f && ids.z > 0.0001f && ids.x < 0.016f && abs(label - 0.12549f) < 0.0044f
+            && abs(ids.z - 2.5f * ids.x) < 0.011f && ids.z < 0.041f) {
+            let cover = ids.z * 25.5f;
+            let tips = min(0.34f, 0.055f + dot(grass, vec3f(0.44f, 0.8f, 0.36f)));
+            grass += vec3f(0.988f, 1f, 0.953f) * (tips * cover);
+            mownCover = turf;
+        }
         return grass * surfaceImprint(xz, groundDx, groundDy, true, mownCover);
     }
     let grit2 = stoneLayer(xz / vec2(1.74f), 6f) * vec3f(0.76f, 0.77f, 0.69f);

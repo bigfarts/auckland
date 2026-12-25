@@ -710,7 +710,7 @@ function plan(b,m){
     // The measured branch ends in a private drive. Reserve the strip
     // without creating a kerb cut, gate or inferred frontage garden.
     const {laneWalk:foot,kerb:{x,z},near:{road}}=f
-    const depth=Math.hypot(foot.ax-x,foot.az-z)
+    const depth=Math.hypot(f.door.x-x,f.door.z-z)
     return {m,f,foot,paths:[foot],road,x,z,tx:road.tx,tz:road.tz,nx:-f.front.nx,nz:-f.front.nz,
       path:0,rim:depth,depth,lane:true,shared:true,observed:true}
   }

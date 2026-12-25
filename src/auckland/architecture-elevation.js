@@ -8,6 +8,7 @@ import {splitLevel} from './roof-levels.js'
 import {hallSites} from './architecture-hall-data.js'
 import {completedCampbell} from './architecture-campbell-mass.js'
 import {identitySite} from './architecture-identity.js'
+import {highBayFinish} from './architecture-high-bay.js'
 
 // Forms 0–3 curtain/ribbon/fin walls, 4 masonry, 5–6 apartments,
 // 7 industrial, 8 brick, 9 parking deck, 10 solid, 11–15 homes, 16 shop.
@@ -50,6 +51,9 @@ export function profile(m){
   const use=kind===7?institutionUse(r):''
   const exterior=appearanceFor(id)
   const residential=!use&&(kind===3||/apartments|residences|terraces|hotel/i.test(title))
+  const highBay=kind===6&&levels.length&&!exterior&&!residential&&highBayFinish(r)
+  if(highBay)return {form:10,podium:7,body:highBay,trim:0x727879,highBay:true,
+    salt:(seed>>>13)&1023,height,kind,title,central,residential,seed,family,characterRow,use}
   let form
   if(use)form=/^(gymnasium|theatre|hall|auditorium|swimming_pool)$/.test(use)?10:exterior?.finish==='brick'?8:2
   else if(kind===10)form=9

@@ -106,6 +106,14 @@ export function installRebuilt(i,j,objects,hasRoof){
 
 // These sites have no prior owner. Reserve all IDs in pending splits
 // before accepting a new address, then test the original streetscape.
+// Only signed additions with a measured camera direction carry a local
+// prior. A later roof replacement, height edit or moved plan drops it.
+const projections=new WeakMap()
+export function registeredProjection({r,s}){
+  const q=projections.get(r)
+  if(q&&r[0]===q.id&&s.i===q.i&&s.j===q.j&&q.stamp===pitchStamp(r))return q.prior
+}
+
 export function installAdditions(i,j,objects,groups=[]){
   const page=surveyAdditions[i+'_'+j]
   if(!page)return
@@ -119,10 +127,10 @@ export function installAdditions(i,j,objects,groups=[]){
       seen.add(r[0])
     }
   }
-  rebuild(page,objects,false)
+  rebuild(page,objects,false,{i,j})
 }
 
-function rebuild(page,objects,hasRoof){
+function rebuild(page,objects,hasRoof,additions=null){
   if(!page)return
   const rows=objects.b,updates=[]
   next:for(let k=2;k<page.length;k++){
@@ -137,12 +145,15 @@ function rebuild(page,objects,hasRoof){
       old.push(r)
     }
     if(vicinityStamp(objects,[...old,...houses],3)!==context)continue
-    updates.push([old,houses,local])
+    updates.push([old,houses,local,additions&&page[k][5]])
   }
   // Preserve the slot of every unrelated building. Any additional
   // houses follow all the original slots and keep their own IDs.
-  for(const [old,houses,local] of updates)for(let k=0;k<houses.length;k++){
+  for(const [old,houses,local,view] of updates)for(let k=0;k<houses.length;k++){
     const r=copyPlan(houses[k])
+    if(view&&houses.length===1&&view[0]===pitchStamp(r)){
+      projections.set(r,{i:additions.i,j:additions.j,id:r[0],stamp:view[0],prior:view.slice(1)})
+    }
     // A gap under established canopy does not imply a new development.
     if(!local)developments.add(r)
     if(k<old.length)rows[rows.indexOf(old[k])]=r

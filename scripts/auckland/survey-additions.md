@@ -111,7 +111,7 @@ Auckland Transport GIS and GTFS, CC BY 4.0. Road geometry © OpenStreetMap
 contributors, ODbL 1.0. The aerial and point cloud credits above apply
 to these derived positions too.
 
-## Flat Bush checks
+## First ten Flat Bush homes
 
 1,771 of 1,772 one-metre cell centres under the plans rise at least
 1.75 m above the terrain. At the 278 inset cells withheld from roof
@@ -123,6 +123,121 @@ are clear of neighbouring buildings at 887 sample positions. The
 boarding test walks both sides of each trip through the stop, adjoining
 entrances and drive. It checks 1,736 positions in the walking index
 and both scales of parked traffic.
+
+## Detached rows in Flat Bush
+
+The second pass adds 43 homes. Two are immediately south of Hughs Way
+on Hikuawa Road. Eighteen are on Ksenia Drive, Raumaota Road, Puruatanga
+Drive and Repehina Road. Thirteen more follow the opposite block as far
+as Castlebane Drive. Ten cover further gaps on Hikuawa Road, Carrickdawson
+Drive, Castlebane Drive, Downpatrick Drive and Broadhurst Road.
+
+Use the same BB32_0630 point tile and BB32_1000_0630 photograph. In the
+unmodified active inventory each of the 43 address points lies at least
+6.93 m from an existing plan. Check them against the independent NZ
+Building Outlines snapshot too. The closest outline to any of the new
+wall plans is 2.72 m away. To qualify, a lot needed a continuous roof
+in the aerial and laser survey, a separate address and a gap to every
+other wall. The least separation between these new plans is 1.71 m.
+Retain the vacant sites where the survey shows a slab, interrupted
+construction or a vehicle court. In particular, the two exposed pads on
+Castlebane Drive beside Ksenia Drive are outside this fit.
+
+Mark the high eaves in the first class 6 returns, after subtracting the
+1 m terrain model. Around each address inspect the connected area above
+4.58 m. Rotate the points into the recorded axes. The western rows run at
+about 13.65° clockwise from east. The neighbouring block turns towards
+5.9°. The repeated plans on Raumaota and Puruatanga have a short,
+recessed wall beside a projecting room. The distance between these
+planes varies from one site to the next. Retain that step where visible
+on the upper plan. Trace just inside the eave, allowing approximately
+0.3–0.5 m for projection on ordinary edges. Lower verandas, side canopies
+and rear bays remain simplified. Ground returns are present under some
+roof edges. The exact ground-storey insets there are unresolved.
+
+All 5,712 one-metre cells inside the 43 new plans rise at least 1.75 m
+above ground. At the 890 inset cells reserved from pitch fitting, the
+mean absolute roof height error is 0.131 m. For an additional check,
+compare the walking height function with the 39,209 first class 6
+returns at least 65 cm inside the new walls. Their mean absolute
+difference is 0.150 m. The largest single-house mean error is 0.286 m.
+The grid and echoes derive from the same acquisition. These figures
+measure height agreement only. They do not establish the positions of
+apertures, individual walls, or finishes. Some low returns on projecting
+edges differ by metres. No first class 2 returns reach the core 2 m
+inside any of these plans.
+
+The original packed canopy has two 5.5 m stems overlapping the roofs.
+In local sheet metres these are (809.10, 494.26) on Puruatanga Drive
+and (1014.16, 527.04) on Carrickdawson Drive. Within a metre the survey
+has 22 and 70 class 6 returns respectively, and no class 3–5 returns.
+The packed exclusion checks centimetre position and height. Neither
+point has a walking stem to remove.
+
+### Measured aerial registration
+
+The regional field has no vectors for these roofs. Estimate the image
+displacement for neighbouring roofs together, in ten local groups of two
+to seven plans. These are the two groups on Raumaota and Puruatanga,
+two groups at Ksenia Drive, north and south Castlebane Drive, Repehina,
+the Carrickdawson corner, Broadhurst and the pair by Hughs Way. A small
+part of the western support window crosses into BB32_1000_0629. The
+same aerial credits apply to both sheets.
+
+Resample the 75 mm aerial on a 10 cm grid, extending 20 m beyond the
+outer plan centres. Calculate the oriented gradients with 23 cm spread
+as in `offset_lean.py`. For each wall station project out 36 cm towards
+the eave. Shift this point by the signed east and south slopes times
+the fitted wall height. Search −0.58 to +0.68 m/m on each axis at 0.03
+spacing. Maximise mean perpendicular edge contrast over the group.
+
+Repeat with each plan left out. On that plan require both solutions to
+improve the score by over 4% against the closest sample to (0, +0.26),
+the original colour sampling prior. Reject a change in the slope greater
+than or equal to 0.111 m/m between solutions. For the 42 accepted plans
+the smallest held-out improvement was 10.6%. Maximum movement of the
+optimum was 0.043 m/m rounded up. This measures relative image agreement.
+It does not measure the accuracy of the surveyed footprint. Use the
+combined solution only for accepted plans. Keep the original sampling
+on the remaining Castlebane Drive plan.
+
+The quality index uses the fractional advantage over the best competing
+slope more than 0.115 m/m away and the held-out improvement. Store
+`round(47 + 58 × advantage + 21 × min(improvement, 0.55))` clipped to
+52 through 78. At 22 separate 30 m windows, the central 42 × 42 pixels
+of the 60 cm image matched best at zero integer-pixel offset in the
+downsampled 50 × 50 version of the same photograph. Normalised
+correlations ranged from 0.916 to 0.991. The 60 cm image is a derivative
+of the source and cannot independently validate the roof alignment.
+
+This changes 38 of the 42 median roof colours. It leaves all wall and
+roof geometry unchanged. The projection register checks the active
+structure and signed roof data, the source collection and sheet and
+the byte offsets and sizes of the source tiles. A changed directory
+invalidates the measurement. This check cannot recognise pixel edits
+that preserve all directory values. Regional evidence still takes
+precedence. No extra aerial request is required. To replay the directory
+check, supply a file named for BB32_1000_0630 containing the first
+8,192 bytes of that COG to `node test/survey-projection.mjs`.
+
+### Driveway joins
+
+At 34 of these 43 houses the pale apron, the crossing towards the road
+and the corresponding garage wall can be identified together. Trace the
+centre and half-width at the kerb and measure the apron in the along-wall
+frame. Test the approach against the source heights and the active street
+grade. Keep a secondary link where the pedestrian entrance is on a
+distinct plane. The wall assignment and width of a shutter are estimates
+from the hard surface. The door centre, shutter finish, reveal and any
+covered part of the walkway are inferred. The other nine layouts retain
+the ordinary entrance solver.
+
+As in the first ten crossing checks, the registered plan includes the road
+geometry, the earlier generated openings and the signed building ring.
+A different wall or a measured opening takes priority. The combined 44
+crossings pass 14,884 sampled walk positions with maximum rise under
+0.190 m. Thirty-four use a separate wing for the shutter. The walking
+test checks both the garage and the pedestrian route.
 
 ## 65 Heybridge Street, Manurewa
 
@@ -167,7 +282,9 @@ and viewer data present, run the following to re-fit and check the plans.
 The short test needs no external files and samples five points per house.
 For the full check install `laspy[lazrs]` and SciPy in addition to the
 grid fitter dependencies. Supply the laser tile as `BB32_1324.laz`
-in the directory named by the last argument.
+in the directory named by the last argument. To replay the raw echoes
+for all registered additions on sheet 11_11, place `BB32_0630.laz` there
+too. The support file contains derived test coordinates. Keep it local.
 
 ```sh
 WORK=screens/check-additions
@@ -176,7 +293,8 @@ node test/survey-additions.mjs
 python3 scripts/auckland/inferred-groups.py screens/survey25 scripts/auckland/survey-additions.json "$WORK/fit.json" "$WORK/check.json" screens/survey25/laser
 node scripts/auckland/survey-additions.mjs "$WORK/fit.json" "$WORK/new.js"
 cmp "$WORK/new.js" src/auckland/architecture-survey-additions.js
-node test/survey-additions.mjs "$WORK/check.json"
+python3 scripts/auckland/survey-support.py 11_11 screens/survey25/laser/BB32_0630.laz "$WORK/fit.json" "$WORK/support.json"
+node test/survey-additions.mjs "$WORK/check.json" "$WORK/support.json"
 node test/inferred-groups.mjs
 node test/boarding-approach.mjs
 node test/bus-markings.mjs

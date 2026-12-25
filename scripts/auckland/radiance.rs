@@ -286,7 +286,44 @@ impl Grid {
             self.ray::<false, 0>(dir)
         }
     }
-    fn finish(&self, nr: usize, out: &mut [u32]) {
+    // The last set of digital rays leaves speckles where only a few
+    // directions see daylight under an eave. Reconstruct the fine sky
+    // and colour integrals together, before dividing by the green sum.
+    // Only adjacent empty cells can exchange energy. Keep beam visibility
+    // separate so the contact shadows retain their exact boundaries.
+    #[inline(always)]
+    fn nearby(&self, i: usize, source: &[Sum]) -> Sum {
+        let n = self.n;
+        let plane = n * n;
+        let centre = source[i];
+        let x = i % n;
+        let z = i / n % n;
+        if self.voxels[i] != 0
+            || i < plane
+            || i >= self.energy.len() - plane
+            || x == 0
+            || x + 1 == n
+            || z == 0
+            || z + 1 == n
+        {
+            return centre;
+        }
+        let mut rgb = scale(centre.rgb, 2.);
+        let mut moment = scale(centre.moment, 2.);
+        let mut w = 2.;
+        for j in [i - 1, i + 1, i - n, i + n, i - plane, i + plane] {
+            if self.voxels[j] == 0 {
+                rgb = f32x4_add(rgb, source[j].rgb);
+                moment = f32x4_add(moment, source[j].moment);
+                w += 1.;
+            }
+        }
+        Sum {
+            rgb: scale(rgb, 1. / w),
+            moment: scale(moment, 1. / w),
+        }
+    }
+    fn finish(&self, nr: usize, out: &mut [u32], base: Option<&[Sum]>) {
         // Square-root encoding preserves information in deep shadow. Store
         // open-sky fraction separately for glossy materials and foliage.
         let count = self.energy.len();
@@ -298,7 +335,23 @@ impl Grid {
                 | byte(f32x4_extract_lane::<2>(rgb)) << 16
                 | byte(alpha * 255.) << 24
         };
-        for (i, &Sum { rgb, moment }) in self.energy.iter().enumerate() {
+        for (i, &centre) in self.energy.iter().enumerate() {
+            let Sum { rgb, moment } = if let Some(neighbourhood) = base {
+                let first = neighbourhood[i];
+                let t = (2. - f32x4_extract_lane::<3>(first.rgb) * (6. / nr as f32)).clamp(0., 1.);
+                if t > 0. && self.voxels[i] == 0 {
+                    let second = self.nearby(i, neighbourhood);
+                    let blend = |a, b| f32x4_add(a, scale(f32x4_sub(b, a), t));
+                    Sum {
+                        rgb: blend(first.rgb, second.rgb),
+                        moment: blend(first.moment, second.moment),
+                    }
+                } else {
+                    first
+                }
+            } else {
+                centre
+            };
             let color = scale(f32x4_sqrt(scale(rgb, factor)), 255.);
             let m = scale(moment, 127. / f32x4_extract_lane::<1>(rgb).max(0.0001));
             out[i] = word(color, self.direct[i]);
@@ -406,8 +459,13 @@ pub extern "C" fn solve_lit(
                 close.trace(direction, sky, Some(wide));
             }
         }
-        close.finish(last, output);
-        wide.finish(last, &mut output[close.energy.len() * 2..]);
+        // Reuse the completed wide grid for a second, sheltered-only
+        // pass over the fine volume. No extra allocation or beam tracing.
+        wide.finish(last, &mut output[close.energy.len() * 2..], None);
+        for (i, q) in wide.energy.iter_mut().enumerate() {
+            *q = close.nearby(i, &close.energy);
+        }
+        close.finish(last, output, Some(&wide.energy));
         output.as_ptr()
     })
 }

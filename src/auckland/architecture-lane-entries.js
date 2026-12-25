@@ -36,6 +36,26 @@ export function laneEntryStamp(m,f,way,street){
   return h>>>0
 }
 
+// Keep the actual doorway fixed. Only the centre of the private
+// paving moves. Each shoulder ends on the same oblique lane edge.
+function shoulders(world,f,row,depth){
+  const {laneWalk:p,door:d,near:{road:r}}=f
+  const {x,z,nx,nz}=d
+  const left=row[6]*.01||p.half,right=row[7]*.01||p.half
+  if(d.t-left<.22-f.front.w*.5||d.t+right>f.front.w*.5-.22)return
+  const tilt=(nx*r.tx+nz*r.tz)/(nx*r.tz-nz*r.tx)
+  const point=(u,v=depth+.18-u*tilt)=>[x+u*nz+v*nx,z-u*nx+v*nz]
+  const slab=[point(-left),point(right),point(right,-.14),point(-left,-.14)]
+  for(const [ax,az] of slab.slice(0,2)){
+    const t=(ax-r.ax)*r.tx+(az-r.az)*r.tz
+    if(t<.16||t>r.len-.16)return
+  }
+  const offset=(right-left)*.5,half=(right+left)*.5
+  const [ax,az]=point(offset,0),[bx,bz]=point(offset)
+  if(trunkInPath(ax,az,bx,bz,half+.03,world))return
+  Object.assign(p,{ax,az,bx,bz,half,slab})
+}
+
 export function laneEntry(world,m,f,lines,a){
   const row=entries.get(m.id)
   if(!row||!a?.street||!a.number||!within(m.r[1],a.x-m.s.x,a.z-m.s.z,.1))return
@@ -44,7 +64,9 @@ export function laneEntry(world,m,f,lines,a){
      f.slab||f.court||f.units||f.wing||f.shutters||f.service||f.courtLanding||
      f.approach||f.gardenFront||f.pavilion||f.cottage||hasEntry(m)||measuredSides(m)||
      sampledTones(m)||pedestrian(m)||vehicle(m)||clearSpans(m)||dripRecord(m))return
-  const e=lines[face],t=station*.01
+  const same=face===old
+  if(same&&(f.garage||Math.round(f.door.t*100)!==station))return
+  const e=lines[face],t=same?f.door.t:station*.01
   if(!e||Math.abs(t)+1>e.w*.5)return
   const {nx,nz}=e,x=e.cx+nz*t,z=e.cz-nx*t
   const near=world.roadAt(x,z,8,r=>r.id===way&&r.k===21&&!(r.flags&6),true)
@@ -65,9 +87,12 @@ export function laneEntry(world,m,f,lines,a){
     if(world.blocked(x+u*nx,z+u*nz,.61,h=>h.id!==m.id))return
   }
   const hint={x,z,nx,nz,t,w:f.door.w,inferred:true}
-  const fit=entryPositions(world,m,lines,e,hint,null,f.period,f.neighbours)
+  // A previously aligned doorway only gains paving. Keep its exact
+  // opening width, unrounded position and threshold.
+  const fit=same?{front:e,door:f.door,garage:null}:entryPositions(world,m,lines,e,hint,null,f.period,f.neighbours)
   if(fit.front!==e||!fit.door||Math.abs(fit.door.t-t)>.004||fit.door.head-fit.door.y<2.21)return
   Object.assign(f,fit,{near,kerb:{x:x+nx*depth,z:z+nz*depth},number:a.number,street:a.street,
     laneWalk:{ax:x,az:z,bx,bz,half:.548,t:0,drive:false,joined:true,observed:true,
       driveTone:1,fullPaving:true,courtHouse:m.id}})
+  if(row.length===8)shoulders(world,f,row,depth)
 }

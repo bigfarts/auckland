@@ -64,7 +64,7 @@ export function beamPlan(options,angles){
 export function lightStages(layout,alignment=256){
   const {size,options:{n,h,first,last},rays,count}=layout
   const stride=Math.ceil(48/alignment)*alignment
-  const buffer=new ArrayBuffer(stride*(2*(Math.max(n,h)+first+last)+3))
+  const buffer=new ArrayBuffer(stride*(2*(Math.max(n,h)+first+last)+4))
   const uint=new Uint32Array(buffer),values=new Float32Array(buffer)
   const attenuation=new Float32Array(256)
   const jobs=[]
@@ -103,6 +103,7 @@ export function lightStages(layout,alignment=256){
       const {height,moves,rows,length:steps}=rays[i]
       for(let level=1;level>=0;level--)add('trace',Math.ceil(Math.max(n,h)/64),height,level,moves,rows,steps,dir,sky)
     }
+    add('reconstruct',Math.ceil(count/128),1,0,0,0,0,sun,beam)
     add('finish',Math.ceil(count/256),1,0,0,0,0,sun,beam)
     jobs.length=length
     return jobs
@@ -157,7 +158,7 @@ export async function openLightGPU(gpu,options,angles,failed=()=>{}){
       const pipelineLayout=device.createPipelineLayout({bindGroupLayouts:[bindLayout]})
       const module=device.createShaderModule({label:'Auckland diffuse transport',code:lightShader(options)})
       const pipelines={}
-      await Promise.all(['sunlight','scatter','trace','finish'].map(async entryPoint=>{
+      await Promise.all(['sunlight','scatter','trace','reconstruct','finish'].map(async entryPoint=>{
         pipelines[entryPoint]=await device.createComputePipelineAsync({label:entryPoint,
           layout:pipelineLayout,compute:{module,entryPoint}})
       }))
@@ -210,7 +211,7 @@ export async function openLightGPU(gpu,options,angles,failed=()=>{}){
                 previous=kernel
                 pass.setBindGroup(0,group,[offset])
                 pass.dispatchWorkgroups(x,y)
-                if(kernel==='trace'&&++traces===limit&&jobs[cursor]?.kernel!=='finish')break
+                if(kernel==='trace'&&++traces===limit&&jobs[cursor]?.kernel!=='reconstruct')break
               }
               pass.end()
               if(cursor===jobs.length)encoder.copyBufferToBuffer(output,0,readback,0,outputBytes)

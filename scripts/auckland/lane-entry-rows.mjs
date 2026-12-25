@@ -105,8 +105,24 @@ function assess(b,m,key){
   if(!audited&&g&&g.inferred)count('speculative')
   if(!audited&&g&&g.inferred&&Math.min(...garage)<4.5)count('inferredBlock')
   if(g&&!g.inferred)return
-  const seen=[]
-  for(const [index,e] of lines.entries()){
+  const seen=[],old=lines.indexOf(f.front)
+  // Before looking for another wall, check the current door at its exact
+  // station. Never combine this path-only case with a garage.
+  if(!g&&!audited){
+    const e=f.front,lane=world.roadAt(d.x,d.z,8,active,true)
+    if(lane){
+      const {road:r,t,d:gap}=lane,prior=laneRoad(r,s,a[0])
+      if(prior&&gap>=r.half+1.16&&Math.abs(r.tx*e.nx+r.tz*e.nz)<.245&&
+        (lane.x-d.x)*e.nx+(lane.z-d.z)*e.nz>gap*.96&&
+        Math.min(t,r.len-t)>.58&&Math.min(...route(d,gap-r.half+.2))>gap){
+        const point=[d.x,d.z,d.nx,d.nz,e.w-2*Math.abs(d.t)]
+        seen.push({index:old,gap,id:r.id,prior,point,half:r.half,next:[999,999],aligned:true})
+      }
+    }
+  }
+  const aligned=!!seen.length
+  if(aligned)count('aligned')
+  if(!aligned)for(const [index,e] of lines.entries()){
     if(e.w<2.75||e.w>24||e.nx*d.nx+e.nz*d.nz>.28)continue
     const seg=world.roadAt(e.cx,e.cz,8,active,true)
     if(!seg)continue
@@ -132,7 +148,6 @@ function assess(b,m,key){
   if(fence)count('blockedFence')
   if(g&&Math.min(...garage)<4.5)count('blockedShutter')
   if(seen.some(z=>z.prior?.[0]===f.near?.road?.id))count('sameStreet')
-  const old=lines.indexOf(f.front)
   if(g&&(f.near&&directApron(world,m,g,f.near.road)||laneLinks(b,m)))return
   const serial=p=>p&&[p.x,p.z,p.nx,p.nz,p.w,p.t]
   const row={key,id,kind:r[6],plan:r[1],a:a[0],d:serial(d),g:serial(g),old,near:f.near?.road?.name,blocker,garage,seen}

@@ -24,6 +24,7 @@ import {whitakerTowers,columbiaMart} from './architecture-whitaker.js'
 import {campus,schoolWings} from './architecture-campus.js'
 import {parkingDeck} from './architecture-decks.js'
 import {workshop,serviceFacade} from './architecture-works.js'
+import {highBayWall} from './architecture-high-bay.js'
 import {arcades,storeys,customers} from './architecture-arcades.js'
 import {wellesleyPlan} from './architecture-lower-wings.js'
 import {wellesleyCentre} from './architecture-wellesley.js'
@@ -188,6 +189,7 @@ function stacked(b,m,low,wall,p,levels,colour){
     for(const e of walls){
       const q=towerSide(p,e)
       b.at(e.cx,low,e.cz,e.yaw,()=>{
+        if(p.highBay)return highBayWall(b,e,p,start,h)
         // Neither balconies nor a deep coping can project through the
         // measured awning returns or across their central light well.
         if(cover)return elevation(b,-e.w*.5,start-.047,e.w*.5,h,0,q.form,q.salt,q.body,rows)

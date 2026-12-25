@@ -15,8 +15,8 @@ import {clearShutter} from '../scripts/auckland/driveway-shutter.mjs'
 import {walking} from '../scripts/auckland/inner-step-walk.mjs'
 
 const {world,area}=district()
-area(14180,13570,284)
-const houses=new Map([...world.houses(14180,13570,220)].map(m=>[m.id,m]))
+area(14108,13678,464)
+const houses=new Map([...world.houses(14108,13678,450)].map(m=>[m.id,m]))
 const walk=walking(world)
 const gap=(x,z,p)=>Math.sqrt(nearSegment(x,z,p.ax,p.az,p.bx,p.bz))
 let maxRise=0,sampled=0,panels=0,arms=0
@@ -36,7 +36,7 @@ for(const [id,p] of aprons){
   const b=new District(world,m.x-21,m.z-21,42,0,1)
   const q=frontagePlan(b,m),f=q.f
   const g=f.wing?.garage??f.garage,d=q.drive,foot=q.foot,door=f.door
-  assert(f.slab&&door&&g&&foot&&d?.observed&&foot.observed)
+  assert(f.slab&&door&&g&&foot&&d?.observed&&foot.observed,'Unregistered crossing '+id)
   assert.equal(!!f.wing,p.garage[0]!==p.front)
   assert(!(f.wing&&f.garage))
   assert(f.front.x===sides[p.front].x&&f.front.z===sides[p.front].z)
@@ -81,5 +81,5 @@ for(const [id,p] of aprons){
   assert(!replay({...m,r:[id,ring,...m.r.slice(2)]}))
   assert(!replay(m,{near:{road:{...f.near.road,id:-1}}}))
 }
-assert.equal(aprons.length,10)
+assert.equal(aprons.length,44)
 console.log({homes:aprons.length,panels,arms,sampled,maxRise})

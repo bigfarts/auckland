@@ -23,7 +23,7 @@ reported dates from evidence that a roof appeared between surveys.
 
 ## Checks on individual buildings
 
-The centres of 513,653 eligible residential plans have valid terrain and
+The centres of 513,696 eligible residential plans have valid terrain and
 surface readings on 2,553 pages. The count uses the middle cell of
 each plan’s bounding box after the sheet and size checks. The decision
 uses the actual outline. A site needs a complete footprint with at least
@@ -40,9 +40,9 @@ interior test rejects old roofs and isolated high obstructions. At least
 rising more than 2.28 m. The 2024 median height must exceed 2.68 m.
 Check compatibility with both the wall and peak of the active model.
 
-This yields 6,123 observations. As a control, repeat each accepted
+This yields 6,137 observations. As a control, repeat each accepted
 sampling mask 14 m north, south, east and west, retaining its original
-datum. Of the 24,224 masks that still fit inside their sheet, 88 pass.
+datum. Of the 24,280 masks that still fit inside their sheet, 88 pass.
 Displacement can land on a similar house next door. This check measures
 sensitivity to alignment and cannot establish a false positive rate.
 
@@ -55,7 +55,7 @@ and uses the dated record. An OpenStreetMap start year can refer to
 a use or opening. Only an explicit residential type without conflicting
 uses and with a compatible form can influence an entrance.
 
-6,740 records match a sheet, building ID, base, outline and use class.
+6,754 records match a sheet, building ID, base, outline and use class.
 Only 2,082 newer and 19 explicitly dated homes change their detailing.
 Keep the supplied roof, wall finish, shutter or photo observations,
 measured openings, access, inferred floor count and eave profile.

@@ -22,6 +22,50 @@ ${paintAxis}
     diffuseColor = vec4f(diffuseColor.xyz * (0.887f + fleck * 0.119f + fiber * 0.055f), diffuseColor.w);
 `
 
+// Air over a satin dielectric, IOR 1.5. Fit to the directional integral
+// of the same height-correlated GGX lobe used for direct sunlight.
+// Valid for perceptual roughness 0.43 to 0.78. See test/webgpu-paint.
+export const paintEnergy=`
+fn paintEnergy(nv: f32, rough: f32) -> f32 {
+    let g = 1f - rough;
+    let a = 1f - nv;
+    let b = a * a * a;
+    let k = vec3f(0.0072f, 0.11647f, 0.01278f)
+        + g * (vec3f(0.09501f, -0.56936f, 0.12621f)
+        + g * vec3f(-0.07804f, 1.36287f, -0.22792f));
+    return k.x + b * (k.y + b * k.z);
+}
+fn paintGlint(n: vec3f, eye: vec3f, sun: vec3f, rough: f32) -> f32 {
+    let nv = saturate(dot(n, eye));
+    let nl = saturate(dot(n, sun));
+    let bisector = eye + sun;
+    let h = bisector * inverseSqrt(max(dot(bisector, bisector), 1e-8f));
+    let a = rough * rough;
+    let grazing = 1f - saturate(dot(eye, h));
+    let f = 0.04f + 0.96f * pow4(grazing) * grazing;
+    return nl * f * V_GGX_SmithCorrelated(a, nl, nv) * D_GGX(a, saturate(dot(n, h)));
+}
+`
+
+export const paintReflection=`
+    // Broaden highlights on subpixel mouldings before they disappear.
+    // Evaluate derivatives in uniform control flow. The reflection map
+    // has an explicit mip and is skipped for distant painted surfaces.
+    let normalWidth = length(fwidth(normal));
+    let span = length(fragmentIn.vViewPosition);
+    let eye = fragmentIn.vViewPosition / max(span, 1e-4f);
+    let nv = saturate(dot(normal, eye));
+    let coverage = (1f - smoothstep(31f, 66f, span)) * smoothstep(0f, 0.018f, nv);
+    var coating = 0f;
+    if (coverage > 0f) {
+        let weathering = 0.12f * (0.665f - fleck) + 0.068f * (0.5f - fiber);
+        let rough = clamp(0.544f + weathering + min(0.16f, 0.31f * normalWidth), 0.43f, 0.78f);
+        coating = coverage * paintEnergy(nv, rough);
+        reflectedLight.indirectSpecular = getIBLRadiance(eye, normal, rough) * coating;
+        reflectedLight.directSpecular = directLight.color * (coverage * paintGlint(normal, eye, directLight.direction, rough));
+    }
+`
+
 export const directLambert=`
 fn RE_Direct_Lambert(
     directLight: IncidentLight,
