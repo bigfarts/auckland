@@ -339,7 +339,7 @@ for(const page of pages){
 }
 console.log(total)
 assert(total.ground>=9)
-assert(total.estimated>=12)
+assert(total.estimated>=16)
 assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)
 // The unbound row above still has a single wall. A registered change

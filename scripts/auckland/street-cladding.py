@@ -788,20 +788,21 @@ def audit(data, photos, entries):
 
 def paired_lights(source, traced, photos):
     # Some neighbouring units repeat the same light against a projecting
-    # party wall. One full view per house, plus a second view of its
-    # left jamb, head and sill. Never count these as complete traces.
+    # party wall. Require paired views of the left jamb, head and sill.
+    # Allow one hidden right jamb only among repeated, checked units.
     out = {}
     walls = {(w[0], w[5]): w for w in source['walls']}
     for group in source.get('pairedLights', []):
         if len({item[0] for item in group}) < 2:
             raise ValueError('A second wall is required')
         size, starts, axes, jambs = [], [], [], []
+        hidden = None
         for fid, edge, clear, box in group:
             key = fid, edge
             w = walls[key]
             frames, units = traced[key]
             l, r, sill, head, posts, rails, shift = box
-            if (key in out or clear not in frames or posts or rails or
+            if (key in out or (clear is not None and clear not in frames) or posts or rails or
                     l-units[-1][1] < .28 or not .48 <= r-l <= 1):
                 raise ValueError('Invalid companion light')
             size.append([r-l, head-sill])
@@ -810,6 +811,19 @@ def paired_lights(source, traced, photos):
             axes.append(axis / np.linalg.norm(axis))
             out[key], = verify_windows(w, source, photos, frames, [box], jamb=0)
             face = [*w[:11], w[11]+shift]
+            if clear is None:
+                # A sign can hide the right half even in the clearer
+                # frame. Recheck all three edges on the exposed side
+                # alone and compare the missing width with the group.
+                if hidden is not None:
+                    raise ValueError('More than one hidden width')
+                read = strip_reader(w, source, photos, frames)
+                d = face[11]
+                read(d, [l-.14, l+.14, sill+.13, head-.13], -1, minimum=15)
+                for level, sign in ((sill, 1), (head, -1)):
+                    read(d, [l+.01, l+.21, level-.14, level+.14], sign, True, 15)
+                hidden = r-l
+                continue
             points = plane(face, [r-.14, r+.14, sill+.1, head-.1], 100)
             grey = view(source['frames'][str(clear)], points, photos) @ [.299, .587, .114]
             # The narrow jamb darkens the visible margin of the glass.
@@ -818,6 +832,8 @@ def paired_lights(source, traced, photos):
             if contrast[k] < 12:
                 raise ValueError('Missing right jamb')
             jambs.append(k)
+        if hidden is not None and (len(jambs) < 2 or np.ptp(size, axis=0)[0] > .02):
+            raise ValueError('Insufficient matching widths')
         if (np.ptp(size, axis=0).max() > .06 or np.ptp(jambs) > 5 or
                 np.min(np.array(axes) @ axes[0]) < .985 or
                 np.linalg.norm(np.ptp(starts, axis=0)) > 600):
