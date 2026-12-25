@@ -31,6 +31,12 @@ The paired means include every building and use the same point locations for all
 
 Walking errors decreased on every house in the grid check. One house had a higher skyline error, rising from 11.3 cm to 14.6 cm. In the direct comparison, 10 houses had higher mean error on at least one mesh for individual returns, and 10 for occupied half-metre cells. The [direct measurements](roof-connected-returns.py) use single building returns in group 4, 58 cm or further inside the plan, with at least 70 returns in at least ten metre cells per building. The last row gives equal weight to each occupied 50 cm cell so that denser strips cannot dominate. All comparisons are within the same 2024 acquisition. Nearby samples are correlated, and the dense checks cover only part of Auckland. They cannot verify changes after the survey, room use, exact fascia positions, joinery or roof finishes.
 
+### Why the individual returns differ
+
+All ten houses where the direct check worsened are on BA32_4248, BA32_4249, BB31_4945 or BB33_0903. A follow-up diagnostic compared the grid height with the highest single building return and with the centre of a least-squares plane fitted in each cell. It required at least five of the reserved returns, a full-rank fit, at most 4.4 cm RMS error and a gradient no greater than 0.8.
+
+On those four tiles, the grid agreed much more closely with the maximum (0.6 cm mean absolute difference across 394 cells) than with the centre (20.1 cm). On the other 19 tiles, the centre matched better (1.6 cm across 684 cells, versus 19.6 cm for the maximum). A sloping roof can therefore appear too high if the largest measurement is assigned to the centre of a metre square. This diagnostic did not alter any published registration or comparison.
+
 ## Replay
 
 Use the [outline audit](outline-audit.md) outputs under `OUTLINES`, the [2024 surface and terrain files](street-surveys.md) under `SURVEY/dsm` and `SURVEY/dem`, and the laser files under `LAS` with the local names used by the [eave survey](eave-lines.md). Run from the repository root with Node.js, a C++17 compiler, Python, NumPy, SciPy, Shapely 2, Rasterio, Pillow, laspy and lazrs.
