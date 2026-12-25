@@ -1,5 +1,6 @@
 import {hash} from './world.js'
 import {palmSites} from './vegetation-palm-survey.js'
+import {parkFans} from './vegetation-park-fans.js'
 import {islandPalms,raisedPalms} from './vegetation-island-palms.js'
 import {whorledCrowns} from './vegetation-norfolk.js'
 import {groveData} from './outlook-vegetation-data.js'
@@ -76,6 +77,7 @@ function indexProfile(profiles,x,z,h,key,profile){
 for(const [x,z,h,,,,datePalm] of palmSites){
   if(!datePalm)indexProfile(palmProfiles,x*.01,z*.01,h*.1,hash(x*.01,z*.01,1193),h>165?17:16)
 }
+for(const {x,z,h,key,form} of parkFans)indexProfile(palmProfiles,x,z,h,key,form==='fanTall'?17:16)
 for(const [x,z,h,,,,form] of raisedPalms)indexProfile(palmProfiles,x,z,h,hash(x,z),form==='plume'?18:16)
 // A sparse arching crown projects about the same area as the mature
 // feather palm. Reuse its distant stand without an extra atlas layer.

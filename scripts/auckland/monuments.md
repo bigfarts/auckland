@@ -156,3 +156,52 @@ pass through all four openings on the centre and on both sides, verify
 the Epsom apron and climb the three unobstructed sides of the spire.
 The same pier geometry controls collisions through the skew passages.
 The three walking meshes and packed page share the same opening spans.
+
+### Fan palms at the two southern memorials
+
+Run `python3 scripts/auckland/measure_park_fans.py /path/to/tiles` with
+BA32 4706 and BB32 0218. Compare the rows with `vegetation-park-fans.js`
+and run `node test/monument-fans.mjs`. The same ground views and aerials
+cited above show fan crowns at both sites. The model uses a crown form,
+with no species attribution.
+
+At Onehunga the one-metre extraction merged three distinct trunks into a
+single peak 20.6 m high. The laser profiles resolve three divergent shafts
+behind the arch and twelve more along the walks, including one palm that
+the old sheet gave a height of 1.6 m. For the three touching crowns, fit
+the centres of the bare shafts below 13.55 m and extrapolate to the local
+ground. For the other twelve stems use the median horizontal position of
+the isolated returns 0.85 to 10 m above ground. Each shaft has 16 to 36
+such points. At Ōtāhuhu two crowns are distinct at 13–14 m but lower trees
+obscure the shafts. The two trunk positions there are estimates checked
+against the photograph from the north-northwest.
+
+For each tree use the 98.5th percentile height inside a 1 m core to avoid
+adjacent frond tips. Keep the 95th percentile radius and limit lean to
+the walking mesh’s range. The old regional page and near survey each
+lose only the 14 matching cell and height pairs. All 17 placements use
+the same crown profile and seed at walking and skyline distances.
+
+### Tiered conifers in the Onehunga skyline
+
+The same [street photograph](https://commons.wikimedia.org/wiki/File:Onehunga_Arch_of_Remembrance.jpg)
+shows the horizontal tiers behind the arch. On BA32 4706, inspect the 2024
+class 5 returns within 9.4 m of the three survey cells in the table. Use
+median class 2 ground within 8 m and the 99.9th percentile of the high
+vegetation as the reference height. In the band from 90% to 97.5% of that
+height, measure the 90th percentile horizontal distance from the cell.
+The first tree retains much wider upper tiers. The other two taper to
+narrow leaders. The model keeps the original cell heights and uses the
+two existing evergreen whorl forms. The species is an inference.
+
+| Survey centre x, z (m) | Model height (m) | Reference (m) | Upper radius (m) | Band samples |
+|---|---:|---:|---:|---:|
+| 2541.5, 6815.5 | 35.4 | 36.19 | 5.87 | 1240 |
+| 2560.5, 6814.5 | 43.8 | 44.99 | 2.19 | 156 |
+| 2579.5, 6817.5 | 41.2 | 42.35 | 2.95 | 139 |
+
+The ordinary root clearance pass still keeps the stems clear of the path.
+The packed update checks the former resolved x, z, height, bearing and
+form before changing any row. A future canopy bake already contains
+the new forms. Run `node test/vegetation-norfolk.mjs` to compare the
+regional page with the walking instances, including all three trees.

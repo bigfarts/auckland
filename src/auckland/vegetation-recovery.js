@@ -5,6 +5,7 @@ import {crowns} from './architecture-crowns.js'
 import {surveyCrowns} from './vegetation-classified.js'
 import {hash} from './world.js'
 import {absentSummits} from './vegetation-summits.js'
+import {parkFans} from './vegetation-park-fans.js'
 
 // Where a measured centre covers a footway, put the stem on the verge
 // and retain the offset into the crown. Horizontal values in NZTM metres.
@@ -36,6 +37,11 @@ const forked=[
 ]
 const page=(i,j)=>i*1024+j
 const pages=new Map()
+for(const t of parkFans){
+  const index=page(Math.floor(t.x/1200),Math.floor(t.z/1200))
+  if(!pages.has(index))pages.set(index,[])
+  pages.get(index).push(t)
+}
 
 // Additional inferred cores carry the checked root coordinates only if
 // the crown centre lies over a path. Retain the measured tip in both LODs.
@@ -70,8 +76,12 @@ export function missingCanopies(i,j,count,view){
   if(!entries)return secondary
   const recovered=entries.filter(t=>{
     const x=Math.round((t.x-1200*i+24)*50),z=Math.round((t.z-1200*j+24)*50)
-    for(let k=0,o=16;k<count;k++,o+=14)
-      if(Math.abs(view.getUint16(o,true)-x)<=1&&Math.abs(view.getUint16(o+2,true)-z)<=1)return false
+    for(let k=0,o=16;k<count;k++,o+=14){
+      if(Math.abs(view.getUint16(o,true)-x)>1||Math.abs(view.getUint16(o+2,true)-z)>1)continue
+      // A palm along the south walk shares a packed base with the
+      // broadleaf it replaces. A rebaked sheet will carry kind 7.
+      if(t.kind!==4||view.getUint8(o+11)===7)return false
+    }
     return true
   })
   if(secondary?.length)recovered.push(...secondary)
@@ -85,7 +95,7 @@ export function appendCanopies(trees,count,entries){
     const angle=(key*.00421%(Math.PI*2))*128/Math.PI
     trees.stem.set([x,y,z,Math.round(h*4)*.25],k)
     trees.spread.set([Math.round(rx*10),Math.round(rz*10),128+Math.round(dx*12),128+Math.round(dz*12)],k)
-    trees.kind.set([kind,light,Math.round(angle),seed],k)
+    trees.kind.set([kind===4?7:kind,light,Math.round(angle),seed],k)
     k+=4
   }
 }

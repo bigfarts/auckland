@@ -1,4 +1,6 @@
 import {regionalSpread} from './vegetation-spread.js'
+import {regionalWhorls} from './vegetation-norfolk.js'
+import {parkPeaks} from './vegetation-park-fans.js'
 // Isolated elevated returns at bridge lights, gantries and OSM power
 // poles. LINZ Auckland DSM: at most four 1 m pixels reach 70% of the
 // peak in a 9 m square. No mapped tree. Other narrow trees are retained.
@@ -47,7 +49,7 @@ const spikes=[
 const cell=(x,z)=>Math.floor(x)*262144+Math.floor(z)
 const tile=(i,j)=>i*1024+j
 const heights=new Map(),pages=new Map()
-for(const [x,z,h,dx=0,dz=0] of spikes){
+for(const [x,z,h,dx=0,dz=0] of spikes.concat(parkPeaks)){
   heights.set(cell(x,z),h)
   const key=tile(Math.floor(x/1200),Math.floor(z/1200))
   if(!pages.has(key))pages.set(key,[])
@@ -56,7 +58,7 @@ for(const [x,z,h,dx=0,dz=0] of spikes){
 
 export function falsePeak(t){
   return !t.tagged&&!t.reference&&!t.inferred&&
-    (t.h>=9||Math.abs(t.x-2493)<1&&Math.abs(t.z-6829)<3)&&
+    (t.h>=9||t.x>=2492&&t.x<2560&&t.z>=6826&&t.z<6863)&&
     heights.get(cell(t.x,t.z))===Math.round(t.h*5)
 }
 
@@ -64,6 +66,7 @@ export function falsePeak(t){
 // rather than the raw survey point. Work in its original 2 cm grid.
 export function filterReturns(i,j,trees){
   regionalSpread(i,j,trees)
+  regionalWhorls(i,j,trees)
   const exclusions=pages.get(tile(i,j))
   if(!exclusions)return trees
   const {stem,spread,kind}=trees

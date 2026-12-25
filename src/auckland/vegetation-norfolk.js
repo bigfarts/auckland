@@ -62,7 +62,8 @@ export const whorledCrowns=[
   [1347,-12215,147],[1459,-10987,138],[1481,3405,166],[1508,13325,96],[1582,6878,147,5],
   [1700,32927,96],[1749,-9782,120],[1804,2412,183],[1873,9704,116],[1947,-9031,156],
   [1947,3504,138],[1958,6768,124],[2047,-3157,129],[2107,9934,133],[2232,-7503,138],
-  [2232,3048,226],[2377,-7030,156],[2572,-7129,143],[2589,9573,190],[2599,-26283,133],
+  [2232,3048,226],[2377,-7030,156],[2541,6815,177,13],[2560,6814,219,5],
+  [2572,-7129,143],[2579,6817,206,5],[2589,9573,190],[2599,-26283,133],
   [2631,9557,187],[2700,-3286,161],[2712,-674,177],[2766,-3391,133],[2770,6995,193],
   [2829,103,196],[2938,12093,111],[3213,-51,213],[3223,6947,120],[3232,-57867,111],
   [3519,5272,107],[3559,-60670,147,5],[3578,10032,120],[3695,4216,129],[4099,30745,111],
@@ -99,4 +100,28 @@ export function whorledConifer(t){
   const row=tagged.get((t.x-.5)*262144+t.z-.5)
   if(!row||row[2]!==Math.round(t.h*5))return
   return {...t,kind:6,form:'norfolk',whorlProfile:row[3]??(t.h>=28?13:5)}
+}
+
+// The old AKV2 page has one avenue tree and two leaning pines above
+// the Onehunga arch. Use the same resolved bases and lean as a new
+// canopy-records.mjs bake. Match centre, height, class and bearing.
+const previous=[
+  [2541.7,6817.72,35.5,1,131,[2541.42,48.28125,6814.56],[114,114,129,138],74],
+  [2560.38,6813,43.75,4,28,null,[90,81,123,139],28],
+  [2579.38,6820.08,41.25,4,122,null,[85,91,130,117],122]
+]
+export function regionalWhorls(i,j,{stem,spread,kind}){
+  if(i!==2||j!==5)return
+  for(let k=0;k<stem.length;k+=4){
+    if(stem[k+3]<35||kind[k]===5)continue
+    for(const [x,z,h,form,turn,base,axes,yaw] of previous){
+      if(h!==stem[k+3]||form!==kind[k]||kind[k+2]!==turn||
+        Math.abs(stem[k]-x)>.01||Math.abs(stem[k+2]-z)>.01)continue
+      if(base)stem.set(base,k)
+      spread.set(axes,k)
+      kind[k]=5
+      kind[k+2]=yaw
+      break
+    }
+  }
 }
