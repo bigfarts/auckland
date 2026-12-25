@@ -21,7 +21,7 @@ for(const level of [0,1,2]){
   const b=new District(world,2460,480,60,level,1)
   museum(b,m,outline,lines,m.r[2]*.1)
   for(const p of wings){
-    assert.equal(b.labels.filter(t=>t[0]===p.title).length,level===0?1:0)
+    assert.equal(b.labels.filter(t=>t[0]===p.title&&t[9]==='incised').length,level<2?1:0)
     for(const [u,v,y] of [[0,3.3,77.45],[1.7,4.8,77.46],[0,5.54,77.37],[0,5.94,77.21]]){
       assert(Math.abs(court(...wingPoint(p,u,v))-y)<.063)
     }

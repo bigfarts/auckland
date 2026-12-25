@@ -236,6 +236,12 @@ function draw(ctx,s,w,h,colour,bg,mode){
   if(mode==='traffic')return trafficFace(ctx,s,w,h)
   if(mode==='shopfront')return shopFace(ctx,s,w,h,colour,bg)
   const col=hex(colour),base=hex(bg)
+  if(mode==='incised'){
+    // Thin spaced capitals. Offset the lower lip by less than a pixel.
+    ctx.letterSpacing=(h*.062)+'px'
+    legend(ctx,base,s,w*.5+.48,h*.5+.78,h*.866,w*.956,400)
+    return legend(ctx,col,s,w*.5,h*.5,h*.866,w*.956,400)
+  }
   if(mode==='vinyl')return legend(ctx,col,s,w*.5,h*.5,h*.762,w*.946)
   if(mode==='slab'){
     ctx.font='600 '+h*.873+'px Georgia, serif'

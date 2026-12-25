@@ -1,8 +1,9 @@
 // The two campaign fountains occupy the blind end bays of the north
 // wings. Both replace the whole wall, including in the distant mesh.
 // See scripts/auckland/monuments.md for survey and section controls.
+import {lionSpout} from './architecture-memorial-relief.js'
 import {wings,landings,bowlFoot} from './architecture-memorial-wings.js'
-const stone=0xd8d3c7,coping=0xe1dccf,recess=0xc0bbae,base=0xb5b1a7,grey=0x97968f
+const stone=0xc7c2b6,coping=0xd9d3c3,recess=0xaaa69c,base=0x9f9d94,grey=0x84847f
 const datum=77.5
 
 // Clip each corner at 45 degrees. Each tread has a separate nosing
@@ -35,7 +36,10 @@ function turned(face,n,z,profile,fill){
       ring.push([-r*Math.cos(a),h,z+r*Math.sin(a)])
       if(!i)continue
       if(prev)face(col,prev[i-1],prev[i],ring[i],ring[i-1])
-      if(fill&&h===profile.at(-1)[0])face(fill,[0,h,z],ring[i-1],ring[i],null,'cityRill')
+      if(fill&&h===profile.at(-1)[0]){
+        const a=ring[i-1],c=ring[i]
+        face(fill,[0,h,z],a,c,null,'cityRill',[r,0,r+a[0],-a[2],r+c[0],-c[2]])
+      }
     }
     prev=ring
   }
@@ -46,7 +50,7 @@ function letters(b,p){
     'AYUN KARA','KHURBET HADRAH','JERUSALEM','JERICHO','AMMAN','JORDAN VALLEY']:
     ['THE LANDING','25TH DAY OF APRIL 1915','SHRAPNEL GULLY','WALKER’S RIDGE','QUINN’S POST',
     'RUSSELL’S TOP','KRITHIA','SARI BAIR','POPE’S','LONE PINE','CHUNUK BAIR','APEX','KAIAJIK AGHALA','HILL 971']
-  const row=(text,y,w,h)=>b.label(text,0,y,-.238,w,h,0x8b8171,stone,'vinyl')
+  const row=(text,y,w,h)=>b.label(text,0,y,-.247,w,h,0x70685b,coping,'incised')
   row(p.title,6.52,1.807,.284)
   row(west?'1916   1918':'1915',6.198,west?.864:.38,.138)
   names.forEach((s,k)=>{
@@ -77,22 +81,24 @@ function relief(b,p,face,box){
       b.box(s*.52,10.224,-.14,.078,.743,.097,stone)
       b.box(s*.421,10.555,-.14,.257,.111,.109,coping)
     }
-    // Square water outlet with an abstract projecting stone mask.
-    b.box(0,1.582,-.166,.709,.815,.214,base)
-    circle(0,1.625,-.077,.299,.199,stone)
-    circle(0,1.544,.113,.166,.168,coping)
-    circle(0,1.446,.265,.067,.026,0x575347)
-    if(b.level)return
-    for(const s of [-1,1]){
-      circle(s*.187,1.843,.021,.077,.116,stone)
-      circle(s*.117,1.71,.113,.034,.028,grey)
+    b.box(0,1.608,-.173,.708,.817,.206,0xafa99b,'ashlar')
+    lionSpout(b)
+    letters(b,p)
+    for(const sign of [-1,1]){
+      b.box(.991*sign,7.574,-.146,.03,.526,.082,base)
+      for(const y of [7.293,7.851])b.box(.502*sign,y,-.149,.987,.031,.089,base)
+      for(const y of [8.029,8.216])b.box(.707*sign,y,-.047,1.41,.044,.297,base)
     }
+    for(const y of [9.468,9.932,10.069]){
+      const r=y>10?.422:.534
+      b.pipe([0,y,-.33],[0,y+.066,-.33],r,base,'ashlar',r+.004,14,false)
+    }
+    if(b.level)return
     for(let j=0;j<10;j++){
       const a=Math.PI*(j+.5)/10
       b.pipe([.307*Math.cos(a),9.062,-.334+.307*Math.sin(a)],
         [.485*Math.cos(a),9.411,-.334+.485*Math.sin(a)],.038,coping,'plaster',.073,5,false)
     }
-    letters(b,p)
   })
 }
 
@@ -100,10 +106,10 @@ export function memorialWing(b,e){
   const p=wings.find(q=>Math.abs(q.cx-e.cx)<.04&&Math.abs(q.cz-e.cz)<.04&&Math.abs(q.w-e.w)<.04)
   if(!p)return false
   const point=([u,h,v])=>[p.x+p.c*u+p.s*v,datum+h,p.z-p.s*u+p.c*v]
-  const face=(col,a,c,d,f,id='ashlar')=>b.face(id,col,point(a),point(c),point(d),f&&point(f))
+  const face=(col,a,c,d,f,id='ashlar',uv,ao)=>b.face(id,col,point(a),point(c),point(d),f&&point(f),uv,ao)
   const box=(l,r,y,h,z,v,col)=>{
     const a=[l,y,z],c=[r,y,z],d=[r,h,z],f=[l,h,z],g=[l,y,v],j=[r,y,v],k=[r,h,v],m=[l,h,v]
-    face(col,a,c,d,f)
+    face(col,a,c,d,f,'ashlar',null,h-y>1?[.742,.742,.926,.926]:[.818,.818,1,1])
     face(col,c,j,k,d)
     face(col,g,a,f,m)
     face(col,f,d,k,m)
@@ -134,6 +140,20 @@ export function memorialWing(b,e){
   box(l,r,14.597,14.918,.909,-.343,coping)
   box(l,r,16.398,16.63,.319,-.263,coping)
   if(b.level<2){
+    // Mortar shadows cross the flat masonry in courses, stopping at
+    // each change of depth. The outer joints are staggered in bond.
+    const joint=(a,c,h,y,v)=>face(0xa19b8e,[a,h,v],[c,h,v],[c,y,v],[a,y,v])
+    for(let j=0;j<17;j++){
+      const y=1.252+.606*j
+      for(const sign of [-1,1]){
+        const [a,c]=sign<0?[l,-4.164]:[4.164,r]
+        joint(a,c,y,y+.008,.026)
+        const dx=sign<0?-3.018:1.528
+        if(j%2===0)joint(dx,dx+1.49,y,y+.007,.076)
+        for(let t=a+(j%2?.788:1.576);t<c-.031;t+=1.576)
+          joint(t,t+.008,y,y+.606,.026)
+      }
+    }
     box(l,r,14.324,14.597,.547,.018,stone)
     box(l,r,14.227,14.331,.214,.019,coping)
     box(l,r,14.878,14.966,.953,-.169,stone)
