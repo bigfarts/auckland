@@ -124,17 +124,95 @@ export function finishes(m,period,roof,archive=false){
     skin:data.cover==='tile'?'panTiles':data.cover==='iron'?'roof':q.skin}
 }
 
-function boot(b,skin,x,z,c,s,w,d){
-  // Flashing follows the actual pitch and offsets the zinc apron slightly
-  // into the running sheet. No penetration is left sitting on a flat board.
-  function at(u,v){
-    const a=x+c*u-s*v,q=z+s*u+c*v
-    return [a,skin(a,q)+.027,q]
+// Fold the apron up against the casing. Each corner samples the local
+// roof so the lip bears against the sheet even halfway up a pitch.
+function boot(b,skin,x,z,c,s,flue){
+  function ring(w,d,rise){
+    function at(u,v){
+      const a=x+c*u-s*v,q=z+s*u+c*v
+      return [a,skin(a,q)+rise,q]
+    }
+    return [at(-w,d),at(w,d),at(w,-d),at(-w,-d)]
   }
-  const edge=[at(-w,d),at(w,d),at(w,-d),at(-w,-d)]
-  const centre=at(0,0)
-  for(let k=0;k<4;k++)b.face('paint',0x535b5c,edge[k],edge[(k+1)%4],centre,null,null,[.932,.932,.428])
+  const apron=flue?ring(.286,.286,.009):ring(.601,.51,.009)
+  const w=flue?.117:.4215,d=flue?.117:.3255
+  const knee=ring(w+.032,d+.032,.024)
+  const curb=ring(w+.007,d+.007,flue?.074:.124)
+  const lap=flue?ring(.061,.061,.086):!b.level&&ring(w-.028,d-.028,.139)
+  for(let k=0;k<4;k++){
+    const j=(k+1)%4
+    b.face('paint',0x656b6b,apron[k],apron[j],knee[j],knee[k],null,[.81,.81,.34,.34])
+    b.face('paint',0x545957,knee[k],knee[j],curb[j],curb[k],null,[.42,.42,.83,.83])
+    if(lap)b.face('paint',0x7f817b,curb[k],curb[j],lap[j],lap[k],null,[.94,.94,.37,.37])
+  }
 }
+
+// Keep both the old plan and the top of the recorded return. Pot height,
+// coping, brick firing and the number of openings are visual estimates.
+function stackHead(b,h,colour,brick,salt){
+  const ring=(w,d,y)=>[[-w,y,d],[w,y,d],[w,y,-d],[-w,y,-d]]
+  const bed=[0x776f65,0x8b8273,0x706b60,0x826f60][salt&3]
+  let prev=ring(.417,.321,h-.243)
+  function course(w,d,y,tint,low,high){
+    const edge=ring(w,d,y)
+    for(let k=0;k<4;k++){
+      const j=(k+1)%4
+      b.face('paint',tint,prev[k],prev[j],edge[j],edge[k],null,[low,low,high,high])
+    }
+    prev=edge
+  }
+  course(.449,.353,h-.209,colour,.39,.76)
+  course(.449,.353,h-.126,colour,.88,.56)
+  if(!b.level)course(.476,.372,h-.104,0x595147,.42,.78)
+  course(.476,.372,b.level?h:h-.032,brick&&salt%3?colour:bed,.82,.95)
+  if(!b.level)course(.445,.34,h,bed,.91,.87)
+  b.face('paint',bed,...prev,null,[.88,.76,.82,.91])
+}
+
+function clayPot(b,x,y,rise,salt){
+  const clay=[0x824c38,0x905340,0x734638,0x875740,0x835341][(salt>>2)%5]
+  const sides=b.level?8:10
+  const lip=y+rise
+  const r=.131+(salt%6)*.003
+  if(b.level){
+    b.pipe([x,y-.037,0],[x,lip-.046,0],r,clay,'paint',r*.79,sides,false)
+    b.pipe([x,lip-.046,0],[x,lip,0],r*.98,clay,'paint',r,sides,false)
+    b.disc(x,lip,0,r,0x49322b,'paint',sides)
+    return
+  }
+  // Fired clay with a shadowed base, rolled rim and open dark throat.
+  const loop=(width,h)=>Array.from({length:sides},(_,k)=>{
+    const a=k*2*Math.PI/sides
+    return [x+width*Math.cos(a),h,-width*Math.sin(a)]
+  })
+  let prev=loop(r*1.09,y-.011)
+  function edge(width,h,tone,lo,hi){
+    const next=loop(width,h)
+    for(let k=0;k<sides;k++){
+      const j=(k+1)%sides
+      b.face('paint',tone,prev[k],prev[j],next[j],next[k],null,[lo,lo,hi,hi])
+    }
+    prev=next
+  }
+  edge(r*.81,lip-.068,clay,.45,.92)
+  edge(r*.985,lip-.051,clay,.42,.88)
+  edge(r,lip-.01,clay,1,.78)
+  edge(r*.705,lip,0x684435,.81,.33)
+  edge(r*.703,lip-.054,0x3d312c,.48,.15)
+  b.disc(x,lip-.054,0,r*.703,0x211d1b,'paint',sides)
+}
+
+function steelFlue(b,h,salt){
+  const sides=b.level?8:12
+  const zinc=[0x6e7471,0x818a89,0x616665,0x919790][salt&3]
+  b.pipe([0,0,0],[0,h-.145,0],.103,zinc,'metal',.103,sides,false)
+  b.pipe([0,h-.308,0],[0,h-.265,0],.12,0x727774,'metal',.119,sides,false)
+  b.pipe([0,h-.164,0],[0,h-.054,0],.127,0x383e3d,'paint',.122,sides,false)
+  if(!b.level)b.pipe([0,h-.078,0],[0,h-.054,0],.183,0x525957,'paint',.183,sides,false)
+  b.pipe([0,h-.056,0],[0,h,0],.183,0x929b96,'metal',.074,sides,false)
+  b.disc(0,h,0,.074,0x7c837f,'metal',sides)
+}
+
 function chimney(b,m,lines,skin,p,dormers){
   const measured=m.r[13]
   if(!skin.style||p.shed||p.modern&&!measured)return
@@ -165,34 +243,26 @@ function chimney(b,m,lines,skin,p,dormers){
     b.at(x,bottom,z,Math.atan2(-s,c),()=>b.box(0,h*.5,0,w,h,d,flue?0x727977:colour,'paint',.548))
     return
   }
-  boot(b,skin,x,z,c,s,flue?.313:.621,flue?.32:.541)
+  const salt=p.salt??(hash(x,z,p.id)&1023)
+  boot(b,skin,x,z,c,s,flue)
   b.at(x,bottom,z,Math.atan2(-s,c),()=>{
-    // The stack and cap hide both shaft ends. Do not re-draw those
-    // buried discs. At street-block range use a hexagonal section and
-    // a top face for the dark pot throat, retaining the overhanging lip.
-    if(flue){
-      const sides=b.level?6:8
-      b.pipe([0,0,0],[0,h-.083,0],.103,0x959e9d,'metal',.103,sides,false)
-      b.pipe([0,h-.354,0],[0,h-.289,0],.129,0x838a8a,'metal',.121,sides)
-      b.pipe([0,h-.174,0],[0,h-.061,0],.133,0x475051,'paint',.129,sides)
-      b.pipe([0,h-.067,0],[0,h+.021,0],.19,0xa6aca8,'metal',.087,sides)
-      return
-    }
-    b.box(0,h*.5,0,.843,h,.651,colour,brick?'archBrick':'plaster',.622)
-    b.box(0,h-.079,0,.957,.168,.748,0x85786b)
-    b.box(0,h-.314,0,.902,.116,.684,colour)
-    const n=seed<.293?2:1,sides=b.level?6:7
-    for(let j=0;j<n;j++){
-      const x=.352*(j-(n-1)*.5)
-      b.pipe([x,h-.029,0],[x,h+.367,0],.146,0x905340,'paint',.119,sides,false)
-      b.pipe([x,h+.311,0],[x,h+.382,0],.145,0x985d46,'paint',.153,sides)
-      if(b.level)b.disc(x,h+.387,0,.109,0x463331,'paint',sides)
-      else b.pipe([x,h+.36,0],[x,h+.387,0],.089,0x463331,'paint',.109,sides)
-    }
+    if(flue)return steelFlue(b,h,salt)
+    // The sampled height includes the terminal. Set the crown below
+    // it, preserving enough clear masonry above the high-side apron.
+    const pots=seed<.293?2:1
+    const clay=Math.min(.213+(salt%17)*.01,rise*.251)
+    const crown=measured?h-clay:h
+    const shaft=crown-.177
+    const casing=!measured?colour:brick?[0x814b3a,0x935a42,0x834f3c,0x774737][salt%4]:
+      [0xa6a092,0xa9a294,0xbeb59e,0x978c7d][salt%4]
+    b.box(0,shaft*.5,0,.843,shaft,.651,casing,brick?'homeBrick':'plaster',.29)
+    stackHead(b,crown,casing,brick,salt)
+    for(let j=0;j<pots;j++)clayPot(b,.352*(j-(pots-1)*.5),crown,clay,salt+j)
     if(seed<.17&&b.level===0){
-      b.pipe([.452,h-1,.016],[.452,h+1.92,.016],.018,0x8c9495,'metal',.014,5)
-      b.box(.452,h+1.81,0,.029,.037,1.817,0x767c7c)
-      for(let k=0;k<7;k++)b.box(.452,h+1.833,k*.269-.824,.74-k*.051,.025,.021,0x8b9192)
+      for(const dy of [.391,.629])b.box(.467,crown-dy,.016,.106,.043,.077,0x5a5c58)
+      b.pipe([.503,crown-.714,.016],[.503,h+1.92,.016],.018,0x838b8b,'metal',.014,5,false)
+      b.box(.503,h+1.81,0,.029,.037,1.817,0x767c7c)
+      for(let k=0;k<7;k++)b.box(.503,h+1.833,k*.269-.824,.74-k*.051,.025,.021,0x8b9192)
     }
   })
 }

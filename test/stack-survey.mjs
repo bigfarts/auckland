@@ -20,7 +20,7 @@ import {bandSurvey} from '../src/auckland/architecture-band-plan.js'
 const {get,world}=district()
 const everyMesh=process.argv.includes('--mesh')
 const all=everyMesh||process.argv.includes('--all')
-const stats={sheets:0,sites:0,aerials:0,fixtures:0,meshed:0,trianglesSaved:[0,0,0]}
+const stats={sheets:0,sites:0,aerials:0,fixtures:0,meshed:0,stepped:0,trianglesSaved:[0,0,0]}
 const saved=[0,0,0]
 const ids=new Set()
 const keys=Object.keys({...clearRoofs,...extraRoofs})
@@ -51,13 +51,22 @@ function draw(m,x,z,level){
   return {stacks,aerials,triangles,solids,labels}
 }
 
-function checkMesh(m,x,z,tv,extension){
+function checkMesh(m,x,z,tv,extension,stepped){
   const page=stackRecords(m.s),stamp=page.get(m.id)
   for(let level=0;level<3;level++){
     page.delete(m.id)
     const before=draw(m,x,z,level)
     page.set(m.id,stamp)
     const after=draw(m,x,z,level)
+    if(stepped){
+      // A newer stepped survey owns the whole roof. It must already be
+      // free of guessed fittings without consulting the old exclusion.
+      assert.equal(before.stacks,0)
+      assert.equal(before.aerials,0)
+      assert(before.triangles>0)
+      assert.deepEqual(after,before)
+      continue
+    }
     assert.equal(before.stacks,1,'original stack '+m.id+' level '+level)
     assert.equal(after.stacks,0)
     assert.equal(before.aerials,Number(tv&&!level))
@@ -93,7 +102,10 @@ for(const [i,key]of keys.entries()){
     const shape=corners(r[1],s),lines=edges(shape)
     assert.notEqual(world.zone(m.x,m.z),10)
     assert(!measuredSides(m)&&!roofArrays(panels,r))
-    assert(!tierRecord(m,shape)&&!setbackRecord(m,shape)&&!bandSurvey(r))
+    const bands=bandSurvey(r)
+    const stepped=bands?.volumes&&bands.stepped
+    assert(!tierRecord(m,shape)&&!setbackRecord(m,shape)&&(!bands||stepped))
+    if(stepped)stats.stepped++
     const centre=previousCentre(m)
     const seed=noise(centre.x,centre.z,id+82)
     const {c,s:sin,xmin,xmax,zmin,zmax}=ridge(shape,lines,r[8])
@@ -121,7 +133,7 @@ for(const [i,key]of keys.entries()){
         assert(!continuousRoof({...m,id:altered[0],r:altered},x,z))
       }
     }
-    if(everyMesh||!seen&&!(i%step)||extension)checkMesh(m,x,z,seed<.17,extension)
+    if(everyMesh||!seen&&!(i%step)||extension||stepped)checkMesh(m,x,z,seed<.17,extension,stepped)
     stats.sites++
     if(seed<.17)stats.aerials++
     seen++
