@@ -36,7 +36,15 @@ import {hasEntry} from '../../src/auckland/architecture-entrances.js'
 import {compoundPages} from '../../src/auckland/architecture-compound-data.js'
 
 const stepped=process.argv.includes('--steps')
+const stacked=stepped&&process.argv.includes('--stacks')
 const compounds=process.argv.includes('--compound')
+// A single measured colour can follow the same complete wall. Keep
+// records with openings, flues on unusual plans and split surfaces out.
+function reservedFace(m){
+  const rows=measuredSides(m)
+  return rows&&(!stacked||rows.some(q=>q.windows||q.inset||q.gable||q.ground||q.entry||q.visible||
+    q.bands.length!==1||q.bands[0].upper))
+}
 const houses=stepped||compounds
 if(!stepped)for(const k of Object.keys(compoundPages))delete compoundPages[k]
 if(!houses)for(const k of Object.keys(wingPages))delete wingPages[k]
@@ -76,14 +84,14 @@ for(const key of keys){
     if(id<=0||kind===9&&r[12]?.length||kind!==9&&!dwelling(r)||r[9]||!r[5]||
        levels<1||levels>2||wall<20||wall>69||peak<32||peak>107||
        form!==1&&form!==2&&(!stepped||form!==0)||path.length<(houses?8:12)||path.length>58||
-       r[10]?.length||r[11]?.length||r[13]?.length||r[14]?.length)continue
+       r[10]?.length||r[11]?.length||(stacked?r[13]?.length!==6:!!r[13]?.length)||r[14]?.length)continue
     if(surveyFacets[id]||bridgeClearances.has(id)||terrace({id})||recoverRoof(r)!==r||
        flat?.has(id)||reserved.has(id)||corrected.has(id)||hips?.has(id)||mono?.has(id)||primary?.has(id)||
        approaches.has(id)||serviceRole(id)||publicShell(r)||garageRow(r)||ridgeProfiles.has(id)||
        stationRoof(id)||attachedCandidate(r))continue
     const p=corners(path,s),m={s,r,id}
     if(p.length<(houses?4:6)||tierRecord(m,p)||setbackRecord(m,p)||surveyedEaves(s,r)!==r||
-       solar?.has(id)||crownProfiles(r)||measuredSides(m)||surveyTone(r,s)!=null||roofHistory(m)||
+       solar?.has(id)||crownProfiles(r)||reservedFace(m)||surveyTone(r,s)!=null||roofHistory(m)||
        appearanceFor(id))continue
     const lines=edges(p)
     if(lines.length!==p.length)continue

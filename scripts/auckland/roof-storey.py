@@ -68,7 +68,7 @@ def frame(poly):
     return angle, snapped, stations, roof
 
 
-def bounds(xy, y, stations):
+def bounds(xy, y, stations, cap=None):
     # A sample near the change of level can be a mixture of the two
     # surfaces. Give it a ramp instead of treating it as a hard vote.
     v = np.clip((y - 4.62) / 0.58, -1.0, 1.0)
@@ -94,9 +94,13 @@ def bounds(xy, y, stations):
                 if limit < target:
                     return
                 grid = np.arange(round(target * 10), round(limit * 10) + 1) * 0.1
-                active = grid[(abs(grid[:, None] - marks).min(axis=1) > 0.635)]
+                if cap:
+                    edge = np.array(cap[j]) * sign
+                    active = grid[abs(grid[:, None] - edge).min(axis=1) > 0.38]
+                else:
+                    active = grid[abs(grid[:, None] - marks).min(axis=1) > 0.635]
                 cuts = np.r_[marks[marks >= target], active]
-                weights = np.clip((cuts[:, None] - x * sign) / 0.78 + 0.5, 0.0, 1.0)
+                weights = np.clip((cuts[:, None] - x * sign) / (0.33 if cap else 0.78) + 0.5, 0.0, 1.0)
                 score = weights @ vote
                 # Prefer a mapped wall return to a neighbouring arbitrary
                 # cut. When the transition is unobserved, keep the full eave.
@@ -108,11 +112,74 @@ def bounds(xy, y, stations):
     return low, top
 
 
-def pieces(poly, stations, over, low, high):
+def notch(xy, y, cut, stations, cap=None):
+    """Detect a rectangular low corner inside the main high roof.
+
+    Only training cells vote. Keep both sides of the cut observable and
+    reject a low projection instead of inventing a skinny upper room.
+    """
+    lo, hi = cut
+    if (hi - lo).min() < 6:
+        return
+    inside = ((xy >= lo) & (xy <= hi)).all(axis=1)
+    low = (y > 1.9) & (y < 4.08) & inside
+    if low.sum() < 4:
+        return
+    high = (y > 5.07) & (y < 10.2) & inside
+    weights = np.where(low, 1.0, np.where(high, -1.45, 0.0))
+    best = None
+    middle = (lo + hi) * 0.5
+    for sx, sz in [(1, 1), (-1, 1), (1, -1), (-1, -1)]:
+        sign = np.array([sx, sz])
+        if (((xy[low] - middle) * sign > -0.25).all(axis=1)).sum() < 3:
+            continue
+        choices = []
+        for j in range(2):
+            start, end = sorted([lo[j] * sign[j], hi[j] * sign[j]])
+            marks = np.array(stations[j]) * sign[j]
+            grid = np.arange(np.ceil(10 * (start + 2.75)), np.floor(10 * (end - 1.35)) + 1) * 0.1
+            grid = grid[abs(grid[:, None] - marks[None, :]).min(axis=1) > 0.61]
+            valid = marks[(marks > start + 2.4) & (marks < end - 1)]
+            choices.append(np.r_[valid, grid])
+        if min(map(len, choices)) == 0:
+            continue
+        u, w = (xy * sign).T
+        x, z = choices
+        width = 0.37 if cap else 0.82
+        a = np.clip((u[None, :] - x[:, None]) / width + 0.5, 0, 1)
+        b = np.clip((w[None, :] - z[:, None]) / width + 0.5, 0, 1)
+        votes = (a * weights[None, :]) @ b.T
+        ix, iz = np.unravel_index(votes.argmax(), votes.shape)
+        starts = np.array([x[ix], z[iz]]) * sign
+        drops = (xy - starts) * sign > 0
+        corner = drops.all(axis=1)
+        count, errors = (corner & low).sum(), (corner & high).sum()
+        if count < (12 if cap else 4) or errors > (0.19 * count if cap else 1):
+            continue
+        if (drops & high[:, None]).sum(axis=0).min() < 3:
+            continue
+        score = votes[ix, iz]
+        if score >= 3.38 and (best is None or score > best[0]):
+            best = score, starts.round(2), sign, corner & inside
+    if not best:
+        return
+    _, starts, sign, exclude = best
+    # With the low rectangle accounted for, re-evaluate the two boundaries
+    # of the parent roof. The original global fit could be biased inward.
+    revised = bounds(xy[~exclude], y[~exclude], stations, cap)
+    if not revised:
+        return
+    a, b = revised
+    if np.any(a > starts - 1.04) or np.any(b < starts + 1.04):
+        return
+    return a, b, (starts, sign)
+
+
+def pieces(poly, stations, over, low, high, *corners):
     coords = []
     cap = []
     for j in range(2):
-        raw = sorted(set(stations[j] + [low[j], high[j]]))
+        raw = sorted(set(stations[j] + [low[j], high[j]] + [start[j] for start, _ in corners]))
         all_bounds = [dict(zip(stations[j], over[j])).get(q, q) for q in raw]
         if min(np.diff(all_bounds)) < 0.377:
             return
@@ -125,6 +192,9 @@ def pieces(poly, stations, over, low, high):
     inside = sh.contains_xy(sh.Polygon(poly), u[None, :], w[:, None])
     h = (u >= low[0]) & (u < high[0])
     upper = h[None, :] & ((w >= low[1]) & (w < high[1]))[:, None]
+    for starts, sign in corners:
+        recessed = ((u - starts[0]) * sign[0] > 0)[None, :] & ((w - starts[1]) * sign[1] > 0)[:, None]
+        upper &= ~recessed
     upper &= inside
     if upper.sum() == 0 or upper.sum() == inside.sum():
         return
@@ -320,24 +390,59 @@ def heights(xy, group, planes):
     return out
 
 
-def trial(row, raw, stats):
+def trial(row, raw, stats, corner=False, laser=None):
     points = np.array(raw).reshape(-1, 2)
     indices = points[:, 0]
     xy = np.column_stack([indices % 1200, indices // 1200]) + 0.5
     y = points[:, 1] * 0.001
     g = (indices % 1200 + indices // 1200 * 3) % 5
-    tr = g < 3
     path = np.reshape(row[1], (-1, 2)) * 0.1
     system = frame(path)
     if system is None:
         return
     stats["plan"] += 1
     angle, poly, marks, ext = system
+    if laser is not None:
+        # Keep the same final check on the 1 m surface as for every roof.
+        # Train on the highest classified first return in each third of
+        # a metre, so vertical faces are not confused with lower roofs.
+        x, z, h = laser.T
+        cells = np.floor(laser[:, :2] * 3)
+        sort = np.argsort(-h, kind="stable")
+        _, indices = np.unique(cells[sort], axis=0, return_index=True)
+        group = (np.floor(x) + np.floor(z) * 3) % 5
+        interior = sh.Polygon(path).buffer(-0.37)
+        ok = sh.contains_xy(interior, x, z) & (group < 4)
+        use = sort[indices]
+        use = use[ok[use]]
+        if len(use) < max(170, 2.65 * interior.area):
+            return
+        xy = np.vstack([xy[g == 4], laser[use, :2]])
+        y = np.r_[y[g == 4], h[use] - 0.1 * row[2]]
+        g = np.r_[g[g == 4], group[use]]
+        stats["dense"] += 1
+    tr = g < 3
     local = (xy - path[0]) @ basis(angle)
-    cut = bounds(local[tr], y[tr], marks)
+    cap = ext if laser is not None else None
+    cut = bounds(local[tr], y[tr], marks, cap)
     if not cut:
         return
-    parts = pieces(poly, marks, ext, *cut)
+    cuts = []
+    if corner or cap:
+        a, b = local[tr], y[tr]
+        for _ in range(2 if cap else 1):
+            change = notch(a, b, cut, marks, cap)
+            if not change:
+                break
+            lo, hi, (start, sign) = change
+            cuts.append((start, sign))
+            cut = lo, hi
+            live = ~np.all((a - start) * sign > 0, axis=1)
+            a, b = a[live], b[live]
+        if not cuts and not cap:
+            return
+        stats["corner"] += len(cuts)
+    parts = pieces(poly, marks, ext, *cut, *cuts)
     if not parts:
         return
     n, boxes, joints = parts

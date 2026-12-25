@@ -18,12 +18,17 @@ def cloud(row, candidate, xyz, _):
     # Retain individual heights, without collapsing multiple scan lines.
     core = sh.Polygon(np.reshape(row[1], (-1, 2)) * 0.1).buffer(-0.53)
     i, j = xyz[:, 0], xyz[:, 1]
-    keep = sh.contains_xy(core, i, j) & ((np.floor(i) + np.floor(j) * 3) % 5 != 4)
-    if keep.sum() < 140:
+    group = (np.floor(i) + np.floor(j) * 3) % 5
+    # First-return fits use groups 0 to 3. Check separate single-return
+    # positions only in group 4, the same cells reserved for the DSM.
+    fitted = candidate[-1] == "first"
+    keep = sh.contains_xy(core, i, j) & ((group == 4) if fitted else (group != 4))
+    if keep.sum() < (70 if fitted else 140):
         return
     points = xyz[keep]
     occupied = np.unique(np.floor(points[:, :2] * 2), axis=0)
-    if len(occupied) < max(60, core.area * 1.45):
+    minimum = max(25, core.area * 0.325) if fitted else max(60, core.area * 1.45)
+    if len(occupied) < minimum:
         return
     return points.round(4).tolist()
 

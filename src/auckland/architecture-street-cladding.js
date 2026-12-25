@@ -2,6 +2,9 @@
 // parallel edge cannot carry that observation around a corner or to a wing.
 import {noise} from './world-math.js'
 import {structureStamp} from './architecture-plan-stamp.js'
+import {elevatedPages} from './architecture-upper-data.js'
+import {steppedRows} from './architecture-stepped-plan.js'
+import {steppedFaces} from './architecture-wing-math.js'
 import {observedFaces} from './architecture-band-plan.js'
 
 const byHouse=new Map(),byCell=new Map()
@@ -48,7 +51,16 @@ for(const [id,stamp,i,j,salt,raw] of observedFaces){
   byHouse.set(id,{stamp,walls,display})
   const key=i*65536+j
   if(!byCell.has(key))byCell.set(key,[])
-  byCell.get(key).push({salt,walls,x:Math.floor(i/20)*1200+600,z:Math.floor(j/20)*1200+600})
+  const a=Math.floor(i/20),b=Math.floor(j/20)
+  const page=elevatedPages[a+'_'+b]
+  const roof=page&&steppedRows(a,b,page).get(id)
+  const parts=[]
+  if(roof)for(const q of walls){
+    if(q.gable||q.inset||q.bands.length!==1||q.bands[0].upper)continue
+    const sides=steppedFaces(roof.sections,q)
+    if(sides.length>1)for(const {x,z,u,v} of sides)parts.push({x,z,u,v,tone:q.tone})
+  }
+  byCell.get(key).push({salt,walls,parts,x:a*1200+600,z:b*1200+600})
 }
 
 // Keep a photographed display window, its doors and the court under
@@ -221,7 +233,7 @@ export function measuredShell(city,k,salt){
     if(row.salt!==salt)continue
     const x=packed?row.x+p[t]/32:p[t],z=packed?row.z+p[t+2]/32:p[t+2]
     const u=packed?row.x+p[t+3]/32:p[t+3],v=packed?row.z+p[t+5]/32:p[t+5]
-    const q=face(row.walls,x,z,u,v,packed?.018:.002)
+    const q=face(row.walls,x,z,u,v,packed?.018:.002)??face(row.parts,x,z,u,v,packed?.016:.002)
     if(q&&!q.gable&&!q.inset)return q.tone
     for(const upper of row.walls)if(upper.inset&&insetExtent(upper,x,z,u,v,packed?.018:.002))return upper.tone
   }

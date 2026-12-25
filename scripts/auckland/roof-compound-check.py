@@ -26,7 +26,7 @@ def sites(path, fits):
                     yield (ring.min(0), ring.max(0), origin, row, match)
 
 
-def scan(path, records, compare=control.compare):
+def scan(path, records, compare=control.compare, first=False):
     with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as stream:
         x0, y0, _ = stream.header.mins
         x1, y1, _ = stream.header.maxs
@@ -37,7 +37,8 @@ def scan(path, records, compare=control.compare):
             return
         points = defaultdict(list)
         for part in stream.chunk_iterator(250000):
-            select = (part.classification == 6) & (part.number_of_returns == 1)
+            pulse = part.return_number if first else part.number_of_returns
+            select = (part.classification == 6) & (pulse == 1)
             if not select.any():
                 continue
             x = np.asarray(part.x)[select] - 1756000

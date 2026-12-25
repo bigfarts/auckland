@@ -6,7 +6,7 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {isDeepStrictEqual as same} from 'node:util'
 import {district} from '../../test/district.mjs'
 import {corners,edges,openingHeight,edgeLevel} from '../../src/auckland/roofs.js'
-import {pathBounds} from '../../src/auckland/world.js'
+import {pathBounds,nearSegment,within} from '../../src/auckland/world.js'
 import {frontage,dwelling} from '../../src/auckland/architecture-front.js'
 import {shelter} from '../../src/auckland/architecture-overhang.js'
 import {stepPlan} from '../../src/auckland/architecture-steps.js'
@@ -17,6 +17,7 @@ import {pitchStamp} from '../../src/auckland/architecture-hips.js'
 import {nativeRoofs} from '../../src/auckland/architecture-native.js'
 import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
 import {wingRoof,sectionPeak} from '../../src/auckland/architecture-wing-roof.js'
+import {elevatedPages} from '../../src/auckland/architecture-upper-data.js'
 import {steppedPages} from '../../src/auckland/architecture-stepped-data.js'
 import {steppedRows,bindStep} from '../../src/auckland/architecture-stepped-plan.js'
 import {oldEnvelopes} from '../../src/auckland/architecture-recovery-far.js'
@@ -24,7 +25,9 @@ import {shapeHash} from '../../src/auckland/architecture-clearance.js'
 import {previous} from './roof-spans.mjs'
 import {observations,roofComparison} from './roof-compound-surface.mjs'
 
-for(const key of Object.keys(steppedPages))delete steppedPages[key]
+const supplement=process.argv.includes('--supplement')
+for(const key of Object.keys(elevatedPages))delete elevatedPages[key]
+if(!supplement)for(const key of Object.keys(steppedPages))delete steppedPages[key]
 const [fits,controls,dense,out,report]=process.argv.slice(2)
 const points=observations(controls),returns=observations(dense)
 const page=new Map(),accepted=[],declined=[],laser=[]
@@ -34,9 +37,12 @@ for(const line of readFileSync(fits,'utf8').trim().split('\n')){
   page.get(key).push(offer)
 }
 const {world,area,get}=district()
-const data=['// Two-storey roof changes from the 2024 Auckland DSM. See scripts/auckland/roof-storey.md.',
-  'export const steppedPages={']
-const ids=new Set()
+const data=supplement?
+  ['// Auckland 2024 LiDAR surface and classified returns. See scripts/auckland/roof-storey.md.',
+    'export const elevatedPages={']:
+  ['// Two-storey roof changes from the 2024 Auckland DSM. See scripts/auckland/roof-storey.md.',
+    'export const steppedPages={']
+const ids=new Set(),shortSteps=new Set()
 const stats={}
 const reject=(id,reason)=>{
   declined.push([id,reason])
@@ -61,7 +67,7 @@ function pack(offers,hashes){
     word(id);short(x);short(z);short(base)
     word(stamp);word(hashes?.get(id)??0)
     byte(wall);byte(peak)
-    byte(kind-1+2*(n-1)+4*shape+(prior?.length?0:16))
+    byte(kind-1+2*(n-1)+4*shape+(prior?.length?0:16)+(shortSteps.has(id)?32:0))
     short(angle)
     byte(planes.length)
     for(const set of planes){
@@ -97,6 +103,16 @@ function access(m,row,shape,group){
   if(after.step&&after.step.room<1.98)return 'head'
   const old=openingHeight(m,lines)
   const roof=wingRoof({level:3,face(){}},group,lines,r[5])
+  // A measured stack needs its full flashing clear of both the eave
+  // and any change of roof level. Keep the original shaft position.
+  if(r[13]?.length){
+    if(!supplement||r[13].length!==6)return 'stack'
+    const x=m.s.x+r[13][1]*.1,z=m.s.z+r[13][2]*.1
+    const {base:[ox,oz,c,s],joints}=group.sections
+    const a=c*(x-ox)+s*(z-oz),b=s*(x-ox)-c*(z-oz)
+    if(!within(r[1],x-m.s.x,z-m.s.z,.1)||lines.some(e=>nearSegment(x,z,e.x,e.z,e.u,e.v)<.94)||
+       joints.some(([,,x,z,u,v])=>nearSegment(a,b,x,z,u,v)<.94))return 'flashing'
+  }
   const peak=sectionPeak(group.sections.roofs)
   if(peak>10.37||Math.abs(.1*r[4]-peak)>1.62)return 'peak'
   let raised=0,low=0,split=0
@@ -172,8 +188,10 @@ for(const key of [...page.keys()].sort()){
     const [id,stamp,ring,fields,,scores,edge]=offer
     const r=old.get(id)
     const m=r&&{id,r,s,...pathBounds(r[1],.1,s.x,s.z)}
+    const paint=m&&measuredSides(m)
     if(!r||r[9]||pitchStamp(r)!==stamp||!dwelling(r)||nativeRoofs[id]||dripMask(m)||
-       measuredSides(m)||bandSurvey(r)) {reject(id,'reserved');continue}
+       paint&&(!supplement||paint.some(q=>q.windows||q.inset||q.gable||q.ground||q.entry||q.visible||
+         q.bands.length!==1||q.bands[0].upper))||bandSurvey(r)) {reject(id,'reserved');continue}
     const shape=corners(r[1],s)
     const local=shape.flatMap(([x,z])=>[Math.round((x-s.x)*10),Math.round((z-s.z)*10)])
     assert.deepEqual(local,ring)
@@ -189,13 +207,28 @@ for(const key of [...page.keys()].sort()){
     assert(Math.abs(width-edge[0])<.02)
     area(m.x,m.z,138)
     let cloud
+    if(offer.at(-1)==='first'&&!returns.has(id)){reject(id,'cloud');continue}
     if(returns.has(id)){
       cloud=measure(compare(r,row,span.r),returns.get(id))
       laser.push([id,cloud])
       if(!cloud.every(q=>improves(q,.031,.36))){reject(id,'controls');continue}
     }
     if(schoolBuilding(m,world)){reject(id,'school');continue}
-    const profile=access(m,row,shape,group)
+    let profile=access(m,row,shape,group)
+    if(supplement&&profile==='threshold'){
+      // The extra headroom could grow a veranda. Try retaining the
+      // original doorstep and recheck the entire landing and stair.
+      const previous=layout(m,edges(shape))?.f.door
+      if(previous?.reach===.704){
+        const copy=r.slice()
+        bindStep(s,copy,{...q,shortStep:true})
+        profile=access(m,copy,shape,bandSurvey(copy))
+        if(typeof profile!=='string'){
+          shortSteps.add(id)
+          bindStep(s,row,{...q,shortStep:true})
+        }
+      }
+    }
     if(typeof profile==='string'){reject(id,profile);continue}
     const held=scores[2]
     if(held[2]>=held[1]-.067||held[2]>.337){reject(id,'held');continue}

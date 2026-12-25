@@ -2,6 +2,7 @@ import {corners} from '../auckland/architecture-rings.js'
 import {structureStamp} from '../auckland/architecture-plan-stamp.js'
 import {landmark} from '../auckland/architecture-landmarks.js'
 import {shopSection} from '../auckland/architecture-shop-sections.js'
+import {sectionPeak} from '../auckland/architecture-wing-math.js'
 import {volumeSurvey} from '../auckland/architecture-band-plan.js'
 import {boatSurvey} from '../auckland/coastal-boatshed-plan.js'
 import {recoverRoof} from '../auckland/architecture-recovery.js'
@@ -47,7 +48,10 @@ export function footprint(r,s){
   // shed the original terrain datum may be under water.
   const id=r[0],shed=boatSurvey(r),section=volumeSurvey(r),shop=shopSection(r)
   const base=shed?.floor??shop?.base??r[2]*.1
-  const height=shed?shed.peak-base:section?.sections.peakHeight??shop?.crest??recoverRoof(r)[4]*.1
+  // The original highest point remains in the archive for registration.
+  // The atlas reports the crest of the roof that is actually drawn.
+  const height=shed?shed.peak-base:section?.stepped?sectionPeak(section.sections.roofs):
+    section?.sections.peakHeight??shop?.crest??recoverRoof(r)[4]*.1
   return {id,stamp:structureStamp(r),name:landmark(null,null,id)?.name,owner:s.i+'_'+s.j,
     ...pathBounds(path),path,holes,area:Math.max(0,area(path)-holes.reduce((n,q)=>n+area(q),0)),
     height,base}

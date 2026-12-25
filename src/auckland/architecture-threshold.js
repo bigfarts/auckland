@@ -1,4 +1,5 @@
 import {clamp} from './world.js'
+import {storeySurvey} from './architecture-stepped-plan.js'
 import {openingHeight} from './roofs.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {recoverRoof} from './architecture-recovery.js'
@@ -214,7 +215,9 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
       cover??=openingHeight(m,lines)
       const at=t=>cover(e.cx+e.nz*t,e.cz-e.nx*t)
       head=Math.min(at(x-.624),at(x),at(x+.624))
-      if(head-y<2.521){
+      // A higher eave does not imply a deeper front landing. Keep
+      // the short approach where the original stairs required it.
+      if(head-y<2.521||storeySurvey(m.r)?.shortStep){
         reach=.704
         y=threshold(grade,x,reach)
       }

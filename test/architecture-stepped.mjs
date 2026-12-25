@@ -2,11 +2,13 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {footprint} from '../src/survey/geometry.js'
 import {withSeed} from '../src/mesh.js'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
-import {pathBounds,hash} from '../src/auckland/world.js'
+import {pathBounds,hash,nearSegment} from '../src/auckland/world.js'
 import {corners,edges,edgeLevel} from '../src/auckland/roofs.js'
+import {elevatedPages} from '../src/auckland/architecture-upper-data.js'
 import {steppedPages} from '../src/auckland/architecture-stepped-data.js'
 import {steppedRows,storeySurvey,applyStoreys} from '../src/auckland/architecture-stepped-plan.js'
 import {pitchStamp} from '../src/auckland/architecture-hips.js'
@@ -24,7 +26,7 @@ const mesh=process.argv.includes('--mesh')
 const all=mesh||process.argv.includes('--all')
 const live=district()
 const ids=new Set()
-const stats={pages:0,houses:0,restored:0,joints:0,triangles:0,walls:0,doors:0,bays:0,meshes:0,metal:0,tiles:0,lights:0,lit:0}
+const stats={stacks:0,shortSteps:0,pages:0,houses:0,restored:0,joints:0,triangles:0,walls:0,doors:0,bays:0,meshes:0,metal:0,tiles:0,lights:0,lit:0}
 const raw=key=>gunzipSync(Buffer.from(readFileSync('Auckland-data/outlook/'+key+'.js','utf8').split('"')[3],'base64'))
 const match=(x,y,z)=>[x,y,z].map(Math.fround).join(',')
 
@@ -97,7 +99,15 @@ function checkCover(s,r,group,shape){
       stats.walls++
     }
   }
-  return {surfaces,walls}
+  if(r[13]?.length){
+    const x=s.x+.1*r[13][1],z=s.z+.1*r[13][2]
+    const {base:[ox,oz,c,a],joints}=group.sections
+    const u=c*(x-ox)+a*(z-oz),v=a*(x-ox)-c*(z-oz)
+    for(const [,,l,p,h,q] of joints)assert(nearSegment(u,v,l,p,h,q)>=.94)
+    for(const e of lines)assert(nearSegment(x,z,e.x,e.z,e.u,e.v)>=.94)
+    stats.stacks++
+  }
+  return {surfaces,walls,roof}
 }
 
 function checkAccess(m){
@@ -108,7 +118,7 @@ function checkAccess(m){
     const step=stepPlan(world,house,f)
     const door=q=>q&&[q.x,q.y,q.z,q.nx,q.nz,q.w]
     return [f.period,f.front.x,f.front.z,door(f.door),door(f.garage||f.wing?.garage),door(f.service),
-      step&&[step.count,step.width,step.depth,step.run,step.rise,step.turn,step.y]]
+      step&&[step.count,step.width,step.depth,step.run,step.rise,step.turn,step.y,step.l,step.r,step.canopy]]
   }
   // An unbound copy is exactly the old survey, including its original ridges.
   const before={...m,r:m.r.slice()}
@@ -159,7 +169,24 @@ function upperRooms(b,walls,id){
   return [...rooms].sort()
 }
 
-function geometry(m,shape,{surfaces,walls}){
+// Verify the shaft and the central point of the folded flashing on
+// the actual roof plane, including when the shaft sits on a lower part.
+function inspectStack(m,b,parts,roof){
+  const [,i,j,,,height]=m.r[13]
+  const x=m.s.x+i*.1,z=m.s.z+j*.1,y=roof(x,z)
+  let cap=false,boot=false
+  for(const {p} of parts)for(let k=0;k<p.length;k+=3){
+    const dx=p[k]+b.ox-x,dz=p[k+2]+b.oz-z
+    if(Math.abs(dx)>.56||Math.abs(dz)>.56)continue
+    const h=p[k+1]-y
+    if(Math.abs(h-height*.1)<.023)cap=true
+    if(Math.hypot(dx,dz)<.001&&Math.abs(h-.027)<.001)boot=true
+  }
+  assert(cap,'missing stack '+[m.id,b.level])
+  if(b.level<2)assert(boot,'missing flashing '+[m.id,b.level])
+}
+
+function geometry(m,shape,{surfaces,walls,roof}){
   let rooms
   const {r,x,z,id}=m
   for(const level of [0,1,2]){
@@ -173,7 +200,9 @@ function geometry(m,shape,{surfaces,walls}){
       if(id===3720826)assert(rooms.length,'blank upper wall over garage')
     }else if(level===1)assert.deepEqual(upperRooms(b,walls,id),rooms,'missing upper room '+id)
     let metal=0,tile=0
-    for(const part of b.finish().parts){
+    const {parts}=b.finish()
+    if(r[13]?.length)inspectStack(m,b,parts,roof)
+    for(const part of parts){
       for(const a of [part.p,part.n,part.u,part.c])assert(a.every(Number.isFinite),'nonfinite '+id)
       assert(part.i.every(k=>k*3<part.p.length))
       if(part.id!=='panTiles'&&part.id!=='archIron')continue
@@ -206,7 +235,7 @@ function skyline(s,span,city,n,used){
   assert(!used.subarray(span.first,span.end).includes(1),'obsolete triangles '+span.r[0])
 }
 
-for(const [idx,key] of Object.keys(steppedPages).entries()){
+for(const [idx,key] of Object.keys({...steppedPages,...elevatedPages}).entries()){
   if(!all&&idx%23)continue
   const s=live.get(key),{i,j}=s
   const table=steppedRows(i,j),rows=new Map(s.b.map(q=>[q[0],q]))
@@ -229,6 +258,8 @@ for(const [idx,key] of Object.keys(steppedPages).entries()){
     const shape=corners(r[1],s)
     assert.deepEqual(corners(span.r[1],s),shape)
     const surfaces=checkCover(s,r,group,shape)
+    const crest=Math.max(...surfaces.surfaces.flat().map(p=>p[1]))-r[2]*.1
+    assert(Math.abs(footprint(r,s).height-crest)<.001,'atlas height '+id)
     skyline(s,span,city,n,used)
     const m={s,r,id,...pathBounds(r[1],.1,s.x,s.z)}
     checkAccess(m)
@@ -248,6 +279,7 @@ for(const [idx,key] of Object.keys(steppedPages).entries()){
       p[span.first]^=1
       first=false
     }
+    if(group.shortStep)stats.shortSteps++
     if(r[7]===1)stats.restored++
     stats.houses++
   }

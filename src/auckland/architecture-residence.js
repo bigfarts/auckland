@@ -643,15 +643,24 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
   if(survey)p={...p,...survey.finish,skin:group.sections.material,roomSalt:m.id}
   const roof=wingRoof(b,group,lines,p.roof,group.sections.material??(p.skin==='roof'?'archIron':p.skin))
   if(!group.stepped)roof.join(b,p.body,(...args)=>steppedReturn(b,p,low,...args))
+  else if(m.r[13]?.length){
+    // The shaft and its rise were measured. Seat the original flashing
+    // on the local roof plane, preserving the registered orientation.
+    roof.style=2
+    roof.basis=ridge(lines.map(e=>[e.x,e.z]),lines,m.r[8])
+    chimney(b,m,lines,roof,p)
+  }
   rooftopSolar(b,m,roof)
   const steps=(full||survey)&&layout?stepPlan(b.region,m,layout):null
   const g=front?b.ground(front.cx,front.cz)-low:0
   const floor=steps?.y??clamp(.327,g+.199,g+.782)
   if(group.stepped)steppedWalls(b,p,low,roof,front,floor)
+  const house=p,observed=group.stepped&&measuredSides(m)
   const course=full&&p.material==='siding'?gableCourse(p):null
   const gradeAt=e=>(x,z)=>b.ground(e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z)-low
   for(let index=0;index<lines.length;index++){
     const e=lines[index]
+    const p=observed&&sideFinish(observed,e,house)?.wall||house
     const {w,cx,cz,nx,nz,pieces}=e
     const heights=pieces.map(d=>edgeLevel(d,d.tier)-low)
     const high=Math.min(...heights)

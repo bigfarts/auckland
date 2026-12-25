@@ -2,7 +2,9 @@
 
 A single ridge across a garage and the taller house next to it can hide a whole strip of upper wall. A garage roof can also end midway along a single mapped wall. This survey finds those jumps in Auckland's 2024 surface model and fits the adjoining roof sections separately.
 
-The [published overlay](../../src/auckland/architecture-stepped-data.js) contains **884 houses on 387 sheets**. Of these, 331 had a single storey in the earlier model. The other 553 already had two storeys but now have separate low and high eaves. The median observed height difference across a step was 2.403 m. The 111,601 byte overlay compresses to 72,204 bytes with gzip.
+The first [published overlay](../../src/auckland/architecture-stepped-data.js) contains **884 houses on 387 sheets**. Of these, 331 had a single storey in the earlier model. The other 553 already had two storeys but now have separate low and high eaves. The median observed height difference across a step was 2.403 m. The 111,601 byte overlay compresses to 72,204 bytes with gzip.
+
+The [second survey](#additional-steps-and-recessed-corners) adds **170 houses on 129 sheets**, including 134 plans with a recorded roof projection. Together the two surveys cover **1,054 houses on 429 sheets**.
 
 ## Geometry
 
@@ -57,5 +59,49 @@ node test/architecture-stepped.mjs --mesh
 ```
 
 The mesh test covers the original 884 door layouts and 233 garage openings. It verifies triangle centres, 1,568 roof junctions, 9,456 wall sections, every active replacement skyline, rejection of stale source data and all 2,652 walking meshes. It also checks the exposed area of a weatherboard return and tests the actual glazing for sealed apertures and changes between the two nearest levels.
+
+## Additional steps and recessed corners
+
+The [second overlay](../../src/auckland/architecture-upper-data.js) preserves each existing registration and adds a separate block per sheet, 24,002 bytes in total or 15,598 bytes with gzip. It restores an upper wall at 75 houses and resolves a lower wing at 95 others. The median step was 2.368 m.
+
+* The first survey excluded houses with a measured rooftop projection. The new inventory found 60,212 such plans, of which 20,120 passed the initial two-level test. A projection remains at its original position and retains its rise above the local roof. The flashing requires approximately 97 cm of clearance from the shaft centre to each eave and step. A height peak alone cannot establish the type of flue or its finish.
+* The [additional fit](roof-storey-refine.py) keeps 251 ordinary rectangular proposals. It tests the remaining plans and the first survey's 40,467 candidates for a low corner inside the high area. A corner needs at least four low training cells with high observations continuing past each side. This yields another 37 proposals. These fits use the actual voted stations without the first survey's inward calibration.
+* On 21 available tiles, 1,070 further candidates had classified building returns. Where a low corner meets a shelter, a pulse can hit the covering and continue to the ground. Use the highest class 6 first return per 1/3 m square, excluding the outer 37 cm and reserving the same full metre cells as before. Groups 0–2 locate the edges and fit the pitches, and group 3 checks the result. Two recessed corners are possible with at least 12 low samples per cut. This yielded 79 proposals.
+* Keep all original landing, grade and headroom checks. Two original short doorsteps would have expanded into verandas with the extra clearance. One flag in the existing record keeps those approaches short. The entire doorway, stair and garage layout has to match after that adjustment. Where a single photographed wall colour spans a new roof step, match each active skyline fragment by owner cell, tenant and endpoints. Leave registered openings and mixed cladding untouched.
+
+Before the final checks the 367 proposals reduced mean absolute error on 11,754 reserved grid cells from 48.02 cm to 18.40 cm. Six had a larger error and all six were rejected. The final sample comprises 127 ordinary fits, 19 fitted corners and 24 fits using first returns. The same selection limits apply to both walking and skyline geometry.
+
+| Accepted sample | Houses | Samples | Walking before | Walking after | Skyline before | Skyline after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reserved DSM cells | 170 | 5,415 | 46.11 cm | 16.07 cm | 46.53 cm | 16.20 cm |
+| Single returns | 28 | 12,652 | 60.02 cm | 21.35 cm | 60.20 cm | 20.98 cm |
+| Occupied half-metre squares | 28 | 4,796 | 59.89 cm | 21.96 cm | 60.30 cm | 21.46 cm |
+
+The three rows are checks on one acquisition. For the 24 dense fits, the 8,789 single returns used for checking come exclusively from group 4. They share source data with the reserved DSM cells. Four DSM-only fits use 3,863 additional single returns in groups 0–3. All checks affect selection, so the table describes the accepted subset.
+
+### Selwyn Road example
+
+The Auckland 2024 point cloud [CL2_BA32_2024_1000_4336.laz](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_4336.laz) resolves a high roof with two recessed corners at LINZ building 4075750. Its lower wing has a gentle fall. The previous model was a single gable from 2.7 m to 6.6 m. The new 5.896 m main roof and a lower surface near 3 m reduce walking error from 1.278 m to 0.161 m at 33 reserved DSM cells and from 1.366 m to 0.307 m at 229 reserved single returns. The thin diagonal ridge and the extent of the open shelter remain unresolved.
+
+The elevation check used [KartaView sequence 3644289](https://kartaview.org/details/3644289/118), 23 May 2021, contributor 40982 and Grab, CC BY-SA 4.0, frames 118–121. Frames 113–115 show the adjoining setback at 4075709. See [street observations](street-cladding.md) for measured cladding and glazing. The roof stations and plane heights come from the survey. No photographs or raw returns ship with this overlay.
+
+### Replay the second survey
+
+Use the same environment and `cells.gz` from the first replay, retaining its list of 18 point cloud files. Add BA32 4303, 4335 and 4336. The SHA-256 of the 4336 file is `97ab362f7a5485c5986569206133ca52993df7e263e644a9adae732dbcb01aee`.
+
+```sh
+set -- "$@" "$LAS/BA32_4303.laz" "$LAS/BA32_4335.laz" "$LAS/BA32_4336.laz"
+node scripts/auckland/roof-wing-rows.mjs "$OUTLINES" --steps --stacks | gzip -1 > "$work/stacks.gz"
+python3 -B scripts/auckland/roof-storey-grid.py "$work/stacks.gz" "$SURVEY/dsm" "$work/stackcells.gz"
+python3 -B scripts/auckland/roof-storey-refine.py "$work/cells.gz" "$work/stackcells.gz" "$work/extra.jsonl" "$work/chosen.gz" "$@"
+python3 -B scripts/auckland/roof-storey-check.py "$work/extra.jsonl" "$work/chosen.gz" "$work/grid.gz" "$work/dense.gz" "$@"
+node scripts/auckland/roof-storey-pack.mjs "$work/extra.jsonl" "$work/grid.gz" "$work/dense.gz" "$work/extra.js" "$work/review.json" --supplement
+cmp "$work/extra.js" src/auckland/architecture-upper-data.js
+python3 -B test/architecture-stepped.py "$work/extra.jsonl" "$work/review.json"
+python3 -B test/architecture-upper.py
+node test/architecture-stepped.mjs --mesh
+node test/street-cladding.mjs
+node test/setback-glazing.mjs
+```
 
 Auckland 2024 [Part 1](https://doi.org/10.5069/G9HH6H8T) and [Part 2](https://doi.org/10.5069/G9M906V9) were provided by the Ministry for the Environment, Regional Software Holdings Ltd (RSHL), Auckland Council and Toitū Te Whenua Land Information New Zealand. Captured by Woolpert, published by LINZ and OpenTopography under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Copyright in the underlying datasets from which this work has been derived is owned by RSHL for Part 1 and Auckland Council for Part 2. See [credits](../../public/credits.txt). The viewer includes no raw point clouds.

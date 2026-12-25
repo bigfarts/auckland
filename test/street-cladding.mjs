@@ -13,6 +13,8 @@ import {attachedHomes} from '../src/auckland/architecture-attached-shell.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {frontage} from '../src/auckland/architecture-front.js'
 import {measuredSides,sideFinish,measuredShell,measuredWindows,windowBlocksEntry} from '../src/auckland/architecture-street-cladding.js'
+import {wingRoof} from '../src/auckland/architecture-wing-roof.js'
+import {storeySurvey} from '../src/auckland/architecture-stepped-plan.js'
 import {observedFaces as streetCladding} from '../src/auckland/architecture-band-plan.js'
 import {cutWall,boardCount} from '../src/auckland/architecture-panelling.js'
 import {veneerUV} from '../src/auckland/architecture-veneer.js'
@@ -21,6 +23,7 @@ import {blocks,outlook} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const pages=new Set()
+let extra=0
 const total={homes:0,faces:0,gables:0,mixed:0,split:0,measured:0,direct:0,packed:0,windows:0,mullions:0,rails:0,ground:0}
 function shell(city){
   let count=0
@@ -145,13 +148,16 @@ for(const [id,,i,j] of streetCladding){
   const before={...base}
   const records=[],planes=[]
   let faces=0,gables=0
-  for(const e of edges(outline)){
+  const surveyed=storeySurvey(m.r),lines=edges(outline)
+  if(surveyed)wingRoof({level:3,face(){}},surveyed,lines,m.r[5])
+  for(const e of lines){
     const q=sideFinish(walls,e,base)
     if(!q)continue
     faces++
     assert.equal(sideFinish(walls,{...e,v:e.v+.1},base),undefined)
     assert.equal(sideFinish(walls,{...e,x:e.u,z:e.v,u:e.x,v:e.z},base),undefined)
     if(!q.wall){gables++;continue}
+    if(surveyed)extra+=e.pieces.length-1
     const p=q.wall
     if(p.observedWindows?.ground){
       const slots=p.observedWindows.ground
@@ -293,4 +299,6 @@ console.log(total)
 assert(total.ground>=9)
 assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)
-assert.equal(total.packed,total.direct)
+// The unbound row above still has a single wall. A registered change
+// in eave height requires a matching finish on every active piece.
+assert.equal(total.packed,total.direct+extra)
