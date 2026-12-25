@@ -63,6 +63,7 @@ import {partyLevel,domesticFittings} from './architecture-household.js'
 import {coordinatedPaint,infillPaint} from './architecture-home-colour.js'
 import {placement,placementEdge,previousCentre} from './architecture-placement.js'
 import {facadeModel} from './architecture-primary.js'
+import {clearSpans,lowReturns} from './architecture-balcony-survey.js'
 import {datedDetails} from './architecture-history.js'
 
 const offwhite=0xf2efe6
@@ -435,7 +436,8 @@ function visibleReturn(b,e,p,layout){
 // street entry and level landing on a crossfall. Side rooms fall in small
 // groups, leaving unglazed service and party-wall sections between groups.
 function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party=null,exposed=false,eaves=null){
-  const storey=(high-bottom)/rows,detail=!b.level,form=p.shellForm??p
+  const detail=!b.level,form=p.shellForm??p
+  let storey=p.ledges?p.ledges[0]-bottom:(high-bottom)/rows
   const door=main?layout.door:null,wing=layout?.wing
   const garage=main?layout.garage||layout.service:
     wing&&e.x===wing.front.x&&e.z===wing.front.z?wing.garage:null
@@ -529,7 +531,8 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
     }
   }
   for(let j=0;j<rows;j++){
-    const y=bottom+j*storey
+    const y=p.ledges&&j?p.ledges[j-1]:bottom+j*storey
+    if(p.ledges)storey=(p.ledges[j]??high)-y
     if(party!=null&&y+.376<party)continue
     if(clearWall&&!seen.visible&&!seen.panel&&!seen.interval){
       const {ground,entry}=p.observedWindows
@@ -558,14 +561,15 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       // Allow for the deck joists below the first floor and a full
       // door head with casing underneath. Avoid inventing a sliding
       // balcony door on a short upper wall.
-      const outdoor=!partial&&street&&j===1&&width>3.657&&!old&&!form.old&&!splitGarage&&(!p.lowEaves||storey>2.55)&&
+      const projection=!partial&&street&&j===1&&width>3.657&&!old&&!form.old&&!splitGarage&&(!p.lowEaves||storey>2.55)&&
         (p.rowDeck??noise(reference.cx,reference.cz,p.id+78))<(form.modern?.69:.22)&&
         Math.max(grade(x-spanDeck*.5,1.083),grade(x+spanDeck*.5,1.083))<y-.467&&
         vacant(x,spanDeck,1.103)&&vacant(x,spanDeck,.433)
-      if(outdoor){
-        decks.push({x,y,width:spanDeck})
-        if(result.steps)result.steps.covered=true
-      }
+      // Reserve the same clear entrance below the span. Suppressing a
+      // balcony over bare ground must not generate a new porch and posts.
+      if(projection&&result.steps)result.steps.covered=true
+      const outdoor=projection&&!lowReturns(b,p.clearSpans,x,y,spanDeck)
+      if(outdoor)decks.push({x,y,width:spanDeck})
       for(const [k,q] of centres.entries()){
         let {t:u,w:span,seed}=q
         const corner=!street&&(k===0&&toward<-.61||k===centres.length-1&&toward>.61)
@@ -877,12 +881,13 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
   // The upper returns between adjoining homes and the low links are
   // party walls. Do not infer street windows in them.
   if(group.stepped)steppedWalls(b,p,low,roof,group.sections.storeys?null:front,floor,layout?.near?.road)
-  const house=p,observed=group.stepped&&measuredSides(m),samples=sampledTones(m)
+  const house=p,observed=(group.stepped||group.surface?.length)&&measuredSides(m),samples=sampledTones(m)
   const course=full&&p.material==='siding'?gableCourse(p):null
   const gradeAt=e=>(x,z)=>b.ground(e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z)-low
   for(let index=0;index<lines.length;index++){
     const e=lines[index]
-    const p=observed&&sideFinish(observed,e,house)?.wall||house
+    const ledges=group.sections.ledges?.[index]
+    const p=ledges?{...house,ledges}:observed&&sideFinish(observed,e,house)?.wall||house
     const coat=samples?panelPaint(samples,e,p):p
     const {w,cx,cz,nx,nz,pieces}=e
     const heights=pieces.map(d=>edgeLevel(d,d.tier)-low)
@@ -894,20 +899,21 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     // slope. Keep the actual entrance at its own measured landing.
     const datum=group.sections.grade?.[group.edge[index]]
     const local=main||datum==null?floor:datum+.327
-    const level=Math.min(eave-1.916,Math.max(band.foot+.12,local))
+    const level=Math.min(eave-1.916,Math.max(band.storeyFoot+.12,local))
     // A long unbroken wall can shelter multiple two-storey sections.
     // Keep the existing lower floor and openings continuous. Lay out
     // the upstairs rooms independently under each measured eave.
     const steppedRow=group.sections.splits&&!group.sections.storeys
     const high=steppedRow?Math.min(eave-1.62,(level+m.r[3]*.1)*.5):eave
     const bottom=Math.min(level-.209,high-.546)
-    const rows=!steppedRow&&group.sections.levels===2&&high-level>4.5?2:1
+    const rows=ledges?ledges.length+1:!steppedRow&&group.sections.levels===2&&high-level>4.5?2:1
     const party=main?null:partyLevel(e,p.neighbours)
     const face=capture?.index===index?capture:capture?.returns?.[index]??survey?.faces[index]
     let fitted
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{
       if(face&&party==null){
-        fitted=observedWall(b,coat,e,face,layout,main,main?steps:null,band,grade,bottom,high,low,roof)
+        const trace=group.trace?.find(([k])=>k===index)?.[1][0]
+        fitted=observedWall(b,coat,e,face,layout,main,main?steps:null,band,grade,bottom,high,low,roof,trace)
         if(fitted)return
       }
       const run=main&&layout.door&&!steps?{...layout,door:null}:layout
@@ -975,6 +981,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const baseFinish=finishes(m,period,roofColour)
   const source=facadeModel(m)
   const p=datedDetails(source,baseFinish,m)
+  if(full)p.clearSpans=clearSpans(m)
   const origin=placement(m.r)
   if(origin)for(const e of lines)e.seedEdge=placementEdge(origin,e)
   p.neighbours=layout?.neighbours

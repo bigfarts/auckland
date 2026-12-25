@@ -5,7 +5,7 @@
 import {shade,withSeed} from '../mesh.js'
 import {hash} from './world-math.js'
 import {bandLight,rectangle,reveal} from './architecture-band-joinery.js'
-import {elevation,landingBase} from './architecture-band-front.js'
+import {elevation,landingBase,tracedLight} from './architecture-band-front.js'
 import {foundation} from './architecture-foundation.js'
 import {roomCoordinates} from './architecture-rooms.js'
 import {garageOpening,roller} from './architecture-joinery.js'
@@ -167,8 +167,11 @@ function connections(b,p,face,o,windows){
 
 // Eaves can change abruptly over one span of wall. Intersect each
 // aperture with all affected pieces, then fit a single continuous frame.
-export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high,low,roof){
-  const o=-e.w*.5,windows=lights(face.estimated?face.lights.concat(face.estimated):face.lights,o)
+export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high,low,roof,trace){
+  const o=-e.w*.5
+  const windows=trace?trace.windows.concat(trace.secondary??[]).map((data,i)=>
+    tracedLight(b,trace,trace.x*.01,trace.y*.01-low,i,data)):
+    lights(face.estimated?face.lights.concat(face.estimated):face.lights,o)
   const paint={...p,...face.finish}
   if(face.estimated)paint.roomSalt=p.id
   const entrance=main&&steps&&face.door

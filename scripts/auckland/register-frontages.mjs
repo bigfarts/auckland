@@ -336,7 +336,7 @@ for(const [key,ids] of Object.entries(keys)){
     const {base,roofs,edge,portico,joints,pipes,rear,trim,frame,stamp:before,datum}=input
     const old=s.b.find(r=>r[0]===id),small=coarse.b.find(r=>r[0]===id)
     assert(structureStamp(old)===before&&structureStamp(small)===before)
-    const house=old[6]===1||input.timber&&old[6]===2&&old[7]===input.levels&&input.levels<=2
+    const house=old[6]===1||(input.timber||input.sideSurvey)&&old[6]===2&&old[7]===input.levels&&input.levels<=2
     assert(old[2]===deci(datum)&&house&&!old[9]&&!old[10]?.length&&!old[11]?.length&&!old[14]?.length)
     if(perimeter){
       assert.equal(old[12]?.length,6)
@@ -615,12 +615,71 @@ for(const [key,ids] of Object.entries(keys)){
       }
     }
     const traceRows=perimeter?[]:trace(input,walls,paint)
+    if(input.sideSurvey){
+      // Only the exposed side and a short return were visible. Keep
+      // actual openings on those planes and retain ordinary entrance
+      // placement elsewhere. The centimetre trace drives the inspector
+      // and the same wall in the walking model.
+      assert(!perimeter&&!input.timber&&input.levels===old[7]&&old[7]===2)
+      assert(input.walls.length&&input.cover.every(material=>material==='archIron'))
+      const faces={}
+      for(const [index,units] of traceRows){
+        const [q]=units
+        const source=input.faces.find(o=>o.face===index)
+        assert(units.length===1&&!q.door&&!q.garage&&!source.start&&!source.reverse)
+        assert(q.windows.length||q.secondary?.length)
+        const measured=input.walls.findIndex(([face])=>index===face)
+        const target={},wall=walls[index]
+        if(q.windows.length){
+          assert(measured>=0&&source.viewPairs?.length===q.windows.length)
+          assert(source.viewPairs.every(([frames])=>new Set(frames).size>=2&&
+            frames.every(f=>input.frames.includes(f))))
+        }
+        if(measured>=0){
+          const [x,z,u,v,bands]=surface[measured]
+          const [,,tone,mm]=bands[0]
+          const sample=paint[5][input.walls[measured][1]]
+          assert.deepEqual([x,z,u,v],sample.slice(0,4))
+          assert(bands.length===1&&bands[0][1]==='v'&&tone&&mm>=105&&mm<=225)
+        }else{
+          // A corner screen conceals part of this return. Keep its
+          // repeated finish and openings out of the measured count.
+          assert(!q.windows.length&&q.secondary?.length)
+          const [,,body,mm]=surface[0][4][0]
+          target.finish={material:'batten',body,brick:false,wallCourse:mm*.001}
+        }
+        for(const [a,b,y,h] of q.windows.concat(q.secondary??[])){
+          const l=(a+q.x)*.01,r=(b+q.x)*.01
+          assert(l>-.5*wall.w+.08&&r<.5*wall.w-.08&&r-l>.4&&y<h)
+        }
+        faces[index]=target
+      }
+      assert(input.walls.every(([index])=>faces[index]))
+      const ledges={}
+      for(const [index,lower,upper] of input.sideSurvey){
+        // Repeated flat slabs on the downhill side establish a lower
+        // room. Keep these heights local to that wall.
+        assert(!faces[index]&&walls[index]&&!ledges[index])
+        const [a,d]=ledges[index]=[lower,upper].map(k=>{
+          const [,planes]=roofs[k]
+          const [[h,x,z]]=planes
+          assert(planes.length===1&&!x&&!z)
+          return h
+        })
+        assert(d-a>2.7&&d-a<3.3)
+      }
+      sections.ledges=ledges
+      sections.levels=input.levels
+      sections.material='archIron'
+      sections.elevation={finish:{trim,frame,modern:true,rowDeck:1},faces}
+    }
     const surfaces=new Set(input.walls.map(w=>w[0]))
     const extraFaces=traceRows.filter(([k,row])=>!surfaces.has(k)&&row.some(o=>o.windows.length)).length
     const photo=input.frames.concat(input.reverseFrames??[])
     const record={id,before,original:old.slice(2),coarse:small.slice(2),stamp:structureStamp(r),r,
       ...(perimeter?{projection:input.projection,surface}:{edge,sections,surface,trace:traceRows,extraFaces}),photo,
       owner:[Math.floor(m.x/60),Math.floor(m.z/60),archived[9][1]%59],archived}
+    if(input.sideSurvey)record.volumes=true
     page.plans.push(record)
     assert.equal(structureStamp(originals.find(v=>v[0]===id)),before)
   }

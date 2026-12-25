@@ -37,9 +37,9 @@ export function houseStoreys(p,r,wall,principal,floor,drop,source=r){
 }
 
 export function wingStoreys(stack,height,band){
+  const foot=(band.storeyFoot??band.foot)+.122
   if(stack.prior){
     const before=wingStoreys(stack.prior,stack.plate,band)
-    const foot=band.foot+.122
     const rows=Math.min(before.rows,Math.max(1,Math.floor((height-foot)/minimum)))
     return {rows,level:clamp(before.level,foot,height-rows*minimum)}
   }
@@ -59,5 +59,5 @@ export function wingStoreys(stack,height,band){
     if(count===rows&&height-floor>=rows*minimum&&Math.abs(floor-band.mean)<1)
       return {rows:count,level:floor}
   }
-  return {rows:count,level:clamp(height-room*count,band.foot+.122,height-1.912)}
+  return {rows:count,level:clamp(height-room*count,foot,height-1.912)}
 }

@@ -77,6 +77,8 @@ Small occupied homes. NZ Building Outlines, NZ Addresses and NZ Primary Parcels 
 
 Heights and intersections of adjoining house roofs. NZ Building Outlines © LINZ, the 2024 Auckland surface and terrain models, both Auckland point clouds and Auckland Council 2024–25 urban aerial imagery, CC BY 4.0. Building classes © OpenStreetMap contributors. Derived measurements in src/auckland/architecture-connected-data.js, src/auckland/architecture-cell-data.js and src/auckland/architecture-opposed-data.js are available under ODbL 1.0. See scripts/auckland/roof-connected.md, scripts/auckland/roof-cell-max.md and scripts/auckland/roof-opposed.md for the source tiles, sampling checks and limitations.
 
+Upper-floor projections. The Auckland 2024 surface and terrain grids rule out some inferred balconies over open ground. The checks use NZ Building Outlines © LINZ, OpenStreetMap contributors and the Auckland laser surveys credited above. The positions of the remaining windows are estimates unless separately documented.
+
 Measured roof planes on 127 homes with retained entrance geometry. NZ Building Outlines © LINZ, Auckland 2024 terrain and surface grids © Regional Software Holdings Limited and Auckland Council 2024–25 urban imagery, CC BY 4.0. Building classifications and context © OpenStreetMap contributors. The derived table src/auckland/architecture-entry-facets-data.js is available under ODbL 1.0. See scripts/auckland/roof-entry-facets.md for controls and limits.
 
 Intersecting roof faces on 3,595 homes. Derived from NZ Building Outlines © LINZ, Auckland 2024 surface and terrain grids, both Auckland 2024 classified point clouds via OpenTopography, and Auckland Council 2024–25 urban aerial imagery resampled to 60 cm, CC BY 4.0. Building classes and context © OpenStreetMap contributors. For tile names, review data and limitations see scripts/auckland/roof-cell-planes.md.
@@ -230,6 +232,10 @@ The Tuscany Way lane and walking links in src/auckland/streetscape-berm-survey.j
 https://kartaview.org/details/3590517/130
 https://kartaview.org/details/3590517/137
 https://www.openstreetmap.org/way/44673207
+https://doi.org/10.5069/G9HH6H8T
+
+Two exposed house elevations near Vin Santo Lane, Te Atatū Peninsula. KartaView contributor 40982 and Grab, sequence 3590517, frames 281–285 on 22 August 2020. The adapted observations in scripts/auckland/covered-rows.json, scripts/auckland/street-cladding.json, their generated modules and scripts/auckland/covered-rows.md use CC BY-SA 4.0. No photographs are distributed. The 2024 Auckland classified LiDAR, tile BA31_3533, is from Regional Software Holdings Limited and LINZ, CC BY 4.0. NZ Building Outlines © LINZ, CC BY 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
 https://doi.org/10.5069/G9HH6H8T
 
 Stepped terraces and the raked end house on Lone Tree Avenue, Te Atatū Peninsula. KartaView contributor 40982 and Grab, sequence 3590517, frames 439–452 on 22 August 2020. The adapted observations in scripts/auckland/covered-rows.json, scripts/auckland/street-cladding.json, their generated modules, src/auckland/streetscape-yard-survey.js and src/auckland/vegetation-photo-beds.js use CC BY-SA 4.0. Opening checks and estimated repeats are distinguished in scripts/auckland/covered-rows.md. No photographs are distributed. Regional Software Holdings Limited and LINZ, 2024 Auckland classified point cloud BA31_3533, CC BY 4.0. Street alignment © OpenStreetMap contributors, ODbL.
@@ -1233,6 +1239,11 @@ The building uses OpenStreetMap way 1226630109 v2 © OpenStreetMap contributors 
 https://peddlethorp.co.nz/projects/the-foundation-precinct/
 https://kalmar.co.nz/project/the-foundation-the-nathan-residences/
 https://www.thefoundationvillage.co.nz/journal/prime-minister-opens-the-foundation-in-historic-parnell-precinct
+
+The Loxley, 32–34 Tennyson Avenue, Takapuna
+Auckland 2024 laser survey BA32_1000_2805 © RSHL and Auckland Council, Auckland Council aerial imagery and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. The two connected wings derive from OpenStreetMap way 1066063480 © OpenStreetMap contributors, ODbL 1.0, and the later roof survey. Architectural interpretation from Phillips Associates, Cadzow Design and completed exterior photographs published by UNEX. No images are reproduced. See scripts/auckland/loxley.md for measurements and limitations.
+https://www.phillipsassociates.co.nz/project/loxley-takapuna/
+https://unex.co.nz/blog/2026/05/01/balustrade-and-screening-solutions-for-loxley-apartments/
 
 Domus, 4–8 Rose Road
 Auckland 2024 laser survey BA31_1000_3750 © RSHL and Auckland Council, Auckland Council 2024–25 urban aerial imagery and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. OpenStreetMap way 948842806 and surrounding roads © OpenStreetMap contributors, ODbL 1.0. The interpretation of the façade, entries and roof uses Herriot Melhuish O’Neill Architects’ project description and David Straight’s photographs. No photographs are reproduced. Further sources and replay in scripts/auckland/domus.md.

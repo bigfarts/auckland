@@ -24,6 +24,7 @@ import {venuePlans} from '../src/auckland/architecture-venue-data.js'
 import {commonsPlans} from '../src/auckland/architecture-commons-data.js'
 import {infieldPlans} from '../src/auckland/architecture-infield-data.js'
 import {victoriaPlans} from '../src/auckland/architecture-victoria.js'
+import {pitchPlans} from '../src/auckland/architecture-pitch-data.js'
 import {fieldPlans} from '../src/auckland/architecture-field-data.js'
 import {routePlans} from '../src/auckland/architecture-route-data.js'
 import {streetPlans} from '../src/auckland/architecture-street-openings.js'
@@ -112,7 +113,7 @@ for(const [key,ids] of Object.entries(reviewed)){
   const trees=Object.entries(crownPlans[key]||{}).map(([id,[stamp]])=>[Number(id),stamp])
   const nested=[...retiredPlans[key]||[],...accessPlans[key]||[],...lanePlans[key]||[],...pavingPlans[key]||[],...groundPlans[key]||[],...plazaPlans[key]||[],
     ...estatePlans[key]||[],...streetPlans[key]||[],...routePlans[key]||[],...victoriaPlans[key]||[],...fieldPlans[key]||[],...infieldPlans[key]||[],
-    ...commonsPlans[key]||[],...venuePlans[key]||[],...pathCrownPlans[key]||[],...trees,...formerSites(i,j)]
+    ...pitchPlans[key]||[],...commonsPlans[key]||[],...venuePlans[key]||[],...pathCrownPlans[key]||[],...trees,...formerSites(i,j)]
   if(retiredInferences[key])nested.push(retiredInferences[key])
   if(key==='10_15'){
     // Two old classroom plans retain their OSM identities.

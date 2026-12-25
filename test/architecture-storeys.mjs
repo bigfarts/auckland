@@ -8,6 +8,7 @@ import {roofColour} from '../src/auckland/homes.js'
 import {corners,edges,edgeLevel,eaveDrop} from '../src/auckland/roofs.js'
 import {frontage} from '../src/auckland/architecture-front.js'
 import {residence} from '../src/auckland/architecture-residence.js'
+import {terrainBand} from '../src/auckland/architecture-foundation.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {measuredHeight} from '../src/auckland/architecture-ridges.js'
 import {houseStoreys,wingStoreys} from '../src/auckland/architecture-storeys.js'
@@ -35,6 +36,17 @@ assert.equal(wing.rows,1)
 assert.equal(wingStoreys(wing,3.584,band).rows,1)
 assert.equal(wingStoreys(wing,5.001,band).rows,2)
 assert.equal(wingStoreys(wing,5.001,{...band,mean:.788}).rows,1)
+
+// Depth used to bury a plinth at distance may move the bottom of the
+// foundation, but a two-storey wing must stay put as the walker approaches.
+const lowGrade=t=>-.44+.033*t
+const section=[0,1,2].map(level=>terrainBand(lowGrade,9.13,null,level))
+assert(section[1].foot<section[0].foot&&section[2].foot<section[1].foot)
+const stack={rows:2,room:3.25,nominal:2,level:.2,recovered:false,raised:Infinity}
+for(const q of section.slice(1)){
+  assert.equal(q.storeyFoot,section[0].foot)
+  assert.deepEqual(wingStoreys(stack,5.26,q),wingStoreys(stack,5.26,section[0]))
+}
 
 // Measure the actual glazed faces on the registered edges. Side walls
 // can use a procedural shell at distance. The main street elevations

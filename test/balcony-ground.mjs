@@ -1,0 +1,80 @@
+// Run with --all to check every surveyed span against all three levels.
+import assert from 'node:assert/strict'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {homes} from '../src/auckland/homes.js'
+import {pathBounds} from '../src/auckland/world.js'
+import {clearances} from '../src/auckland/architecture-balcony-sites.js'
+import {balconySpan,clearSpans} from '../src/auckland/architecture-balcony-survey.js'
+
+const {world,area,get}=district()
+const all=process.argv.includes('--all')
+const stats={buildings:0,spans:0,retained:0,trianglesSaved:[0,0,0]}
+class Capture extends District{
+  decks=[]
+  box(x,y,z,w,h,d,...args){
+    if(x===0&&y===-.084&&z===1.164*.5&&h===.193&&d===1.164-.031){
+      const a=this.worldPoint(0,0,0),m=this.m.elements
+      this.decks.push(balconySpan(a.x,a.z,a.y,m[8],m[10],w+.049))
+    }
+    return super.box(x,y,z,w,h,d,...args)
+  }
+}
+
+function draw(m,level){
+  const b=new Capture(world,m.x-.004,m.z-.004,.008,level,1)
+  homes(b)
+  const {solids,labels,parts}=b.finish()
+  let faces=0
+  for(const q of parts){
+    assert(q.p.every(Number.isFinite))
+    faces+=q.i.length/3
+  }
+  assert(faces>0)
+  return {decks:b.decks,solids,labels,faces}
+}
+
+const entries=[...clearances].sort(([,a],[,b])=>a[0]-b[0]||a[1]-b[1])
+let previous
+for(const [index,[id,row]] of entries.entries()){
+  if(!all&&index%17&&row.length===4)continue
+  const [i,j,,...spans]=row,s=get(i+'_'+j)
+  if(previous!==s){
+    area(s.x+600,s.z+600,799)
+    previous=s
+  }
+  const r=s.b.find(q=>q[0]===id)
+  const m={id,r,s,...pathBounds(r[1],.1,s.x,s.z)}
+  assert.equal(clearSpans(m),row)
+  assert(!clearSpans({...m,s:{i:i+1,j}}))
+  for(const k of [2,3,4,6,7]){
+    const alt=r.slice()
+    alt[k]++
+    assert(!clearSpans({...m,r:alt}))
+  }
+  const path=r[1].slice()
+  path[0]++
+  assert(!clearSpans({...m,r:[id,path,...r.slice(2)]}))
+  for(let level=0;level<3;level++){
+    clearances.delete(id)
+    const before=draw(m,level)
+    clearances.set(id,row)
+    const after=draw(m,level)
+    if(level===2){
+      assert.deepEqual(before,after)
+      continue
+    }
+    for(const h of spans)assert(before.decks.includes(h),'missing reference span '+id+' level '+level)
+    const kept=before.decks.filter(k=>!spans.includes(k))
+    assert.deepEqual(after.decks,kept,'unrelated span or missing correction '+id+' level '+level)
+    assert.deepEqual(before.solids,after.solids,'walking clearance '+id)
+    assert.deepEqual(before.labels,after.labels)
+    if(!level)stats.retained+=kept.length
+    stats.trianglesSaved[level]+=before.faces-after.faces
+  }
+  stats.buildings++
+  stats.spans+=spans.length
+}
+assert(stats.spans>0)
+assert(stats.trianglesSaved[0]>0)
+console.log(stats)

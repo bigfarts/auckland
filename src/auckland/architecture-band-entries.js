@@ -8,6 +8,25 @@ import {stairRun} from './architecture-steps.js'
 export function tracedEntries(world,m,layout,lines){
   const group=bandSurvey(m.r)
   if(!group?.trace?.length)return
+  if(group.volumes){
+    // The photograph rules out an entrance on the side wall. On a
+    // different downhill elevation, a measured open slab can provide
+    // less headroom than the roof. Keep inferred steps under its lip.
+    const face=e=>lines.findIndex(q=>e&&q.x===e.x&&q.z===e.z)
+    const seen=e=>group.trace.some(([index])=>index===face(e))
+    const {front,door,garage,wing}=layout
+    if(seen(front)){
+      layout.door=layout.garage=null
+      delete layout.units
+    }
+    if(wing&&seen(wing.front))delete layout.wing
+    const ledges=group.sections.ledges?.[face(front)]
+    if(!ledges||!door||door.observed||layout.units)return
+    if(garage?.inferred)layout.garage=null
+    const h=ledges[0]-.162
+    layout.door={...door,y:Math.min(door.y,h-2.318),head:Math.min(door.head,h)}
+    return
+  }
   const units=[],base=m.r[2]*.1
   for(const [index,row] of group.trace){
     const e=lines[index]

@@ -20,6 +20,14 @@ export const constructionPeaks=[
   [7903,1904,120],
 ]
 
+// The individual registered LiDAR peaks on bowling shelters. Match
+// position and original fifth-metre height in both walking and AKV2.
+export const shadePeaks=[
+  [1640,4151,12],[3458,2777,12],[2898,9955,12],[2882,9958,12],
+  [11379,347,14],[11387,346,12],[11372,348,12],[11400,331,11],[11389,308,11],
+  [10930,27301,10],[10935,27308,10],[16371,23294,12]
+]
+
 const spikes=[
   // Manurewa Central, BB32_1000_1327. Each short registered peak sits
   // on a classroom, a covered walk or one of the fabric shades. See
@@ -77,7 +85,8 @@ const spikes=[
 const cell=(x,z)=>Math.floor(x)*262144+Math.floor(z)
 const tile=(i,j)=>i*1024+j
 const heights=new Map(),pages=new Map()
-for(const [x,z,h,dx=0,dz=0] of spikes.concat(parkPeaks,constructionPeaks)){
+const roofs=new Map(shadePeaks.map(([x,z,h])=>[cell(x,z),h]))
+for(const [x,z,h,dx=0,dz=0] of spikes.concat(parkPeaks,constructionPeaks,shadePeaks)){
   heights.set(cell(x,z),h)
   const key=tile(Math.floor(x/1200),Math.floor(z/1200))
   if(!pages.has(key))pages.set(key,[])
@@ -85,8 +94,9 @@ for(const [x,z,h,dx=0,dz=0] of spikes.concat(parkPeaks,constructionPeaks)){
 }
 
 export function falsePeak(t){
-  return !t.tagged&&!t.reference&&!t.inferred&&
-    (t.h>=9||t.x>=12612&&t.x<12689&&t.z>=18326&&t.z<18397||
+  if(t.tagged||t.reference||t.inferred)return false
+  if(t.h>=1.99&&t.h<2.81&&roofs.get(cell(t.x,t.z))===Math.round(t.h*5))return true
+  return (t.h>=9||t.x>=12612&&t.x<12689&&t.z>=18326&&t.z<18397||
       t.x>=2492&&t.x<2560&&t.z>=6826&&t.z<6863)&&
     (heights.get(cell(t.x,t.z))===Math.round(t.h*5)||conductorPeak(t))
 }

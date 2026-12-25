@@ -239,6 +239,45 @@ def measure(row, root, files, candidates):
     return "test"
 
 
+def traced(row, outline, tags, root, files):
+    # Some legacy plans conflate a pair of open greens with the small
+    # shelters between them. Recheck the native image trace against this
+    # PBF and raster set. Keep the ordinary acceptance limits unchanged.
+    fid, x, z, length, width, angle, colour, tone, mottled = row
+    f = x, z, length, width, angle, 1
+    shape = green_ring(f)
+    polygon = Polygon(outline)
+    overlap = shape.intersection(polygon).area / shape.union(polygon).area
+    if (tags.get("sport") != "bowls" or tags.get("covered", "no") != "no"
+            or tags.get("layer", "0") != "0" or overlap < .834):
+        raise ValueError(("Green mapping changed", fid))
+    levels = elevations(f, root, files)
+    if not levels or levels[0] > .24 or levels[1] > .009:
+        raise ValueError(("Review clearance", fid))
+    centre = sample(core(f))
+    median = np.median(centre, axis=(0, 1))
+    if (not np.isfinite(centre).all() or distance(median - colour) > 5
+            or np.percentile(distance(centre - median), 80) > 12):
+        raise ValueError(("Green surface changed", fid))
+    # Preserve the photographed channel differences within the available
+    # pigment codes, including pale or slightly bluish artificial turf.
+    r, g, b = colour
+    rgb = [min(g, 210) + c - g for c in (r, g, min(b, g-8))]
+    return dict(id=fid, x=x, z=z, l=length, w=width, a=angle, tone=tone, rgb=rgb,
+                height=levels[2], mottled=mottled, ratio=round(overlap, 3),
+                grade=levels[0], tall=levels[1], native=colour)
+
+
+def green_ring(f):
+    u, v = f[2]*.5, f[3]*.5
+    return Polygon(world(f, [-u, -u, u, u], [v, -v, -v, v]))
+
+
+def core(f):
+    u, v = np.mgrid[-.425:.425:30j, -.411:.411:30j]
+    return world(f, u*f[2], v*f[3])
+
+
 def registrations(candidates):
     # Ask the same world used by the worker about obstructions and its
     # interpolated local terrain. No generated bowls surface is a control.
@@ -251,6 +290,11 @@ def registrations(candidates):
         if check["conflict"] or check["grade"] > .195 or abs(check["datum"] - q["height"]) > .17:
             continue
         inset = np.array(check["trim"])
+        if hold is None:
+            if inset.any():
+                raise ValueError(("Moved obstacle at a traced green", q["id"]))
+            yield dict(q, inset=inset.tolist(), viewerGrade=check["grade"])
+            continue
         final = adjust - inset
         dx, dz = ((inset[2:] - inset[:2]) * .5) @ basis(q["a"])
         length, width = [q["l"], q["w"]] - inset[:2] - inset[2:]
@@ -293,15 +337,26 @@ def main():
     files = tiles(args.survey)
     rows = sorted(pitches(args.pbf), key=lambda q: tuple(np.floor(q[1][0]).astype(int) // 1200))
     candidates = []
-    counts = Counter(measure(row, args.survey, files, candidates) for row in rows)
+    source = json.loads(Path(__file__).with_name("open-pitches.json").read_text())
+    native = {r[0]: r for site in source for r in site.get("greens", [])}
+    counts = Counter()
+    for fid, outline, tags in rows:
+        if fid in native:
+            site = traced(native[fid], outline, tags, args.survey, files)
+            candidates.append((site, None, None))
+            counts["traced"] += 1
+        else:
+            counts[measure((fid, outline, tags), args.survey, files, candidates)] += 1
     print("sources", Counter(t["sport"] for _, _, t in rows), "screening", counts, flush=True)
     sites = list(registrations(candidates))
+    if not native.keys() <= {q["id"] for q in sites}:
+        raise ValueError("A traced pitch is missing or blocked. Verify the active buildings and street layout.")
     if not sites:
         raise ValueError("No measured sites. Check local rasters and input projection.")
     args.output.write_text(encode(sites))
     if args.audit:
         args.audit.write_text(json.dumps(sites, indent=2) + "\n")
-    before, after = np.array([[q["before"], q["after"]] for q in sites]).transpose(1, 0, 2)
+    before, after = np.array([[q["before"], q["after"]] for q in sites if "before" in q]).transpose(1, 0, 2)
     print("sites", len(sites), "area", round(sum(q["l"]*q["w"] for q in sites)),
           "strips", sum(bool(t) for q in sites for t in q["tone"]),
           "mottled", sum(q["mottled"] for q in sites))

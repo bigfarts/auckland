@@ -130,6 +130,25 @@ def fit(row, points, perimeter=None):
         cells = np.histogram2d(u[good], w[good], bins=(4, 3), range=((l, r), (a, d)))[0]
         assert cells.min() >= 3 and good.sum() >= .75*first.sum()
         print(row['id'], 'overhang', index, good.sum(), '/', first.sum(), 'smallest cell', int(cells.min()))
+    # Open decks show both their top and the lower floor in an oblique
+    # laser flight. Check the two heights independently along the whole
+    # ledge. A single high roof return cannot establish a third storey.
+    for side, lower, upper in row.get('sideSurvey', []):
+        (x0, z0), (x1, z1) = [row['path'][k % len(row['path'])] for k in (side, side+1)]
+        length = math.hypot(x1-x0, z1-z0)
+        along = ((u-x0)*(x1-x0)+(w-z0)*(z1-z0))/length
+        outside = ((u-x0)*(z1-z0)-(w-z0)*(x1-x0))/length
+        for k in (lower, upper):
+            (l, r, a, d), planes = row['roofs'][k]
+            (rise, dx, dz), = planes
+            assert dx == dz == 0 and 2.7 < row['roofs'][upper][1][0][0]-row['roofs'][lower][1][0][0] < 3.3
+            part = (sub[:,3] == 6) & (outside > .08) & (along > 0) & (along < length)
+            visible = part & (u > l) & (u < r) & (w > a) & (w < d) & (abs(y-rise) < .086)
+            reach = along[visible]
+            assert len(reach) >= 80 and np.ptp(reach) > 3.8 and np.ptp(outside[visible]) > .78
+            counts = np.histogram(reach, bins=6)[0]
+            assert counts.min() >= 6
+            print(row['id'], 'ledge', side, rise, len(reach), 'returns')
     mask = (sub[:,3]==6) & (sub[:,4]==1)
     u, w, y = u[mask], w[mask], y[mask]
     roofs = row['roofs']

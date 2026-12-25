@@ -257,6 +257,59 @@ roof, with median and p90 errors of 2.57 and 6.86 cm. The packed
 skyline gives 2.69 and 7.03 cm. The prior scene covered 2,762 probes
 with median and p90 errors of 12.14 and 57.40 cm.
 
+## Two exposed sides at Vin Santo Lane
+
+Houses 3743973 and 3744333 lie on opposite sides of the lane in
+sheet `-7_-2`. The five camera stations come from one pass on 22 August
+2020 by KartaView contributor 40982 and Grab, sequence 3590517,
+frames 281–285. Adapted measurements are available under CC BY-SA 4.0.
+The pose solution uses the alignment of the give-way triangle, roof
+corners, vertical edges and repeated points on opposite walls. This
+checks the geometry of the 2020 photographs against 2024 laser data.
+It cannot verify the current paint, glazing or curtain choices.
+
+The 2024 Auckland classified point cloud BA31_3533 from Regional
+Software Holdings Limited and LINZ, CC BY 4.0, supplies both parallel
+ridges, the lower wings and the independent heights of projecting
+slabs. There are 1,060 class 6 points within 8.6 cm of the eight
+flat ledges. Each spans at least 3.8 m of the supporting wall with
+at least six returns in each of six intervals. A repeated 2.99 m
+difference in height supports an additional room level on the
+downhill wall only. The doors and paths on that elevation are still
+inferred. The landing and overhead clearance use the lowest slab
+as the upper limit.
+
+| Survey ID | Fully checked openings | Cladding | Held-out roof probes | Median / p95 |
+| --- | --- | --- | ---: | ---: |
+| 3743973 | Two short offset lights in 283, 284 and 285 | 110 mm vertical repeat, 284–285 | 1,012 | 1.5 / 6.9 cm |
+| 3744333 | Three lights and a return window in 283 and 284 | 110 and 115 mm vertical repeats, 283–284 | 1,098 | 1.5 / 11.2 cm |
+
+The survey links each measured light to its directed wall. A left
+return with a partly hidden jamb and a right return behind the palm
+are estimates. Neither enters the inspector's count of six windows.
+On the right, horizontal blinds are visible in the nearer two windows
+and the first return. The 43 and 44 mm pitches are estimates from the
+central glass, where neither a tree nor a glazing stop crosses the
+stripes. They lack the full-aperture checks used for measured slats.
+The lower door-sized openings behind fencing remain unresolved.
+
+The projected roof and slab unions cover 255.85 and 272.65 m². Every
+wall vertex lies within them. The corresponding enclosed areas are
+199.93 and 216.28 m² before rounding the plan to decimetres. The
+older 2017 NZ Building Outlines rings from LINZ cover 264.84 and
+335.85 m². Their intersections with the modelled roofs measure
+210.18 and 264.30 m². The largest differences include lower open
+platforms, areas with vegetation or exposed ground, and a projection
+at the rear of the second house. The wall rings do not assert
+enclosure on those uncertain portions. Unseen materials, joinery,
+supports and railings are approximate or omitted.
+
+`test/side-survey.mjs` checks the side openings in the inspector,
+prevents an inferred entrance on those walls and walks both approaches
+in both directions with lateral offsets. Its 12 tracks have 3,558
+floor samples, maximum rise 12.8 cm and minimum clearance 2.35 m below
+the measured ledges.
+
 ## Replay
 
 Use the dependencies from [house-frontages.md](house-frontages.md), a
@@ -276,6 +329,7 @@ node test/street-cladding.mjs
 node test/covered-rows.mjs
 node test/balcony-rows.mjs
 node test/slope-front.mjs
+node test/side-survey.mjs
 node test/house-rooms.mjs
 node test/survey-evidence.mjs
 ```

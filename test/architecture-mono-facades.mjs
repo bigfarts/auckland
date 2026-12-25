@@ -6,6 +6,7 @@ import {withSeed} from '../src/mesh.js'
 import {hash,pathBounds,clamp} from '../src/auckland/world.js'
 import {roofColour} from '../src/auckland/homes.js'
 import {corners,edges,edgeLevel,eaveDrop} from '../src/auckland/roofs.js'
+import {clearances} from '../src/auckland/architecture-balcony-sites.js'
 import {monoPages} from '../src/auckland/architecture-mono-data.js'
 import {facadeModel,monoRoofs} from '../src/auckland/architecture-primary.js'
 import {frontage,housePeriod} from '../src/auckland/architecture-front.js'
@@ -65,11 +66,18 @@ for(const [key,data] of Object.entries(monoPages)){
     const skin=measuredHeight(r[12],shape,r[3]*.1,drop)
     skin.wall=r[3]*.1-drop;skin.style=r[8]
     for(const detail of [0,1]){
-      const before=mesh(original,detail),after=mesh(m,detail)
+      // The ground survey is registered to the revised height. Compare
+      // the roof change in isolation, then exercise the combined result.
+      const evidence=clearances.get(id)
+      clearances.delete(id)
+      const before=mesh(original,detail),fitted=mesh(m,detail)
+      if(evidence)clearances.set(id,evidence)
+      const after=evidence?mesh(m,detail):fitted
+      assert(after.rail<=fitted.rail,'ground survey added balcony glass '+id)
       const {layout,lines,b}=after
       assert.equal(layout.period,before.layout.period)
       if(prior[8])continue
-      assert.equal(after.rail,before.rail,'balcony glass '+id)
+      assert.equal(fitted.rail,before.rail,'balcony glass '+id)
       assert(after.top<=r[4]*.1+.49,'new stack above the roof '+id+' '+after.top)
       const e=layout.front
       const g=b.ground(e.cx,e.cz)-base
@@ -89,7 +97,7 @@ for(const [key,data] of Object.entries(monoPages)){
         const band=terrainBand(t=>b.ground(cx+nz*t,cz-nx*t)-base,w,null,detail)
         const previous=wingStoreys(first,plate,band).rows
         const high=edgeLevel(side,skin)
-        const available=Math.max(1,Math.floor((high-band.foot-.122)/2.262))
+        const available=Math.max(1,Math.floor((high-band.storeyFoot-.122)/2.262))
         assert.equal(wingStoreys(changed,high,band).rows,Math.min(available,previous),label)
         stats.walls++
       }

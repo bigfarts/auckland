@@ -31,7 +31,10 @@ export function terrainBand(grade,w,under,level){
     sum+=y*(i===0||i===n?.5:1)
   }
   const foot=under==null?Math.min(-.47,low-.39-level*.183):.039
-  return {edge,low,high,mean:sum/n,foot}
+  // The increasingly deep skirt hides cracks against coarser terrain.
+  // Its extra depth must never move a sill or buy an extra storey.
+  const storeyFoot=under==null?Math.min(-.47,low-.39):.039
+  return {edge,low,high,mean:sum/n,foot,storeyFoot}
 }
 function face(b,l,r,low,top,z,colour,id='paint',shade=.43){
   if(r<=l||top<=low)return

@@ -70,6 +70,7 @@ import {mahunga} from './architecture-mahunga-plan.js'
 import {registerRiverhead} from './architecture-riverhead-plan.js'
 import {registerRewa} from './architecture-rewa-plan.js'
 import {registerDomus} from './architecture-domus-plan.js'
+import {loxley} from './architecture-loxley-plan.js'
 import {kawana} from './architecture-kawana-plan.js'
 import {customsGrade,customsHeight} from './terrain-customs.js'
 import {installSites,installPassages,installRebuilt} from './architecture-renewed.js'
@@ -298,6 +299,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(i===-12&&j===-10)registerRiverhead(objects)
   if(i===10&&j===15)registerRewa(objects)
   if(i===-1&&j===0)registerDomus(objects)
+  if(i===1&&j===-6)loxley.replace(objects)
   let mesh=null
   if(gradeData?.length){
     if(gradeData instanceof Int16Array)mesh=gradeData

@@ -1,11 +1,16 @@
 # Outdoor bowling greens
 
-This supplement measures 65 uncovered greens on 50 survey sheets. Their
-packed footprints occupy 76,875 m². Every record retains a pitch way ID,
+This supplement measures 69 uncovered greens on 52 survey sheets. Their
+packed footprints occupy 81,867 m². Every record retains a pitch way ID,
 the measured rectangle, a surface colour, a coarse texture class, and
 four separate decisions about modelling a perimeter. It shares the
 court ground mask, planting clearance and driveway checks. It contributes
 no basketball goals, nets, rink numbers or collision walls.
+
+The original 65 greens cover 76,875 m². The four additional
+[registered open pitches](open-pitches.md) use reviewed native traces
+and the same site clearance, colour encoding and terrain checks.
+Their 16 edges increase the number of modelled banks to 246.
 
 ## Replay
 
@@ -31,7 +36,7 @@ worker meshes again after updating footprints, streets, heights or the
 orthophoto archive. A surface can be omitted at runtime when the centre
 is later covered or an ordinary road arrives.
 
-## Evidence and limits
+## Evidence and limits for the original survey
 
 * The extract has 219 bowls and 24 croquet pitch ways on the local
   pages. We considered only single, closed, nearly rectangular ways.
@@ -52,7 +57,9 @@ is later covered or an ordinary road arrives.
   weak edges and require at least 0.834 intersection-over-union with
   the oriented frame before clearance. Check all 74 candidates against
   the actual buildings, street segments, playing areas and terrain in
-  the worker, including coordinate quantisation. Nine failed. For 13
+  the worker, including coordinate quantisation. Nine failed in the
+  original run. One was subsequently registered from native imagery
+  and now goes through the separate trace replay. For 13
   of the retained pitches, move only the affected edges inwards,
   up to 62.5 cm. This preserves adjacent paths and pavilions.
 * Use 13 interleaved transects per side only to report the median

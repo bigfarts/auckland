@@ -101,6 +101,24 @@ function sill(data,x,y){
     rails,rail:rail==null?null:rails?.[0]??y+rail*.01}
 }
 
+// The same opening can face a covered threshold or a fully separate
+// side street. Keep its cuts, coverings and glass in one reference frame.
+export function tracedLight(b,o,x,y,i,data){
+  const q=sill(data,x,y)
+  if(o.postHalf&&i<o.windows.length)q.postHalf=o.postHalf
+  if(o.tilt?.[i])q.vented=o.tilt[i]
+  if(o.railPanes?.[i])q.railPanes=o.railPanes[i]
+  if(o.slats?.[i])q.slats=o.slats[i]
+  if(o.coverings?.[i])Object.assign(q,o.coverings[i])
+  if(o.whiteBlinds?.[i]!=null){
+    // Measure from the head of the clear glass to the hem, allowing
+    // for the top and bottom stops on the detailed sash.
+    const trim=b.level===2?0:.034
+    q.roller=(q.c-trim-y-o.whiteBlinds[i])/(q.c-q.a-2*trim)
+  }
+  return q
+}
+
 export function landingBase(b,p,steps,grade){
   if(!steps)return
   const {l,r,x,y,depth}=steps
@@ -210,18 +228,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
     if(e.registeredWing)wingFittings(b,p,o,x,e.w,cuts,top,grade)
     const lights=o.secondary?[...o.windows,...o.secondary]:o.windows
     for(const [i,data] of lights.entries()){
-      const q=sill(data,x,y)
-      if(o.postHalf&&i<o.windows.length)q.postHalf=o.postHalf
-      if(o.tilt?.[i])q.vented=o.tilt[i]
-      if(o.railPanes?.[i])q.railPanes=o.railPanes[i]
-      if(o.slats?.[i])q.slats=o.slats[i]
-      if(o.coverings?.[i])Object.assign(q,o.coverings[i])
-      if(o.whiteBlinds?.[i]!=null){
-        // Measure from the head of the clear glass to the hem, allowing
-        // for the top and bottom stops on the detailed sash.
-        const trim=b.level===2?0:.034
-        q.roller=(q.c-trim-y-o.whiteBlinds[i])/(q.c-q.a-2*trim)
-      }
+      const q=tracedLight(b,o,x,y,i,data)
       if(Q&&q.a>=Q.a&&q.d<=Q.d)inside.push(q)
       else{
         if(o.segment?.[0]===i){

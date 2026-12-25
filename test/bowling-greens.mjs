@@ -114,8 +114,8 @@ for(const [code,text] of Object.entries(greens)){
 stats.area=Math.round(stats.area)
 stats.pigments=inks.size
 console.log(stats)
-assert.equal(stats.sheets,50)
-assert.equal(stats.pitches,65)
-assert.equal(stats.mottled,21)
-assert.equal(stats.banks,230)
-assert(stats.pigments>50&&Math.abs(stats.area-76875)<5)
+assert.equal(stats.sheets,52)
+assert.equal(stats.pitches,69)
+assert.equal(stats.mottled,23)
+assert.equal(stats.banks,246)
+assert(stats.pigments>50&&Math.abs(stats.area-81867)<5)

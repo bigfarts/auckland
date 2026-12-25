@@ -89,6 +89,7 @@ import {daldyOffice} from './architecture-daldy.js'
 import {partyFront} from './architecture-party.js'
 import {nathanResidences} from './architecture-nathan.js'
 import {domusApartments} from './architecture-domus.js'
+import {loxleyApartments} from './architecture-loxley.js'
 import {ridgeHouse} from './architecture-ridge-sections.js'
 import {koAwatea} from './architecture-awatea.js'
 import {landingWarehouse} from './architecture-te-tiki.js'
@@ -267,6 +268,7 @@ function building(b,s,r){
   if(daldyOffice(b,r))return
   if(nathanResidences(b,r))return
   if(domusApartments(b,r))return
+  if(loxleyApartments(b,r))return
   if(koAwatea(b,r))return
   if(ridgeHouse(b,r))return
   if(landingWarehouse(b,r))return

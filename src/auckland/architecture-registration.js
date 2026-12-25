@@ -28,6 +28,7 @@ import {daldySpan,replaceDaldy} from './architecture-daldy-plan.js'
 import {grahamSpan} from './architecture-party-plan.js'
 import {nathanSpans} from './architecture-nathan-plan.js'
 import {domusSpans} from './architecture-domus-plan.js'
+import {loxley} from './architecture-loxley-plan.js'
 import {slabOutlook} from './architecture-slab-additions.js'
 import {mill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
@@ -41,6 +42,7 @@ import {plazaRanges} from './architecture-plaza-data.js'
 import {estateRanges} from './architecture-estate-data.js'
 import {infieldRanges} from './architecture-infield-data.js'
 import {victoriaRanges} from './architecture-victoria.js'
+import {pitchRanges} from './architecture-pitch-data.js'
 import {routeRanges} from './architecture-route-data.js'
 import {venueRanges} from './architecture-venue-data.js'
 import {commonsRanges} from './architecture-commons-data.js'
@@ -110,12 +112,13 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const commons=applyRanges(commonsRanges[i+'_'+j],i,j,p,n,size,complete,true)
   const venues=applyRanges(venueRanges[i+'_'+j],i,j,p,n,size,commons,true)
   const routes=applyRanges(routeRanges[i+'_'+j],i,j,p,n,size,venues,true)
+  const pitches=applyRanges(pitchRanges[i+'_'+j],i,j,p,n,size,routes,true)
   // A roof that occupies a former outbuilding's ground and the removal
   // of that outbuilding must travel together. An earlier edit or stale
   // byte range invalidates the same connected group as on the walk.
   const sheet=bandSpans[i+'_'+j]
   const joined=sheet?.some(row=>row[3]===null)
-  const bands=applyRanges(sheet,i,j,p,n,size,routes,true,joined)
+  const bands=applyRanges(sheet,i,j,p,n,size,pitches,true,joined)
   const rings=applyRanges(ringSpans[i+'_'+j],i,j,p,n,size,bands,true)
   const measured=applyRanges(fittedSpans[i+'_'+j],i,j,p,n,size,rings,true)
   const pavilions=applyRanges(pavilionRanges(i,j,measured),i,j,p,n,size,measured)
@@ -156,6 +159,7 @@ export function registeredBuildings(i,j,p,n,size,prior){
     }
     if(i===10&&j===15)return applyRanges(schoolSpans,i,j,p,n,size,groups,true,true)
     if(i===-1&&j===0)return applyRanges(domusSpans,i,j,p,n,size,groups,true,true)
+    if(i===1&&j===-6)return applyRanges(loxley.spans,i,j,p,n,size,groups,true,true)
     return groups
   }
   const full=applyRanges(nathanSpans,i,j,p,n,size,rest,true)

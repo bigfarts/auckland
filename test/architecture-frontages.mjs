@@ -65,7 +65,14 @@ for(const [key,page] of Object.entries(bandPages)){
       const b=new District(world,m.x-.01,m.z-.01,.02,level,1)
       const f=frontage(b,m)
       const doors=p.trace.flatMap(([,row])=>row.filter(o=>o.door))
-      assert(doors.length&&!f.garage&&f.units?.length===doors.length,'Spurious garage or lost entrance '+p.id)
+      if(p.volumes){
+        assert(!doors.length&&f.door&&f.near,'Expected an inferred entrance on '+p.id)
+        for(const [index] of p.trace){
+          const e=lines[index]
+          for(const wall of [f.front,f.wing?.front])if(wall)
+            assert(e.x!==wall.x||e.z!==wall.z,'Inferred entrance through measured side '+p.id)
+        }
+      }else assert(doors.length&&!f.garage&&f.units?.length===doors.length,'Spurious garage or lost entrance '+p.id)
       homes(b)
       const data=b.finish()
       for(const part of data.parts){
@@ -167,8 +174,8 @@ for(const [key,page] of Object.entries(bandPages)){
   }
 }
 assert.deepEqual(new Set(example.map(q=>q.id)),address)
-assert.equal(metrics.walls,47)
-assert.equal(metrics.windows,59)
+assert.equal(metrics.walls,50)
+assert.equal(metrics.windows,65)
 assert.equal(metrics.doors,32)
 assert.equal(metrics.estimatedDoors,32)
 console.log('Surveyed house groups',metrics)
