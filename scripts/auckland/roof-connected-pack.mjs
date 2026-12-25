@@ -5,6 +5,8 @@ import {readFileSync,existsSync,writeFileSync} from 'node:fs'
 import {isDeepStrictEqual as same} from 'node:util'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {district} from '../../test/district.mjs'
+import {cellComparison} from './roof-cell-probes.mjs'
+import {cellPages} from '../../src/auckland/architecture-cell-data.js'
 import {connectedPages} from '../../src/auckland/architecture-connected-data.js'
 import {oldEnvelopes} from '../../src/auckland/architecture-recovery-far.js'
 import {shapeHash} from '../../src/auckland/architecture-clearance.js'
@@ -23,7 +25,9 @@ import {roofComparison,observations} from './roof-compound-surface.mjs'
 import {previous} from './roof-spans.mjs'
 import {pack} from './packed-pitches.mjs'
 
-for(const key of Object.keys(connectedPages))delete connectedPages[key]
+const maxima=process.argv.includes('--maxima')
+for(const key of Object.keys(cellPages))delete cellPages[key]
+if(!maxima)for(const key of Object.keys(connectedPages))delete connectedPages[key]
 const [offers,guard,out,report]=process.argv.slice(2)
 const points=observations(guard)
 const {world,area,get}=district()
@@ -81,6 +85,7 @@ function access(m,next){
     // Keep the measured shaft position and rise. A shift in the
     // flashing above 11.5 cm needs independent support around its base.
     const shift=Math.abs(after(x,z)-before(x,z))
+    if(maxima&&shift>.115)return 'stack'
     if(shift>.115){
       let n=0,oldFit=0,newFit=0
       for(const [i,j,h] of points.get(m.id)){
@@ -94,6 +99,8 @@ function access(m,next){
       if(shift>.43||n<3||newFit>.17*n||newFit+.055*n>oldFit)return 'stack'
     }
   }
+  // Highest-return grids use the sampled surface sensitivity test below.
+  if(maxima)return now.signature
   // Require actual shape gain after removing each vertical bias. The
   // previous and revised absolute heights also face a separate mesh check.
   const samples=points.get(m.id)
@@ -114,7 +121,8 @@ function access(m,next){
   return now.signature
 }
 
-const data=['// Joint roof surveys from Auckland 2024 LiDAR. See scripts/auckland/roof-connected.md.',
+const data=maxima?['// Auckland 2024 roof returns. See scripts/auckland/roof-cell-max.md.',
+  'export const cellPages={']:['// Joint roof surveys from Auckland 2024 LiDAR. See scripts/auckland/roof-connected.md.',
   'export const connectedPages={']
 const pages=readFileSync(offers,'utf8').trim().split('\n').map(q=>JSON.parse(q))
 for(const [page,items] of pages){
@@ -146,7 +154,7 @@ for(const [page,items] of pages){
   const occupied=previous(i,j,p,n,size)
   const records=oldEnvelopes(i,j,p,n,undefined,candidates)??[]
   const found=records.filter(v=>candidates.get(v.r?.[0])?.pitch===v.r?.[12]&&v.r?.[12])
-  const check=roofComparison(points,world,s,raw,found)
+  const check=(maxima?cellComparison:roofComparison)(points,world,s,raw,found)
   const active=[]
   for(const {first,end,r} of found){
     const id=r[0],q=candidates.get(id)
@@ -161,14 +169,22 @@ for(const [page,items] of pages){
     assert(next[12]===q.pitch)
     const state=access(m,next)
     if(typeof state==='string'){skip(id,state);continue}
-    const comparison=check(src,next,r)
+    const samples=maxima?check(src,next,r,true):null
+    // A good result at the calibrated radius alone is insufficient.
+    // Require both meshes to improve at the two bracketing radii as well.
+    if(samples&&samples.slice(1).some(([n,a,b,c,d])=>!(Math.min(a-b,c-d)>.01*n))){
+      skip(id,'radius')
+      continue
+    }
+    const comparison=samples?samples[0]:check(src,next,r)
     if(!comparison.every(Number.isFinite)){skip(id,'surface');continue}
     const [count,a,b,c,d]=comparison
     if(Math.max(b,d)>count*.244||Math.min(a-b,c-d)<count*.041){skip(id,'gain');continue}
+    if(maxima&&Math.max(b,d)>count*.19){skip(id,'height');continue}
     assert(!ids.has(id))
     ids.add(id)
     active.push({...q,packed:shapeHash(p,n,first,end-first)})
-    accepted.push({page,id,x:m.x,z:m.z,comparison,entry:state})
+    accepted.push({page,id,x:m.x,z:m.z,comparison,entry:state,bounds:samples?.slice(1)})
   }
   for(const id of candidates.keys())skip(id,'packed')
   if(!active.length)continue

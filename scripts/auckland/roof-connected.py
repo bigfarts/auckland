@@ -28,12 +28,12 @@ def compile_solver(work):
     )
     solver = C.CDLL(str(binary)).connected
     p, i, d = C.c_void_p, C.c_int, C.c_double
-    solver.argtypes = [p, p, p, i, d, i, i, i, i, d, p, i, d, p, i, p, p]
+    solver.argtypes = [p, p, p, i, d, i, i, i, i, d, p, i, d, p, i, p, p, d]
     solver.restype = i
     return solver
 
 
-def propose(f, row, grid, dem, counts):
+def propose(f, row, grid, dem, counts, radius=0.0):
     fid, path, base, wall, peak, kind, levels, form, pitch, drop, stamp, faces, plate = row
     polygon = np.asarray(path, dtype="i4")
     old = np.asarray(pitch or [], dtype="i4")
@@ -58,6 +58,7 @@ def propose(f, row, grid, dem, counts):
         len(planes),
         result.ctypes.data,
         metrics.ctypes.data,
+        radius,
     )
     counts[size] += 1
     if size > 0:

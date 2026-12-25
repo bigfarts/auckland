@@ -46,12 +46,14 @@ import omitted from '../../src/auckland/architecture-unserved-data.js'
 import garages from '../../src/auckland/architecture-garage-data.js'
 
 import projected from '../../src/auckland/architecture-projected-data.js'
+import {cellPages} from '../../src/auckland/architecture-cell-data.js'
 import {connectedPages} from '../../src/auckland/architecture-connected-data.js'
 import {dormerPages} from '../../src/auckland/architecture-dormer-data.js'
 import {stackRecords} from '../../src/auckland/architecture-stack-survey.js'
 import {crossPitches} from '../../src/auckland/architecture-terrace-pitches.js'
 import {measuredRow} from '../../src/auckland/architecture-row-pitch.js'
-const connected=process.argv.includes('--connected')
+const maxima=process.argv.includes('--maxima')
+const connected=maxima||process.argv.includes('--connected')
 const stepped=connected||process.argv.includes('--steps')
 const remaining=connected||stepped&&process.argv.includes('--remaining')
 const graded=connected||remaining&&process.argv.includes('--graded')
@@ -65,7 +67,8 @@ function reservedFace(m){
     q.bands.length!==1||q.bands[0].upper))
 }
 const houses=stepped||compounds
-for(const key of Object.keys(connectedPages))delete connectedPages[key]
+for(const key of Object.keys(cellPages))delete cellPages[key]
+if(!maxima)for(const key of Object.keys(connectedPages))delete connectedPages[key]
 if(remaining&&!connected)for(const k of Object.keys(gradedPages))delete gradedPages[k]
 if(remaining&&!graded)for(const k of Object.keys(asymmetricPages))delete asymmetricPages[k]
 if(!stepped)for(const k of Object.keys(compoundPages))delete compoundPages[k]

@@ -24,9 +24,12 @@ def measure(row, site, xyz, _):
     return pts.round(4).tolist()
 
 
-def run(plans, selection, out, tiles):
+def run(plans, selection, out, tiles, maxima=False):
     pages = {}
     for item in json.loads(selection.read_text())["accepted"]:
+        # The sampling study used every fifth ID for calibration.
+        if maxima and item["id"] % 5 == 0:
+            continue
         pages.setdefault(item["page"], []).append([item["id"]])
     records = list(dense.sites(plans, pages.items()))
     assert len(records) == sum(map(len, pages.values()))
@@ -50,4 +53,5 @@ if __name__ == "__main__":
     p.add_argument("selection", type=Path)
     p.add_argument("out", type=Path)
     p.add_argument("tiles", type=Path, nargs="+")
+    p.add_argument("--maxima", action="store_true")
     run(**vars(p.parse_args()))

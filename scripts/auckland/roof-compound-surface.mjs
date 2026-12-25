@@ -78,6 +78,7 @@ function rays(data,returns=false){
     }
   }
   function error(){
+    if(returns==='levels')return hits
     if(returns)return Array.from(hits,(y,k)=>Math.abs(y-data[k][2]))
     let sum=0
     for(let k=0;k<hits.length;k++)sum+=Math.abs(hits[k]-data[k][2])

@@ -15,6 +15,7 @@ import shapely as sh
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/auckland"))
 fit = import_module("roof-connected")
 control = import_module("roof-connected-check")
+sampling = import_module("roof-cell-max")
 
 
 def synthetic(solver):
@@ -54,7 +55,24 @@ def synthetic(solver):
     assert q == fit.propose(solver, row, test, dem, counts)
     other = control.accept(q, image, test, dem, counts)
     assert checks[:2] == other[:2] and checks[2] != other[2]
-    print("Synthetic hip intersection and withheld-cell isolation passed")
+    # The maximum at a short radius on either pitched face is higher
+    # than the value at the pixel centre. Recover the true crest.
+    upper = dem.copy()
+    top = np.maximum(
+        np.minimum(5.5, left + 0.435 * 0.37),
+        np.minimum(5.2, right + 0.435 * 0.46),
+    )
+    upper[j[use], i[use]] += np.maximum(2.77, top)[use]
+    projected = fit.propose(solver, row, upper, dem, counts, 0.435)
+    assert projected and len(projected[10]) == 13
+    assert abs(projected[10][1] - 55) <= 1
+    upper[j[reserve], i[reserve]] += 27
+    assert projected == fit.propose(solver, row, upper, dem, counts, 0.435)
+    assert sampling.supported(dict(enumerate([0.71] * 30)))
+    assert not sampling.supported(dict(enumerate([0.5] * 30)))
+    assert not sampling.supported(dict(enumerate([0.85] * 12)))
+    assert sampling.location("0_0", np.array(path)) == ((0, -1), True)
+    print("Synthetic hip intersection, maximum sampling and withheld-cell isolation passed")
 
 
 def observations(name):
@@ -84,11 +102,20 @@ def audit(work):
         n, before, after, old, now = plan["comparison"]
         assert n == len(guard[fid]) and max(after, now) <= 0.244 * n
         assert min(before - after, old - now) >= 0.041 * n
+        if "bounds" in plan:
+            assert max(after, now) <= 0.19 * n and len(plan["bounds"]) == 2
+            for points, a, b, c, d in plan["bounds"]:
+                assert points == n and min(a - b, c - d) > 0.01 * n
         assert plan["entry"]
     # Report every frozen site, even a site with a negative improvement.
     result = json.loads((work / "blind.json").read_text())
     assert len(result) == len(plans) and {q["id"] for q in result} == plans.keys()
     cloud = observations(work / "laser.gz")
+    if any("bounds" in r for r in plans.values()):
+        areas = json.loads((work / "areas.json").read_text())
+        assert all(sampling.supported(rows) for _, rows in areas)
+        assert plans.keys() <= {int(fid) for _, rows in areas for fid in rows}
+        assert all(fid % 5 for fid in cloud)
     assert {r["id"] for r in result if r.get("direct")} == cloud.keys()
     for row in result:
         fid = row["id"]

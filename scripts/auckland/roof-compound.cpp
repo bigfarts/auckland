@@ -93,6 +93,9 @@ struct Pixel{
   double x,z,y,prior;
   bool rim;
   int group;
+  // On a highest-return grid the measured surface can be on the
+  // uphill side of a cell. A centre-sampled survey has zero radius.
+  double radius=0.;
 };
 struct Bay{
   bool turn;
@@ -128,7 +131,8 @@ struct Candidate{
   int slope,peak,a,b,c;
   double value(const Pixel& p)const{
     double u=slope<0?p.z:p.x,v=slope<0?p.x:p.z;
-    return peak*.1-abs(slope)*.01*max(abs(v-c*.1),max(a*.1-u,u-b*.1));
+    double d=max(abs(v-c*.1),max(a*.1-u,u-b*.1));
+    return peak*.1-abs(slope)*.01*max(0.,d-p.radius);
   }
 };
 struct Trial{

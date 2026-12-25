@@ -4,11 +4,15 @@ import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {district} from '../../test/district.mjs'
+import {cellComparison} from './roof-cell-probes.mjs'
+import {cellPages} from '../../src/auckland/architecture-cell-data.js'
 import {connectedPages} from '../../src/auckland/architecture-connected-data.js'
 import {oldEnvelopes} from '../../src/auckland/architecture-recovery-far.js'
 import {decodePitches,pitchStamp} from '../../src/auckland/architecture-hips.js'
 import {observations,roofComparison} from './roof-compound-surface.mjs'
 
+const maxima=process.argv.includes('--maxima')
+const registry=maxima?cellPages:connectedPages
 const [proposals,held,laser,result]=process.argv.slice(2)
 const survey=observations(held),cloud=observations(laser)
 const pages=new Map(readFileSync(proposals,'utf8').trim().split('\n').map(q=>JSON.parse(q)))
@@ -46,10 +50,11 @@ function compare(world,s,raw,records,points,page,source){
   try{
     // Read the original skyline before the new registrations remove its
     // triangle indices. The frozen replacement rows remain available.
-    delete connectedPages[page]
+    delete registry[page]
+    if(maxima&&points===survey)return cellComparison(points,world,s,raw,records)
     return roofComparison(points,world,s,raw,records,true)
   }finally{
-    connectedPages[page]=source
+    registry[page]=source
   }
 }
 
@@ -69,7 +74,7 @@ function localGap(points,old,row,far,s,raw,records,page,source){
 
 const centres=new Map()
 for(const [id,points]of survey)centres.set(id,points.map(([i,j,y])=>[i+.5,j+.5,y]))
-for(const [page,source]of Object.entries(connectedPages)){
+for(const [page,source]of Object.entries(registry)){
   const s=get(page)
   const live=new Map(s.b.map(r=>[r[0],r]))
   const table=decodePitches(source,true)
@@ -80,7 +85,7 @@ for(const [page,source]of Object.entries(connectedPages)){
   const records=oldEnvelopes(s.i,s.j,p,n).filter(v=>table.has(v.r[0]))
   const distant=new Map(records.map(v=>[v.r[0],v.r]))
   assert.equal(table.size,distant.size)
-  const check=compare(world,s,raw,records,centres,page,source)
+  const check=compare(world,s,raw,records,maxima?survey:centres,page,source)
   const returns=records.some(q=>cloud.has(q.r[0]))&&compare(world,s,raw,records,cloud,page,source)
   let count=0
   for(const [id,stamp,,wall,peak,,,,profile,ring,pitch]of pages.get(page)){

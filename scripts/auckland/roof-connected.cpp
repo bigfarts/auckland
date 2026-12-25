@@ -134,17 +134,25 @@ struct SurveyFit {
   }
 };
 
-bool accept(const Stats& row,bool guard){
+bool accept(const Stats& row,bool guard,bool upper){
   int n=row.n;
-  if(n<(guard?10:34)||row.err>n*(guard?.184:.159)||row.err>row.old*(guard?.76:.69))return false;
-  if(row.old-row.err<n*(guard?.061:.081)||row.better<n*(guard?.27:.34))return false;
+  if(n<(guard?10:34))return false;
+  if(upper){
+    // Here the starting pitch is often quite close, but the profile
+    // needs to agree with a local maximum instead of the cell centre.
+    if(row.err>n*(guard?.174:.139)||row.err>row.old*(guard?.86:.82))return false;
+    if(row.old-row.err<n*(guard?.032:.039)||row.better<n*(guard?.245:.26))return false;
+  }else{
+    if(row.err>n*(guard?.184:.159)||row.err>row.old*(guard?.76:.69))return false;
+    if(row.old-row.err<n*(guard?.061:.081)||row.better<n*(guard?.27:.34))return false;
+  }
   if(row.good<n*(guard?.725:.778)||row.major>1.65)return false;
   return row.outer<6||row.outnow<=row.outprior+.014*row.outer;
 }
 }
 extern "C" int connected(const float* dsm,const float* dem,const int* plan,int n,double datum,
   int wall,int peak,int levels,int kind,double plate,const int* old,int size,double drop,
-  const double* planes,int facets,int* result,double* stats){
+  const double* planes,int facets,int* result,double* stats,double radius){
   Survey h;
   h.plan(plan,n);
   if(h.area<79||h.area>722||h.x1-h.x0>53||h.z1-h.z0>53)return -1;
@@ -176,23 +184,32 @@ extern "C" int connected(const float* dsm,const float* dem,const int* plan,int n
     if(outer){edge++;rim+=y-ground<1.91;}
     y-=datum+wall*.1;
     double prior=0;
-    if(size)prior=h.body(q);
+    if(size){
+      prior=h.body(q);
+      if(radius)for(const auto& w:h.wings)
+        prior=max(prior,min(w.height,w.at(q)+radius*w.slope));
+    }
     else{
-      double t=1.;
-      for(int k=0;k<facets;k++){
-        auto f=planes+3*k;
-        t=min(t,f[0]*(i+.5)+f[1]*(j+.5)+f[2]);
+      prior=-1e6;
+      for(int a=0;a<(radius?12:1);a++){
+        double x=i+.5+radius*std::cos(a*step*120);
+        double z=j+.5+radius*std::sin(a*step*120);
+        double t=1.;
+        for(int k=0;k<facets;k++){
+          auto f=planes+3*k;
+          t=min(t,f[0]*x+f[1]*z+f[2]);
+        }
+        prior=max(prior,plate-wall*.1+clamp(t,0.,1.)*clamp(peak*.1-plate,.24,6.85));
       }
-      prior=plate-wall*.1+clamp(t,0.,1.)*clamp(peak*.1-plate,.24,6.85);
     }
     if(group<3)miss+=min(1.,abs(prior-y));
     auto local=axis.project(q);
     auto& dest=group<3?data.train:data.test;
-    dest.push_back({local.x,local.z,y,prior,outer,group});
+    dest.push_back({local.x,local.z,y,prior,outer,group,radius});
   }
   if(bad>int(data.train.size()*.019)||rim>edge*.027)return -3;
   if(data.train.size()<34||data.test.size()<10||data.held.size()<10)return -4;
-  if(miss<data.train.size()*.18)return -5;
+  if(miss<data.train.size()*(radius?.098:.18))return -5;
   // Bound runtime on very large level changes best treated as a step.
   int outside=0;
   for(auto p:data.train)outside+=p.y< -1.08||p.y>(peak-wall)*.1+1.05;
@@ -222,6 +239,18 @@ extern "C" int connected(const float* dsm,const float* dem,const int* plan,int n
     fit.adjust(common);
     if(model.rows.empty()||fit.loss(common)<fit.loss(model))model=common;
   }
+  // Also refine the archived solution directly if its axes already
+  // agree within 1.5 degrees. Score it with the same measurement model.
+  if(radius&&size>=6&&size<=21&&size%5==1&&abs(angle-old[0])<=6){
+    Profile tested;
+    tested.floor=data.floor;
+    for(int k=1;k+4<size;k+=5)
+      tested.rows.push_back({old[k],old[k+1],old[k+2],old[k+3],old[k+4]});
+    if(!tested.rows.empty()){
+      fit.adjust(tested);
+      if(model.rows.empty()||fit.loss(tested)<fit.loss(model))model=tested;
+    }
+  }
   if(model.rows.empty())return -8;
   int updated=fit.eave(model),height=0;
   for(auto& row:model.rows){
@@ -230,8 +259,8 @@ extern "C" int connected(const float* dsm,const float* dem,const int* plan,int n
   }
   if(abs(height+wall-peak)>12)return -9;
   const auto train=report(data.train,model),test=report(data.test,model);
-  if(!accept(train,false))return -10;
-  if(!accept(test,true))return -11;
+  if(!accept(train,false,radius>0))return -10;
+  if(!accept(test,true,radius>0))return -11;
   if(!supported(data,model))return -12;
   train.save(stats);test.save(stats+6);
   // Never use or report the final fold before the registration is frozen.

@@ -1,4 +1,4 @@
-// node test/architecture-primary.mjs [--all] [--mesh] [--mono | --flare | --compound | --connected]
+// node test/architecture-primary.mjs [--all] [--mesh] [--mono | --flare | --compound | --connected | --maxima]
 // Every changed street and skyline must share the normalized footprint,
 // pitch, heights and owner. Simulate stale on-disk records independently.
 import assert from 'node:assert/strict'
@@ -10,6 +10,7 @@ import {pathBounds,hash} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {dripMask} from '../src/auckland/architecture-dripline.js'
+import {cellPages} from '../src/auckland/architecture-cell-data.js'
 import {connectedPages} from '../src/auckland/architecture-connected-data.js'
 import {compoundPages} from '../src/auckland/architecture-compound-data.js'
 import {flarePages} from '../src/auckland/architecture-flare-data.js'
@@ -35,8 +36,9 @@ const all=mesh||process.argv.includes('--all')
 const mono=process.argv.includes('--mono')
 const flare=process.argv.includes('--flare')
 const compound=process.argv.includes('--compound')
-const connected=process.argv.includes('--connected')
-const pages=Object.keys(connected?connectedPages:compound?compoundPages:flare?flarePages:mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages,...flarePages,...compoundPages,...connectedPages})
+const maxima=process.argv.includes('--maxima')
+const connected=maxima||process.argv.includes('--connected')
+const pages=Object.keys(maxima?cellPages:connected?connectedPages:compound?compoundPages:flare?flarePages:mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages,...flarePages,...compoundPages,...connectedPages,...cellPages})
 const sample=pages.filter((_,i)=>all||!(i%Math.max(1,Math.floor(pages.length/16))))
 const live=district()
 const stats={pages:0,houses:0,newRidges:0,triangles:0,openings:0,meshes:0,faces:0}
@@ -186,7 +188,7 @@ for(const key of sample){
   const livePage=live.get(key),byId=new Map(livePage.b.map(r=>[r[0],r]))
   const page=mono?monoRoofs(i,j):primaryRoofs(i,j),saved=primaryPages[key]
   const refined=profilePages[key],outer=flarePages[key]
-  const groups=compoundPages[key],additions=connectedPages[key]
+  const groups=compoundPages[key],additions=connectedPages[key],cells=cellPages[key]
   const slopes=monoPages[key],shops=workshopPages[key]
   let before
   try{
@@ -194,6 +196,7 @@ for(const key of sample){
       delete monoPages[key]
       delete workshopPages[key]
     }else{
+      delete cellPages[key]
       delete connectedPages[key]
       delete compoundPages[key]
       delete flarePages[key]
@@ -204,6 +207,7 @@ for(const key of sample){
   }finally{
     if(slopes)monoPages[key]=slopes
     if(shops)workshopPages[key]=shops
+    if(cells)cellPages[key]=cells
     if(additions)connectedPages[key]=additions
     if(groups)compoundPages[key]=groups
     if(outer)flarePages[key]=outer
@@ -213,7 +217,8 @@ for(const key of sample){
   const low=outer&&decodePitches(outer,true)
   const wings=groups&&decodePitches(groups,true)
   const additionsHere=additions&&decodePitches(additions,true)
-  if(!mono)assert.equal(page.size,(additionsHere?.size??0)+(wings?.size??0)+(saved?.length??0)+(refined?decodePitches(refined,true).size:0)+(low?.size??0))
+  const crests=cells&&decodePitches(cells,true)
+  if(!mono)assert.equal(page.size,(crests?.size??0)+(additionsHere?.size??0)+(wings?.size??0)+(saved?.length??0)+(refined?decodePitches(refined,true).size:0)+(low?.size??0))
   const prior=new Map(before.b.map(r=>[r[0],r]))
   const raw=source(key,'outlook'),start=16+14*raw.readUInt32LE(8)
   const n=raw.readUInt32LE(start),p=raw.subarray(start+8)
@@ -226,7 +231,7 @@ for(const key of sample){
   }
   let first=true
   for(const [id,q] of page){
-    if((connected&&!additionsHere.has(id))||(compound&&!wings.has(id))||(flare&&!low.has(id)))continue
+    if((connected&&!(maxima?crests:additionsHere).has(id))||(compound&&!wings.has(id))||(flare&&!low.has(id)))continue
     assert(!ids.has(id))
     ids.add(id)
     const r=byId.get(id),old=prior.get(id),span=historic.get(id)
