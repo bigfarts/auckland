@@ -22,7 +22,22 @@ export const parkArches=[
     lights:[[-2.407,2.236,.323,.316],[2.407,2.236,.323,.316]],
     returns:[[-1.274,2.225,.192,1.081,.438],[1.274,2.225,.192,1.081,.472]]}
 ]
+// The Albert Park group shares one 60 m owner. Each surveyed object
+// has its own oriented footing inside it. x and z are independent of
+// the mast's slight lean towards the north at its two yardarms.
+// slab is the top of the pad relative to the existing object datum.
+// Keep it above the 132 mm grass surface even on the uphill end.
+function fixture(x,z,y,yaw,top,w,d,slab){
+  return {x,z,y,c:Math.cos(yaw),s:Math.sin(yaw),yaw,top,w,d,slab}
+}
+export const artillery={
+  kind:'artillery',x:1594.414,z:-723.337,y:47.53,yaw:.058,top:25.64,steps:[],foot:.224,reach:18,
+  fountain:fixture(1609.64,-720.16,47.972,.561,3.568,1.283,1.368,.205),
+  carriages:[fixture(1582.56,-722.08,47.121,-2.089,2.302,.808,2.359,.239),
+    fixture(1605.739,-726.914,47.752,2.476,2.302,.808,2.359,.171)]
+}
 export const monumentSites=[
+  artillery,
   threeLamps,...parkArches,
   {kind:'nixon',x:8271.55,z:10517.64,y:23.524,yaw:2.808,top:12.642,
     steps:[[2.182,.334],[1.774,.672],[1.368,1.009]],foot:.945,
@@ -153,6 +168,10 @@ export function monumentBlocked(x,z,r=.22){
     if(m.bollards)for(const [a,b] of m.bollards)
       if(Math.hypot(u-a+s*b,v-b)<=r+.047)return true
     return false
+  }
+  if(m===artillery){
+    const occupied=p=>inside((x-p.x)*p.c-(z-p.z)*p.s,(x-p.x)*p.s+(z-p.z)*p.c,p.w,p.d,r)
+    return inside(u,v,m.foot,m.foot,r)||occupied(m.fountain)||m.carriages.some(occupied)
   }
   if(m.marker&&inside(u-m.marker[0],v-m.marker[1],m.marker[2],m.marker[3],r))return true
   if(m.kind==='northcote'){

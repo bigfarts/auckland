@@ -1,6 +1,7 @@
 // The same sections produce the packed skyline and the close-up solids.
 // The narrowest components are fitted to ground photographs. Rosters,
-// reliefs, dedications and figurative sculpture are deliberately omitted.
+// portraits and unverified inscriptions are omitted.
+import {albertPark} from './streetscape-artillery.js'
 import {scoriaGate} from './streetscape-scoria-gate.js'
 import {northcote} from './streetscape-loggia.js'
 import {monumentSites,monumentPoint,apronRise,hangingLamps} from './monument-sites.js'
@@ -516,7 +517,7 @@ function nixon(b,m){
   slab(-.27,.707,1,.087)
 }
 
-const builders={onehunga:scoriaGate,epsom:scoriaGate,nixon,northcote,lamps,beacon,howick,manurewa,clevedon,drury,waiuku,waikumete,warkworth,portAlbert,wellsford}
+const builders={artillery:albertPark,onehunga:scoriaGate,epsom:scoriaGate,nixon,northcote,lamps,beacon,howick,manurewa,clevedon,drury,waiuku,waikumete,warkworth,portAlbert,wellsford}
 function monument(b,m){
   if(m.steps.length)steps(b,m)
   builders[m.kind](b,m)

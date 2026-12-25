@@ -243,11 +243,15 @@ function alignPair(ctx,q){
   }
 }
 function fit(ctx,p){
-  const zone=nearSite(ctx,p)
+  // The source point for this Albert Park seat is on open grass.
+  // The bench and hard surface returns lie at the public walk instead.
+  const site=p.k===22&&Math.hypot(p.x-1608.6,p.z+725.6)<.08?
+    {...p,x:1609.45,z:-727.39}:p
+  const zone=nearSite(ctx,site)
   if(p.k===56&&!zone.path&&(!zone.road||zone.road.d>196)&&!(p.area&&ctx.w.zone(p.x,p.z)===7))return
   const fixed=locked(p)
   const route=zone.path?.d<16?zone.path:zone.road||zone.path
-  let basis=route?frame(p,route.e):{yaw:0}
+  let basis=route?frame(site,route.e):{yaw:0}
   if(fixed!==undefined)basis={yaw:fixed}
   const options=p.k===29?[sizes[29],...compact]:[sizes[p.k]]
   let best,min=Infinity
@@ -297,7 +301,7 @@ function fit(ctx,p){
         if(t*t+u*u>max*max)continue
         const cost=Math.hypot(t,u)+Math.abs(t)*.178+Math.max(0,u)*.023+index*.361+extra
         if(cost>=min)continue
-        const x=p.x+tx*t+nx*u,z=p.z+tz*t+nz*u
+        const x=site.x+tx*t+nx*u,z=site.z+tz*t+nz*u
         const q={p,x,z,w,d,h,radius,yaw,tx,tz,nx,nz,choice}
         if(fits(ctx,zone,q,limits)){best=q;min=cost}
       }
@@ -311,6 +315,8 @@ export function fittedFurniture(b,all){
   for(const p of all.points){
     if(!sizes[p.k]||b.level&&p.k!==27||!inside(b,p,7))continue
     if(beachFixture(p))continue
+    // Same flagstaff as the surveyed Albert Park ensemble.
+    if(p.k===40&&Math.hypot(p.x-1594.2,p.z+722.8)<.08)continue
     // The Paerātā western stands are fixed to the station's own plinth.
     // A second pair on the lower terrain would straddle the fare fence.
     if(p.k===29&&Math.abs(p.x-12507.2)<.08&&Math.abs(p.z-33478.2)<.08)continue

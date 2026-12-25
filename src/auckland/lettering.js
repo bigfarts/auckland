@@ -236,6 +236,19 @@ function draw(ctx,s,w,h,colour,bg,mode){
   if(mode==='traffic')return trafficFace(ctx,s,w,h)
   if(mode==='shopfront')return shopFace(ctx,s,w,h,colour,bg)
   const col=hex(colour),base=hex(bg)
+  if(mode==='arched'){
+    const rise=h*.714,r=w*w*.111/rise+rise/2,arc=Math.asin(w*.471/r)
+    const step=2*arc/s.length
+    for(let i=0;i<s.length;i++){
+      const a=-arc+step*(i+.5)
+      ctx.save()
+      ctx.translate(w/2,h*.135+r)
+      ctx.rotate(a)
+      legend(ctx,col,s[i],0,-r,h*.182,step*r*.956)
+      ctx.restore()
+    }
+    return
+  }
   if(mode==='incised'){
     // Thin spaced capitals. Offset the lower lip by less than a pixel.
     ctx.letterSpacing=(h*.062)+'px'
@@ -348,7 +361,7 @@ export function lettering(group,mat,labels,level,quality=0,plate=plateDensity(la
     const w=label[5],h=label[6]
     const traffic=label[9]==='traffic'||label[9]==='station'
     const meter=label[9]==='meter'
-    const density=label[9]==='notice'?314:label[9]==='slab'?430:meter?618:label[9]==='maunga'?[396,142,71][level]:traffic?[284,132,61][level]:
+    const density=label[9]==='notice'?314:label[9]==='slab'||label[9]==='arched'?430:meter?618:label[9]==='maunga'?[396,142,71][level]:traffic?[284,132,61][level]:
       label[9]==='exit'||label[9]==='plate'||label[9]==='fork'?[114,82,41][level]:[198,134,75][level]
     const boosted=plate>density&&smallPlate(label)
     const ppm=Math.min(boosted?plate:density,(label[9]==='mural'?634:1450)/w)

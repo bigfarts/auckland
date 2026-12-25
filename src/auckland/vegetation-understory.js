@@ -1,3 +1,4 @@
+import {monumentBlocked} from './monument-sites.js'
 import {savageLine,savageID} from './savage-plan.js'
 // Low planting complements the measured crowns. Low points can be absent
 // from the LiDAR peak list even when an entire bank is covered in scrub.
@@ -446,6 +447,9 @@ function banks(site,islands){
       if(occupied&&form==='scrub')h=rnd(1.379,3.33)
       const r=h*shape[form]*rnd(.84,1.24)
       const light=(occupied?4:7)+rnd(-1,4)
+      // The isolated low returns on this lawn are display carriages,
+      // stonework and iron railings. Keep their mown margins open.
+      if(x>1576&&x<1615&&z> -734&&z< -715&&monumentBlocked(x,z,1.29+1.68*r))continue
       // Keep incidental return estimates out of the established plants
       // already resolved for a garden. Wild banks still grow together.
       const placed=place(site,form,x,z,h,r,{light,margin:deep?r*.65:r*.91,exclusive:!deep})

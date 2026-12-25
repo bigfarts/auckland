@@ -5,6 +5,8 @@ const sites=[
     [2862,4840,-2.778,.357],['One Tree Hill','One Tree Hill Obelisk','Maungakiekie / One Tree Hill','One Tree Hill Summit']],
   ['Auckland Cenotaph','Cenotaph','Court of Honour · Auckland Domain',2479.61,399.294,
     [2472.55,379.3,-2.802,.154],['Cenotaph','War Memorial','Auckland War Memorial Museum Cenotaph']],
+  ['South African War Artillery Memorial','Artillery Memorial','Albert Park · Auckland Central',1609.64,-720.16,
+    [1613.63,-717.531,.988,.038],['Albert Park Memorial','Albert Park Flagstaff','Auckland Artillery Memorial']],
   ['Michael Joseph Savage Memorial','Savage Memorial','Takaparawhau · Ōrākei',6811.587,-1092.16,
     [6804.948,-1054.613,-.175,.158],['Bastion Point','Takaparawhau','MJ Savage','Savage Memorial','Michael Joseph Savage Memorial Park']],
   ['First World War Memorial Beacon','Memorial Beacon','Quay Street · Auckland Central',1454.69,-1501.13,[1446.8,-1506.5,-2.168,0.124],['Quay Street War Memorial','Auckland Harbour Board Memorial','Quay Street Beacon']],

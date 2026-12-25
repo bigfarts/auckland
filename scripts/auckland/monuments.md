@@ -238,3 +238,68 @@ and heights 78–78.53 m. Medians include mixed hits around the step edges.
 walk clearance under all three mesh spacings and both wing owners in the actual
 packed skyline. `node test/museum-court.mjs` includes the adjacent routes and
 street objects. Both wings stream with the Museum at cell (41,8).
+
+## Albert Park, flagstaff lawn
+
+A single owner in cell (26, −13) draws the flagstaff, both display carriages
+and the fenced South African War Artillery Memorial. The 6.43 m default mast
+at (1594.2, −722.8) represented the flagstaff and is suppressed only there.
+Each object has its own collision footprint. The park remains open between
+the four footprints and the monument is searchable from the Princes Street side.
+
+The controls are LINZ Auckland 2024 BA32 3604, 7.5 cm tile BA32_1000_3604
+and OpenStreetMap contributors (including node 2135671125). Convert NZTM to
+x = E − 1756000 and z = 5919600 − N. Heights below are NZVD2016.
+The orthophoto resolves the flagstaff and east carriage. Tree cover obscures
+the drinking fountain.
+
+| Object | x, z (m) | Model top (m) | Check |
+|---|---:|---:|---|
+| Flagstaff | 1594.414, −723.337 | 73.17 | Centreline returns up to 73.15. The two yardarms are at about 57.8 and 60.8 m. |
+| West carriage | 1582.56, −722.08 | 49.423 | Projected axis −2.089 rad, 20 high returns and visible maximum 49.42 m |
+| East carriage | 1605.739, −726.914 | 50.054 | Projected axis 2.476 rad, 16 high returns and visible maximum 50.10 m |
+| Drinking fountain | 1609.64, −720.16 | 51.54 | Height estimated from a life-size figure on a pedestal reaching about 49.75 m |
+
+To check carriage axes, select within 2.6 m of (1582.44, −722.14) at 49.22–49.57 m
+and (1605.74, −726.88) at 49.88–50.23 m. Fit the transverse displacement
+against longitudinal distance. The thinner projections at each end face away
+from the flagstaff. Dimensions of the cast fittings, rails and wheels are
+estimates. The mast has sparse high returns. Reject isolated points away from
+the axis and find the upper and lower yardarms from the two bands of horizontal
+returns. No flag or claim about its current state is included.
+
+Around the memorial, the low-intensity hard surface gives a roughly 2.6 × 2.7 m
+fenced rectangle on a southeast bearing. Only six intermediate returns under
+the canopy coincide with the structure. All are classified as noise. They
+constrain a plausible centre and pedestal, not a surveyed hat height. Allow
+several decimetres for absolute position and height, and about 0.12 rad for
+the orientation. [Heritage New Zealand, list 556](https://www.heritage.org.nz/list-details/556/South%20African%20War%20Artillery%20Memorial)
+and [the 1902 unveiling report](https://paperspast.natlib.govt.nz/newspapers/NZH19021027.2.66)
+describe the plinth and a life-size figure. [The New Zealand Graphic](https://paperspast.natlib.govt.nz/periodicals/NZGRAP19021101.2.64.1)
+places the front towards Princes Street. The silhouette is an original,
+simplified anonymous figure. Only the upper dedication and date are included.
+
+Daderot's CC0 views of the [fountain and its surroundings](https://commons.wikimedia.org/wiki/File:South_African_War_Artillery_Memorial_-_Albert_Park_-_-_Auckland,_NZ_-_DSC09086.jpg)
+and [iron display carriage](https://commons.wikimedia.org/wiki/File:Artillery_-_Albert_Park_-_-_Auckland,_NZ_-_DSC09081-001.jpg)
+control details and relative scale. There are no embedded images.
+
+Run `node test/albert-park.mjs`, `node test/street-monuments.mjs` and
+`node test/memorial-places.mjs`. They cover the registered approach,
+the separate footprints, the 60 m seam through the railing, all three
+walking meshes and the quantised faces in the packaged district.
+
+The low hard surfaces need to clear the 0.132 m finish added above each
+terrain triangle. The three slab tops are 47.360 m west, 47.923 m east and
+48.177 m at the memorial. These are display levels adjusted for the gridded
+ground, including the steeper crossfall under the west display. Mast, sculpture
+and carriage summits are unchanged. The support rails stay 37 mm above each
+pad. Each wheel has a bottom sample at that level in every walkable mesh.
+
+The mapped seat (1608.6, −725.6) lies on grass. In a box of ±1.3 m by ±1.03 m
+aligned to the walk at yaw 2.058, BA32 3604 gives 22 bare-ground hits and no
+hits at seat height there. At (1609.45, −727.39) the matching low cluster
+rises roughly 0.3–0.7 m, with a lower-intensity hard surface beyond it
+toward the path. Retain this seat and its connection to the walk. Suppress
+only inferred low planting on the display footprints and mown margins.
+The two iron carriages share a painted finish, with radial normals and
+shading along the joints. Cloth folds and the foliate spout are stylised.

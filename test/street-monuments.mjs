@@ -15,6 +15,7 @@ import {outlook} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const measured={
+  artillery:[1594.42,-723.34,25.62],
   nixon:[8271.55,10517.64,12.535],onehunga:[2492.89,6829.54,5.06],
   epsom:[2217.225,3215.406,3.333],
   northcote:[-486.985,-5093.051,5.851],
@@ -196,7 +197,7 @@ for(const m of monumentSites){
   const street=walking.finish(),built=street.parts
   if(loggia)for(const [a,c] of street.solids)
     assert(court(a,c)==null,'sign moved into portal')
-  const finish=m.arches?'basaltWall':loggia?'panTiles':kind==='beacon'?'archBeacon':kind==='lamps'?'metal':'ashlar'
+  const finish=m.arches?'basaltWall':loggia?'panTiles':kind==='beacon'?'archBeacon':kind==='lamps'||kind==='artillery'?'metal':'ashlar'
   assert(built.some(({id,p})=>id===finish&&p.some((v,k)=>k%3===1&&Math.abs(v-y-top)<.001)))
   const url=new URL('../Auckland-data/outlook/'+i+'_'+j+'.js',import.meta.url)
   const bytes=gunzipSync(Buffer.from(readFileSync(url,'utf8').split('"')[3],'base64'))

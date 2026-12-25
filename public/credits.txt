@@ -337,6 +337,17 @@ https://nzhistory.govt.nz/memorial/clevedon-war-memorial
 https://nzhistory.govt.nz/memorial/drury-first-world-war-memorial
 https://nzhistory.govt.nz/memorial/waiuku-first-world-war-memorial
 
+ALBERT PARK FLAGSTAFF LAWN
+
+OpenStreetMap contributors, including node 2135671125. LINZ Auckland 2024 LiDAR BA32 3604 and Auckland Council 7.5 cm orthophoto BA32_1000_3604, credited above. Fountain dimensions and figure height under the trees are estimates.
+Daderot, CC0, Wikimedia Commons. Reference views of the memorial, ironwork and static display carriages. No photographs distributed.
+https://commons.wikimedia.org/wiki/File:South_African_War_Artillery_Memorial_-_Albert_Park_-_-_Auckland,_NZ_-_DSC09086.jpg
+https://commons.wikimedia.org/wiki/File:Artillery_-_Albert_Park_-_-_Auckland,_NZ_-_DSC09081-001.jpg
+Heritage New Zealand Pouhere Taonga, list 556. New Zealand Herald and New Zealand Graphic, 1902, via National Library of New Zealand Papers Past.
+https://www.heritage.org.nz/list-details/556/South%20African%20War%20Artillery%20Memorial
+https://paperspast.natlib.govt.nz/newspapers/NZH19021027.2.66
+https://paperspast.natlib.govt.nz/periodicals/NZGRAP19021101.2.64.1
+
 AUCKLAND DOMAIN, CENOTAPH AND COURT OF HONOUR
 
 Auckland 2024 Part 1 LiDAR and the 7.5 cm Auckland Council orthophoto, BA32_1000_3806, are credited above. The memorial model uses measured terraces, ramp alignments, lighting positions, stone patterns and monument heights. Individual courses, fittings and inlay are estimates. The top landing meets the modelled museum threshold.
