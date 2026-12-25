@@ -4,7 +4,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {toRegion,home} from './archive.js'
 import {hash,jitterSeed} from './world.js'
 import {plantedWells} from './vegetation-pits.js'
-import {mulchCover,bedsAt,inBed} from './vegetation-mulch.js'
+import {mulchCover,bedsAt,inBed,bedRim} from './vegetation-mulch.js'
 import {lawnWind} from './vegetation-wind.js'
 import {windTime} from '../materials.js'
 import {fallen,raspFern,threadFern,thatch,clover,plantain,daisy,seedHeads} from './vegetation-duff.js'
@@ -540,7 +540,8 @@ class Sward extends T.LOD{
         }else growth=ordinary??=vergeGrowth(x+i,z+j)
         if(blue>94&&!damp||damp&&pattern[idx+7]>.183+.059*(green-16)+.144*growth)continue
         if(strand&&beach(strand,size,a,b))continue
-        if(beds&&inBed(beds,x+a,z+b))continue
+        const limit=beds?bedRim(beds,x+a,z+b):1
+        if(!limit)continue
         const pasture=meadow(green,blue)
         const age=pasture?(blue-7)/30:0,luma=pasture?(green-39)/14:0
         if(age>.81&&pattern[idx+7]<(age-.81)*4.673)continue
@@ -554,7 +555,7 @@ class Sward extends T.LOD{
         // but still cut grass. Keep upright ferns in genuine woodland.
         const canopy=!pasture&&!stony&&!damp&&blue>6
         const lawn=!forest&&!stony&&!pasture&&!damp
-        const rim=pos<0?edgeRim:lawn?lawnRim(mask,m,width,radiusPx,ppm,mx,mz):1
+        const rim=Math.min(limit,pos<0?edgeRim:lawn?lawnRim(mask,m,width,radiusPx,ppm,mx,mz):1)
         if(!rim||!lawn&&!stony&&(hard(mask,m-pitch)||hard(mask,m+pitch)||hard(mask,m-line)||hard(mask,m+line)))continue
         const basalt=blue>78
         // Let the gaps among the leaves vary with the light and slope.

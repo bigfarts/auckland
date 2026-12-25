@@ -55,7 +55,7 @@ import {Region,clamp} from './world.js'
 import {toVilla,toRegion,home} from './archive.js'
 import {nearDetail} from './stream-distance.js'
 import {treeMeshes} from './vegetation-lod.js'
-import {bindBeds} from './vegetation-mulch.js'
+import {bindBeds,bindSteps} from './vegetation-mulch.js'
 import {landMesh,detailSurface} from './ground.js'
 import {lettering} from './lettering.js'
 import {meshFrom} from './materials.js'
@@ -421,6 +421,7 @@ export class Stream{
     for(const part of data.parts){
       const mesh=meshFrom(part,this.mat,data)
       if(part.id==='plantBed')bindBeds(mesh,data,this.mat)
+      if(part===data.parts[0]&&data.gardenSteps)bindSteps(mesh,data,this.mat)
       group.add(mesh)
     }
     if(data.labels.length)lettering(group,this.mat,data.labels,data.level,this.quality)

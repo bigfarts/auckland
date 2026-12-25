@@ -13,12 +13,53 @@ export function mulchCover(mat){
 
 export const bedsAt=(field,i,j)=>field.cells.get(key(i,j))
 
-export function inBed(items,x,z){
+// As in lawnRim, leave room for blade deflection. Here there is no
+// mask texel at the edge, so reserve the last centimetre explicitly.
+const clearance=.01,radius=.31
+export function bedRim(items,x,z){
+  let rim=1
   for(const t of items){
-    const q=(x-t.x)**2+(z-t.z)**2
-    if(q<t.inner||q<t.outer&&within(t.ring,x,z))return true
+    const a=x-t.x,b=z-t.z
+    if(t.half!=null){
+      const gap=Math.max(Math.abs(a*t.tx+b*t.tz)-t.run,Math.abs(a*t.tz-b*t.tx)-t.half)-clearance
+      if(gap<=0)return 0
+      if(gap<rim*radius)rim=gap/radius
+    }else{
+      const q=a*a+b*b
+      if(q<t.inner||q<t.outer&&within(t.ring,x,z))return 0
+    }
   }
-  return false
+  return rim
+}
+export const inBed=(items,x,z)=>bedRim(items,x,z)===0
+
+function add(field,occupied,id,t){
+  let cell=field.cells.get(id)
+  if(!cell)field.cells.set(id,cell=[])
+  cell.push(t)
+  occupied.push(id,t)
+}
+
+// The same rectangular profiles that carry footsteps over stairs,
+// garage aprons and entrance landings also displace grass. A flight
+// may span several lawn tiles. Index it once with its owner chunk.
+export function bindSteps(mesh,chunk,mat){
+  if(!mat.plantQuality||chunk.level!==0||!chunk.gardenSteps?.length)return
+  const field=mulchCover(mat),occupied=[]
+  for(const p of chunk.gardenSteps){
+    const {tx,tz,half}=p,run=p.steps.at(-2)*.5
+    if(!(run>0&&half>0))continue
+    const x=p.x+tx*run,z=p.z+tz*run
+    const a=Math.abs(tx),b=Math.abs(tz)
+    const pad=radius+clearance
+    const w=(run+pad)*a+(half+pad)*b,d=(run+pad)*b+(half+pad)*a
+    const margin=(a+b)*.5+pad,t={x,z,tx,tz,half,run}
+    for(let u=Math.floor(x-w);u<=Math.floor(x+w);u++)for(let v=Math.floor(z-d);v<=Math.floor(z+d);v++){
+      const i=u+.5-x,j=v+.5-z
+      if(Math.abs(i*tx+j*tz)<=run+margin&&Math.abs(i*tz-j*tx)<=half+margin)add(field,occupied,key(u,v),t)
+    }
+  }
+  track(mesh.geometry,field,occupied)
 }
 
 // In vegetation-soil.js the origin has UV (0,0) and each spoke has
@@ -59,13 +100,12 @@ export function bindBeds(mesh,chunk,mat){
     const t={x,z,ring,inner,outer}
     const r=Math.sqrt(outer)
     for(let u=Math.floor(x-r);u<=Math.floor(x+r);u++)for(let v=Math.floor(z-r);v<=Math.floor(z+r);v++){
-      const id=key(u,v)
-      let cell=field.cells.get(id)
-      if(!cell)field.cells.set(id,cell=[])
-      cell.push(t)
-      occupied.push(id,t)
+      add(field,occupied,key(u,v),t)
     }
   }
+  track(geo,field,occupied)
+}
+function track(geo,field,occupied){
   if(!occupied.length)return
   field.version++
   function release(){
