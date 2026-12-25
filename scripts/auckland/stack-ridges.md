@@ -75,9 +75,14 @@ From the repository root, use the same `OUTLINES`, `SURVEY`, Node
 and Python environment as [stack-survey.md](stack-survey.md). The
 site does not run this scan on load. Replay the original scan at
 revision `6bcc79da`. Four retained bare summits acquired new pitch
-signatures in the [opposing-slope review](roof-opposed.md). For a
-current comparison, re-evaluate those four signatures at the recorded
-summit coordinates with `stackStamp` on the updated rows.
+signatures in the [opposing-slope review](roof-opposed.md). Another such summit
+on sheet `5_10` acquired a new fitted roof at revision `874f17c6`.
+At building 4102198 the original 90 × 70 cm probe, plan and base are
+unchanged. At (991.0, 180.5) m within its sheet, support increased from
+17.558 to 17.665 m. Repeating the selection on the same 2024 grid gave
+2 mm height excess and a brightness range of 37.37. Both still pass.
+For a current comparison, re-evaluate those five signatures at the
+recorded summit coordinates with `stackStamp` on the updated rows.
 
 ```sh
 work=screens/ridge-review

@@ -17,6 +17,7 @@ import {identitySite} from '../../src/auckland/architecture-identity.js'
 import {pavilionSurvey} from '../../src/auckland/architecture-pavilion-plan.js'
 import {shopSection} from '../../src/auckland/architecture-shop-sections.js'
 import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
+import {lowerDeck} from '../../src/auckland/architecture-lower-deck-plan.js'
 import {siloSurvey} from '../../src/auckland/architecture-silo-plan.js'
 import {tankSurvey} from '../../src/auckland/architecture-tank-plan.js'
 import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
@@ -46,7 +47,7 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const stand=r[6]===11&&standPlan(raw,s)
     const peak=stand?Math.round(10*standPeak(stand)):r[4]
     const bin=siloSurvey(raw)
-    const stepped=!!(bin?.mate||bin?.neck||stand||cover?.step||bays?.step||bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
+    const stepped=!!(bin?.mate||bin?.neck||stand||lowerDeck(raw)||cover?.step||bays?.step||bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
     const named=!!(landmark(path[0]?.[0],path[0]?.[1],id)||stand&&raw[9])
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})
     const link=r[6]===11&&airlink(raw)

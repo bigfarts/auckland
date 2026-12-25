@@ -1,7 +1,9 @@
 // Photo-derived access evidence is registered against the original
 // approach. A revised footprint, driveway, walk or step invalidates it.
+import {approachReader} from './streetscape-observations.js'
 import sheets from './streetscape-entrance-data.js'
 import lawns from './streetscape-entrance-lawns.js'
+import joins from './streetscape-entrance-joins.js'
 import {crossingStamp} from './streetscape-vehicle-survey.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {vehicleAccess,usableRoad} from './streetscape-verge.js'
@@ -17,32 +19,7 @@ export function walkSignature(q){
   return hash>>>0
 }
 
-const pages=new WeakMap()
-function observation(m){
-  const {r,s}=m
-  if(!s?.b)return
-  let page=pages.get(s)
-  if(page===undefined){
-    const key=s.i+'_'+s.j
-    page=null
-    // The lawn survey records the same row and approach signature.
-    // An existing measured walk always takes precedence, even if stale.
-    for(const stride of [8,6]){
-      const data=(stride===8?sheets:lawns)[key]
-      if(!data)continue
-      page??=new Map()
-      const v=new DataView(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer)
-      for(let i=0;i+stride<=v.byteLength;i+=stride){
-        const shell=s.b[v.getUint16(i,true)]
-        if(!shell||page.has(shell))continue
-        const stamp=v.getUint32(i+2,true)
-        page.set(shell,stride===8?{stamp,code:v.getUint16(i+6,true)}:{stamp,lawn:true})
-      }
-    }
-    pages.set(s,page)
-  }
-  return page?.get(r)
-}
+const observation=approachReader(sheets,lawns)
 
 // The camera can measure a path but not the location of a hidden door.
 // Use the same landing as the stair solver. Keep all recorded entrances.
@@ -107,6 +84,28 @@ export function lawnStart(q){
   return a+.161
 }
 
+// A narrow unpainted strip can remain where a joined slab meets the
+// back of a paved public margin. Keep the original crossing, walking
+// line and planting exclusions. Only the ground finish spans this join.
+export function gateJoin(q,panel){
+  const {foot:p,drive:g,tx,tz,nx,nz}=q
+  const U=(x,z)=>(x-p.bx)*tx+(z-p.bz)*tz
+  const V=(x,z)=>(x-p.bx)*nx+(z-p.bz)*nz
+  const xyz=(u,v)=>[p.bx+tx*u+nx*v,p.bz+tz*u+nz*v]
+  const rim=q.rim+V(q.x,q.z),start=V(...panel.slab[0])
+  if(start<=rim||start>rim+.49)return
+  const near=V(g.bx,g.bz),far=V(g.ax,g.az)
+  const slope=U(p.ax,p.az)/V(p.ax,p.az)
+  const edge=v=>{
+    const t=(v-near)/(far-near)
+    const u=slope*v,d=U(g.bx,g.bz)*(1-t)+U(g.ax,g.az)*t
+    const side=Math.sign(d-u)
+    return [xyz(u+side*(p.half-.095),v),xyz(d-side*(g.half-.095),v)]
+  }
+  const [a,b]=edge(rim-.10),[d,c]=edge(start+.234)
+  return [a,b,c,d]
+}
+
 export function fitWalk(w,q,code,blocked){
   const frame=walkFrame(q)
   if(!frame)return
@@ -160,6 +159,7 @@ export function fitWalk(w,q,code,blocked){
     const slab={ax:Ax,az:Az,bx,bz,half,drive:false,joined:true,porch:true,entryPath:p,
       driveTone:tone,slab:quad}
     if(!safe(w,q,slab,blocked))return
+    if(type===2&&joins.get(q.m.id)===walkSignature(q))slab.gateFill=gateJoin(q,slab)
     p.driveTone=tone
     q.paths.push(slab)
   }else return

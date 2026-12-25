@@ -3,7 +3,8 @@ import {savageLine,savageID} from './savage-plan.js'
 // Low planting complements the measured crowns. Low points can be absent
 // from the LiDAR peak list even when an entire bank is covered in scrub.
 // Keep those inferences separate from the surveyed tree positions.
-import {clamp,hash,jitterSeed,noise} from './world.js'
+import {courtMargins} from './streetscape-house-courts.js'
+import {clamp,hash,jitterSeed,noise,within,nearSegment} from './world.js'
 import {wetlandAt,MANGROVE,FLAT} from './vegetation-wetlands.js'
 import {occupiesRail} from './vegetation-rail.js'
 import {clearBridgeCrown} from './vegetation-harbour.js'
@@ -147,6 +148,19 @@ function mapped(site){
   }
 }
 
+// Reserve new paving only for inferred garden beds. Leave surveyed
+// plants, measured hedge placements and the tree-root solver alone.
+function gardenPlant(site,form,x,z,h,r,options){
+  const cuts=site.privatePaving??=courtMargins(site.block,2)
+  for(const p of cuts){
+    if(within(p,x,z))return
+    const lip=Math.min(.67,r*.74)
+    for(let i=0,j=6;i<8;j=i,i+=2)
+      if(nearSegment(x,z,p[i],p[i+1],p[j],p[j+1])<lip*lip)return
+  }
+  return place(site,form,x,z,h,r,options)
+}
+
 // A short planted return at one end of a front garden. Prefer the side
 // opposite the drive and retain an open patch of lawn facing the house.
 // Use an independent seed so borders do not change the main hedge or gate.
@@ -176,7 +190,7 @@ function cornerBed(site,m,lot){
     const d=start+(end-start)*j/(count-1)
     const [u,v]=at(side+rnd(-.196,.196),d+rnd(-.149,.148))
     const h=size*rnd(.807,1.214)
-    place(site,form,u,v,h,h*shape[form],{bed:true,light,exclusive:true})
+    gardenPlant(site,form,u,v,h,h*shape[form],{bed:true,light,exclusive:true})
   }
   if(!b.quality)return
   // Stagger the lower leaves beside a coarser centrepiece. A compact
@@ -186,13 +200,13 @@ function cornerBed(site,m,lot){
   if(bush){
     const type=old&&rnd()<.57?'flowers':'shrub'
     const h=clamp(surveyed*.28+rnd(.851,1.369),.854,1.818)
-    place(site,type,u,v,h,h*shape[type],{bed:true,light,exclusive:true})
+    gardenPlant(site,type,u,v,h,h*shape[type],{bed:true,light,exclusive:true})
   }
   const border=form==='sedge'||form==='flax'?'lily':'sedge'
   for(let j=1;j<=3;j++){
     const [u,v]=at(side-sign*(.572*j),start+rnd(-.254,.149))
     const h=rnd(.317,.618)
-    place(site,border,u,v,h,h*shape[border],{light,exclusive:true})
+    gardenPlant(site,border,u,v,h,h*shape[border],{light,exclusive:true})
   }
 }
 
@@ -247,14 +261,14 @@ function housing(site){
       const d=offset+random(-.082,.082)*(trimmed?.41:1.77)
       const u=x+tx*t+nx*d,v=z+tz*t+nz*d
       if(trimmed){
-        place(site,'hedge',u,v,height*random(.991,1.09),.413,{face:next(),span:span/n*.773,yaw:angle,light:7.2,bed:true})
+        gardenPlant(site,'hedge',u,v,height*random(.991,1.09),.413,{face:next(),span:span/n*.773,yaw:angle,light:7.2,bed:true})
       }else{
         const h=random(.681,1.319)
-        place(site,form,u,v,h,h*shape[form],{light:random(7.4,11.5),bed:true})
+        gardenPlant(site,form,u,v,h,h*shape[form],{light:random(7.4,11.5),bed:true})
       }
       if(b.quality&&j%2===0){
         const u2=u+nx*.537+tx*.19,v2=v+nz*.537+tz*.19
-        place(site,trimmed?'flax':'sedge',u2,v2,random(.287,.761),random(.291,.413),{border:true})
+        gardenPlant(site,trimmed?'flax':'sedge',u2,v2,random(.287,.761),random(.291,.413),{border:true})
       }
     }
     // A low border follows the path to the gate, with occasional taller
@@ -269,11 +283,11 @@ function housing(site){
     for(let i=2.83;i<Math.min(len-1.52,8.6);i+=random(.57,.81)){
       const ax=path.ax+(dx*i+dz*gap)/len,az=path.az+(dz*i-dx*gap)/len
       const h=random(.426,.832)
-      place(site,plant,ax,az,h,h*shape[plant],{bed:true})
+      gardenPlant(site,plant,ax,az,h,h*shape[plant],{bed:true})
     }
   }
   for(const [m,lot] of returns)if(lot)cornerBed(site,m,lot)
-  for(const [m,lot] of returns)windowBeds(site,place,m,lot)
+  for(const [m,lot] of returns)windowBeds(site,gardenPlant,m,lot)
   terraceBeds(site,place)
   if(site.screens)site.screens.length=surveyed
 }

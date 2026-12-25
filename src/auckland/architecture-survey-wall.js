@@ -31,6 +31,7 @@ export function facade(b,e,p,inset=0){
   const pos=(u,y,h=0)=>[x+u*nz+(h-inset)*nx,y,z-u*nx+(h-inset)*nz]
   const uv=(x,y,mat)=>{
     const t=y-p.base
+    if(mat==='archBlock'&&p.course)return [x*.2/p.course,t*.2/p.course]
     if(mat==='archBrick'||mat==='archBlock'||mat==='batten')return [x,t]
     if(mat==='siding')return [t/3.4,x/2.4]
     return [x*.5,t*.5]

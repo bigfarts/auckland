@@ -6,7 +6,8 @@ import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {measureSheet} from '../scripts/auckland/mesh-heights.mjs'
 import {surveyBuildings} from '../src/auckland/architecture-registration.js'
-import {plateTints,plateHousing} from '../src/auckland/architecture-plate-finish.js'
+import {plateInlays} from '../src/auckland/architecture-plate-inlay-data.js'
+import {plateTints,plateHousing,plateInlay} from '../src/auckland/architecture-plate-finish.js'
 import {plateTones} from '../src/auckland/architecture-plate-tone-data.js'
 import {plateSites} from '../src/auckland/architecture-plate-data.js'
 import {plateSurvey,plateEnvelope,plateRows} from '../src/auckland/architecture-plate-plan.js'
@@ -40,7 +41,8 @@ function units(group){
 // UV phase must survive colour boundaries and the skyline transition.
 function cladding(){
   const unresolved=new Set(Object.values(plateTones).flat())
-  let painted=0,bands=0
+  const patterns=new Set(Object.values(plateInlays).flat())
+  let painted=0,bands=0,marks=0
   for(const [id,[,levels]] of Object.entries(plateSites))for(const [,wall,group] of levels){
     const row=plateTints(id,wall,group)
     if(row){
@@ -50,7 +52,13 @@ function cladding(){
       assert(!plateTints(id,wall,[group[0]+1,...group.slice(1)]))
     }
     for(const [index,{w,d,h}] of units(group).entries()){
-      const tint=row?.[index+1]
+      const tint=row?.[index+1],grid=plateInlay(id,row,index+1)
+      if(grid){
+        assert(patterns.delete(grid))
+        const changed=structuredClone(row)
+        changed[index+1]=0x123456
+        assert(!plateInlay(id,changed,index+1))
+      }
       if(tint)painted++
       if(Array.isArray(tint))bands++
       const q={center:wall*.1,point:(x,y,z)=>[x,y,z]}
@@ -68,7 +76,7 @@ function cladding(){
           if(level===3)assert.equal(this.mode,19)
           for(const p of [a,c,e,f])assert.equal(p[1],q.center+h)
           assert((c[2]-a[2])*(f[0]-a[0])-(c[0]-a[0])*(f[2]-a[2])>0)
-          if(tiles.length){
+          if(!grid&&tiles.length){
             const previous=tiles.at(-1)
             assert.deepEqual(a,previous.c)
             assert.deepEqual(f,previous.e)
@@ -76,7 +84,7 @@ function cladding(){
           }
           tiles.push({colour,a,c,e,f,uv})
         }}
-        plateHousing(b,q,w,d,h,tint)
+        plateHousing(b,q,w,d,h,tint,grid)
         assert.equal(b.mode,18)
         if(level<3){
           assert.equal(side.length,4)
@@ -84,15 +92,28 @@ function cladding(){
         }
         assert.equal(tiles[0].uv[0],0)
         assert(Math.abs(tiles.at(-1).uv[2]*.615-Math.max(w,d))<1e-6)
-        if(tint)assert.deepEqual(tiles.map(p=>p.colour),Array.isArray(tint)?tint.filter((_,i)=>!(i%2)):[tint])
+        if(grid){
+          const [,,palette,slot,along,across,tone]=grid
+          const n=(along.length-2)*(across.length-2)/4
+          assert.equal(tiles.filter(t=>t.colour===tone).length,n)
+          if(!level)marks+=n
+          assert.equal(along[0],palette[slot-1]??0)
+          assert.equal(along.at(-1),palette[slot+1]??Math.round(10*Math.max(w,d)))
+          assert.equal(across[0],0)
+          assert.equal(across.at(-1),Math.round(10*Math.min(w,d)))
+          const area=tiles.reduce((sum,{uv})=>sum+(uv[2]-uv[0])*(uv[5]-uv[1])*.615**2,0)
+          assert(Math.abs(area-w*d)<1e-6)
+          for(const [j,{uv:a}] of tiles.entries())for(const {uv:b} of tiles.slice(j+1))
+            assert(a[2]<=b[0]||b[2]<=a[0]||a[5]<=b[1]||b[5]<=a[1])
+        }else if(tint)assert.deepEqual(tiles.map(p=>p.colour),Array.isArray(tint)?tint.filter((_,i)=>!(i%2)):[tint])
         if(!top)top=tiles
         else assert.deepEqual(tiles,top)
       }
     }
   }
   assert(!unresolved.size)
-  assert(painted&&bands)
-  console.log({painted,bands})
+  assert(!patterns.size&&painted&&bands&&marks)
+  console.log({painted,bands,marks})
 }
 cladding()
 

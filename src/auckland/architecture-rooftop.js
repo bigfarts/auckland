@@ -1,10 +1,14 @@
-import {plateTints,plateHousing} from './architecture-plate-finish.js'
+import {supportedTier} from './architecture-support.js'
+import {checkedPlant} from './architecture-plant-check.js'
+import {plateTints,plateHousing,plateInlay} from './architecture-plate-finish.js'
 import {plateSurvey} from './architecture-plate-plan.js'
 import {within,clamp,hash} from './world.js'
 import {coverTypes} from './roof-levels.js'
 import {roofCowl} from './roof-cowl.js'
 import {rooftopSolar} from './architecture-solar.js'
 import {serviceRoof} from './architecture-plant.js'
+import {lowerDeck} from './architecture-lower-deck-plan.js'
+import {drawLowerDeck} from './architecture-lower-deck.js'
 import {podium} from './architecture-podium.js'
 import {terrace,openDeck} from './architecture-terraces.js'
 import {wingCover} from './architecture-lower-wings.js'
@@ -205,23 +209,45 @@ function measured(b,m,ring,holes,skin,layers,low,p){
   const units=m.r[13],plates=plateSurvey(m.r)
   const occupied=new Set()
   if(!units&&!plates||p.special||m.r[6]===10)return occupied
+  const tier=supportedTier(m.r)
   const foot=ring.flat(),voids=holes.map(h=>h.flat())
   function install(group,covers,wall){
+    const checks=!wall&&checkedPlant(m.r)
     const tones=wall&&plateTints(m.r[0],wall,group)
     const t=group[0]*Math.PI/720,c=Math.cos(t),s=Math.sin(t)
     for(let k=1;k+4<group.length;k+=5){
-      const x=m.s.x+group[k]*.1,z=m.s.z+group[k+1]*.1
-      const w=group[k+2]*.1,d=group[k+3]*.1,h=group[k+4]*.1
+      const fix=tier&&!wall?tier[3].find(([slot])=>slot===(k-1)/5):null
+      // A direct skyline may carry a refined plan in addition to height.
+      // Check the same corners and supporting level after moving the unit.
+      const moved=fix?.length>2,plan=moved?fix:group,j=moved?2:k
+      const x=m.s.x+plan[j]*.1,z=m.s.z+plan[j+1]*.1
+      const w=plan[j+2]*.1,d=plan[j+3]*.1
       const q=patch(x,z,w,d,c,s,foot,voids,skin,layers,low)
-      if(!q||wall&&Math.abs(q.center-low-wall*.1)>.015)continue
+      const seat=fix?tier[2]:wall
+      if(!q||seat&&Math.abs(q.center-low-seat*.1)>.015)continue
       const seed=hash(x,z,m.id)
+      const h=(fix?.[1]??group[k+4])*.1
       if(h){
         occupied.add(q.tier)
+        if(moved){
+          plateHousing(b,q,w,d,h,fix[6],null,fix[7]*.001,fix[8]*.001)
+          continue
+        }
         if(wall){
-          plateHousing(b,q,w,d,h,tones?.[1+(k-1)/5])
+          const slot=1+(k-1)/5
+          plateHousing(b,q,w,d,h,tones?.[slot],plateInlay(m.r[0],tones,slot))
           continue
         }
         const cover=covers[(k-1)/5]
+        // Leave the tier occupied even when the original projection
+        // duplicates the deck. Otherwise generic plant fills its place.
+        if(checks&&(!cover||cover==='.')&&q.b-q.a<.01&&q.curve<.01){
+          const row=checks.find((v,n)=>n&&v[0]===(k-1)/5)
+          if(row&&Math.abs(q.center-low-row[1]*.1)<.015){
+            if(row[2])plateHousing(b,q,w,d,h,row[2])
+            continue
+          }
+        }
         if(cover==='r'||cover==='t')roofCowl(b,q,w,h,cover==='t')
         else cabinet(b,q,w,d,h,seed,cover==='w')
       }else daylight(b,q,w,d,seed)
@@ -231,6 +257,7 @@ function measured(b,m,ring,holes,skin,layers,low,p){
   // A raised volume supplies no evidence for a window or fan pattern.
   // Keep existing surveyed fittings and use a closed shell for additions.
   if(plates)for(const [,wall,group] of plates)install(group,null,wall)
+  if(tier?.[4].length)install(tier[4],null,tier[2])
   return occupied
 }
 
@@ -296,6 +323,8 @@ export function rooftop(b,m,lines,ring,holes,skin,layers,low,p,custom=false){
   // The new roof descends behind the original, level shop parapet.
   // Surveyed plant, solar, parking and tiers have already been reserved.
   if(skin.inset)return coping(b,lines,low+m.r[3]*.1,p,skin)
+  const lower=lowerDeck(m.r)
+  if(lower)drawLowerDeck(b,lower)
   const park=terrace(m)
   if(park)podium(b,m,lines,ring,holes,layers,low,skin.wall)
   if(!custom&&!p.special&&b.level<3){

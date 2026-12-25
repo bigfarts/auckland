@@ -1,6 +1,7 @@
 // Export synthetic parking strips beside ordinary houses. Exclude
 // earlier access corrections and nearby detached vehicle approaches.
 import {readFileSync,existsSync} from 'node:fs'
+import {approachRecords} from '../../src/auckland/streetscape-observations.js'
 import {district} from '../../test/district.mjs'
 import {District} from '../../src/auckland/batch.js'
 import {frontage,dwelling} from '../../src/auckland/architecture-front.js'
@@ -73,13 +74,10 @@ for(const key of keys.sort()){
  world.tiles.set(key,s)
  const b=new District(world,s.x,s.z,1200,0,1)
  const surveyed=new Set()
- if(records[key]){
-   const raw=Buffer.from(records[key],'base64')
-   for(let k=0;k<raw.length;k+=8)surveyed.add(s.b[raw.readUInt16LE(k)])
- }
+ for(const {id} of approachRecords(records[key]))surveyed.add(id)
  const rows=[]
  for(const m of world.houses(s.x+600,s.z+600,600)){
-   if(surveyed.has(m.r))continue
+   if(surveyed.has(m.id))continue
    const q=possible(m,b)
    if(q)rows.push(q)
  }

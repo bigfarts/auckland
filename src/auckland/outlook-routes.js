@@ -11,6 +11,7 @@ import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
 import {unpackSheet} from './archive.js'
 import {cutoutCover} from './parking-cutouts.js'
 import {loadingPaint} from './streetscape-loading.js'
+import {deckWalk} from './architecture-lower-deck-plan.js'
 import {siloYards} from './architecture-silo-yards.js'
 import {tankYards} from './architecture-tank-yards.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
@@ -52,6 +53,7 @@ export function roadPage(raw,n,integrated=false){
     g.stroke()
     if(dash)g.setLineDash([])
   }
+  deckWalk(g,s,true)
   loadingPaint(g,s,'#d70000','#00ba00')
   // Replace the strips of pale driveway through the low resolution
   // photos of car parks. Leave a little ortho texture in the asphalt.

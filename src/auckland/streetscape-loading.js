@@ -1,5 +1,6 @@
 // Ground only. Never manufacture parking stalls, service roads, paving
 // levels, building footprints or public access from orthophoto colour.
+import {paintHouseCourts} from './streetscape-house-courts.js'
 import yards from './streetscape-loading-data.js'
 import {shopReturns} from './streetscape-shop-returns.js'
 import {structureStamp} from './architecture-plan-stamp.js'
@@ -38,6 +39,7 @@ export function loadingStrips(tile){
 // Terrain draws in world metres. The distant road mask is sheet local.
 // Both draw below the existing planted margins, roads and parking.
 export function loadingPaint(g,tile,asphalt,concrete,block,pad=0){
+  paintHouseCourts(g,tile,concrete,block,pad)
   const x=block?tile.x:0,z=block?tile.z:0
   const u=block?block.cx-x:0,v=block?block.cz-z:0
   const radius=block?block.size*.5+pad:Infinity

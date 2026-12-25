@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
+import {within} from '../src/auckland/world.js'
 import {homes} from '../src/auckland/homes.js'
 import {addresses,dwelling,frontage} from '../src/auckland/architecture-front.js'
 import {parcelFront} from '../src/auckland/architecture-parcel-front.js'
@@ -49,6 +50,23 @@ for(const [id,x,z,old,number] of [
   assert(others.some(a=>world.blocked(a.x,a.z,0,h=>h.id!==m.id&&dwelling(h.r))))
 }
 
+// The translated Clendon Park plan remains wholly in the original
+// parcel. The nearer point at number 19 belongs to a neighbouring lot.
+{
+  const {m,f,proof,plates}=scene(4224118,9077.6,19455.7)
+  assert.equal(f.street,'Bill Phillip Place')
+  assert.equal(proof.number,'17')
+  assert.equal(f.number,'17')
+  assert(plates.some(p=>p[0]==='17'))
+  assert(!plates.some(p=>p[0]==='19'))
+  // NZ Primary Parcels, layer 50772, © LINZ, CC BY 4.0, in survey metres.
+  const ring=[9077,19434.78,9087.67,19459.33,9094.69,19475.46,
+    9075.22,19479.47,9061.22,19441.12,9069.79,19437.66]
+  for(const [x,z] of corners(m.r[1],m.s))assert(within(ring,x,z,1))
+  const points=[...addresses(world,m.x,m.z,32)].filter(a=>within(ring,a.x,a.z,1))
+  assert.deepEqual(points.map(a=>[a.street,a.number]),[['Bill Phillip Place','17']])
+}
+
 let units=0,paths=0
 // Survey intersections in centimetres across each measured elevation.
 // Check both the thresholds and their physical number plates against
@@ -81,4 +99,4 @@ for(const [id,x,z,numbers,limits] of [
   }
 }
 assert(paths>=3)
-console.log({single:3,units,paths})
+console.log({single:4,units,paths})

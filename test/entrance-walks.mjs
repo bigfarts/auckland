@@ -18,9 +18,10 @@ import sheets from '../src/auckland/streetscape-entrance-data.js'
 let state=district(),n=0,probes=0,flights=0,returns=0,routes=0
 const filter=process.argv.includes('--filter')
 const reasons={},active=[]
-function test(key,index,code){
+function test(key,id,code){
   const {world,area,get}=state
-  const s=get(key),r=s.b[index]
+  const s=get(key),r=s.b.find(r=>r[0]===id)
+  assert(r,id)
   const {x,z}=pathBounds(r[1],.1,s.x,s.z)
   area(x,z,165)
   const m=[...world.houses(x,z,21)].find(v=>v.r===r)
@@ -134,8 +135,9 @@ function test(key,index,code){
 }
 for(const [k,raw] of Object.entries(sheets)){
   const buffer=Buffer.from(raw,'base64')
-  for(let i=0;i<buffer.length;i+=8){
-    const [err,id,rise]=test(k,buffer.readUInt16LE(i),buffer.readUInt16LE(i+6))
+  assert.equal(buffer.length%12,0)
+  for(let i=0;i<buffer.length;i+=12){
+    const [err,id,rise]=test(k,buffer.readIntLE(i,6),buffer.readUInt16LE(i+10))
     if(err){
       if(filter)console.log(JSON.stringify([id,err,+rise?.toFixed(3)]))
       else console.error(id,err)

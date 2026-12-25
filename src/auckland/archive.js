@@ -51,6 +51,8 @@ import {applyAchilles} from './architecture-achilles-plan.js'
 import {applyIdentities} from './architecture-identity.js'
 import {lowerWings} from './architecture-lower-wings.js'
 import {compactTerraces} from './architecture-compact-terraces.js'
+import {deckApron} from './architecture-lower-deck-plan.js'
+import {replaceNathan} from './architecture-nathan-plan.js'
 import {customsGrade,customsHeight} from './terrain-customs.js'
 import {installSites,installPassages} from './architecture-renewed.js'
 import {openPaving,openGround,openFields} from './architecture-paving.js'
@@ -259,6 +261,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   applyFacets(i,j,objects.b)
   applySilos(i,j,objects.b)
   applyTanks(i,j,objects.b)
+  if(i===2&&j===0)replaceNathan(objects)
   if(i===1&&j===-2)applyAchilles(objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null
@@ -270,6 +273,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
     if(footways&&!(gradeData instanceof Int16Array))gradeFootways(mesh,i,j,footways)
     if(!(gradeData instanceof Int16Array))schoolGrade(i,j,mesh)
   }
+  if(i===1&&j===-1&&!(gradeData instanceof Int16Array))deckApron(objects,mesh,i,j)
   if(i===1&&j===-2&&!(gradeData instanceof Int16Array))customsGrade(objects,mesh)
   if(nativeGrid(mesh))gradeData=mesh
   return {i,j,x:i*SPAN,z:j*SPAN,mesh,gradeData,roofData,heights,zone,cover,colour,plants,...objects}

@@ -1,3 +1,5 @@
+import {supportedEnvelope,packedSupports} from './architecture-support.js'
+import {packedPlantChecks} from './architecture-plant-check.js'
 import {plateEnvelope,plateRows} from './architecture-plate-plan.js'
 import {grandstand,missingStand,packedStand} from './architecture-grandstand.js'
 import {landmark} from './architecture-landmarks.js'
@@ -80,6 +82,7 @@ import {pembridgeHouse} from './architecture-pembridge.js'
 import {waikohanga} from './architecture-waikohanga.js'
 import {achillesHouse} from './architecture-achilles.js'
 import {daldyOffice} from './architecture-daldy.js'
+import {nathanResidences} from './architecture-nathan.js'
 import {wellesleyPlan} from './architecture-lower-wings.js'
 import {wellesleyCentre} from './architecture-wellesley.js'
 import {wingFront} from './architecture-wing-front.js'
@@ -230,7 +233,7 @@ function building(b,s,r){
   if(Array.isArray(r[9]))r=recoverRoof(r)
   if(r[6]===3)r=retailLevels(r)
   if(r[0]===3972549)r=replaceExcavation(r)
-  const [id,path,low,wallDm,topDm,swatch,k,n,shape,facade,levels=[],holes=[]]=plateEnvelope(r)
+  const [id,path,low,wallDm,topDm,swatch,k,n,shape,facade,levels=[],holes=[]]=supportedEnvelope(plateEnvelope(r))
   if(graftonGlass(id)){
     if(id===-429541501)graftonBridge(b)
     return
@@ -241,6 +244,7 @@ function building(b,s,r){
   if(stMatthew(b,r))return
   if(achillesHouse(b,m))return
   if(daldyOffice(b,r))return
+  if(nathanResidences(b,r))return
   if(wellesleyPlan(r))return wellesleyCentre(b,m)
   if(k===11&&grandstand(b,m))return
   if(k===11&&airlinkShell(b,r,corners(path,s)))return
@@ -495,6 +499,8 @@ function unpack(i,j,b){
   adjustPackedEaves(i,j,p,n,position,uv,rows)
   finishPackedRoofs(i,j,p,n,len,colour,uv,rows)
   finishPackedTones(i,j,p,n,len,colour,rows)
+  packedSupports(i,j,p,n,len,rows,position,uv)
+  rows=packedPlantChecks(i,j,p,n,len,rows,colour)
   if(rows||extra){
     const kept=correctedBlocks(i,j,n,rows||[],extra,position,owner,colour,uv,index,s,len)
     return {position,owner,colour,uv,index:kept}

@@ -223,6 +223,9 @@ The projecting gable, upper windows, garage, hedge and side rail at building 410
 https://kartaview.org/details/3587601/36
 The brick and board walls, upper lights, curved shelter, roof dish and fence at building 4100585 use frames 17–22 of sequence 3587601, KartaView contributor 40982 and Grab, 6 October 2020. The adapted observations in scripts/auckland/street-cladding.json, veranda-surveys.json, the generated frontage records and streetscape-yard-survey.js are shared under CC BY-SA 4.0. Laser controls from the 2024 BB32_0632 survey and Auckland Council 2024–25 aerial tile BB32_1000_0632 are CC BY 4.0. The same laser and aerial surveys locate the paving, small roof and palm crowns. The entrance, garage, screened glazing, fittings, enclosure walls and plant species are estimates. No photographs are distributed.
 https://kartaview.org/details/3587601/20
+The weatherboard villa at 3946886 uses KartaView contributor 40982 and Grab, sequence 3315569, frames 205–208, 4 December 2020. Adapted observations of the four windows, boardwork, veranda, roof fittings and pickets are CC BY-SA 4.0. The door, treads and screened window are estimates. No photographs are distributed. Ground and roof checks use Regional Software Holdings Limited, Auckland 2024 Part 1 tile BA32_4301 and Auckland Council 2024–25 aerial BA32_1000_4301, CC BY 4.0.
+https://kartaview.org/details/3315569/206
+https://kartaview.org/details/3315569/208
 The two upper windows and horizontal boards above the side roof at 4100583 use frames 19–20 of sequence 3587601, KartaView contributor 40982 and Grab, 6 October 2020. Adapted measurements in scripts/auckland/street-cladding.json, veranda-surveys.json and their generated frontage records are CC BY-SA 4.0. The roof planes, awnings, driveway, apron and hedge use the 2024 laser survey BB32_0632 and Auckland Council 2024–25 aerial tile BB32_1000_0632 under CC BY 4.0. The entrance, garage door, other lights, pipes, supports and paving material are estimates. No photographs are distributed.
 https://kartaview.org/details/3587601/19
 The two rows of four homes at 4100603 and 4100607 use sequence 3587601, frames 10–19, by KartaView contributor 40982 and Grab, 6 October 2020. Adapted measurements in scripts/auckland/street-cladding.json, veranda-surveys.json, their generated records and streetscape-yard-survey.js are CC BY-SA 4.0. The BB32_0632 laser survey from 2024 and Auckland Council 2024–25 aerial tile BB32_1000_0632 are CC BY 4.0. Lower openings, the screened upper bays, entrance fittings and post dimensions are estimates. The two rows of hedges, walls and gate openings combine the 2020 images with the newer overhead surveys. The paving, hinges and gate movement are estimates. No photographs are distributed.
@@ -238,8 +241,10 @@ https://kartaview.org/details/3587601/29
 https://kartaview.org/details/3595337/22
 https://kartaview.org/details/3595337/26
 
-Onekiritea corner yard, approach and covered side. KartaView contributor 40982 and Grab, sequence 3595337 frames 24–28, 17 May 2020. Adapted observations in scripts/auckland/tint-volumes.json and src/auckland/architecture-tint-volumes-data.js, streetscape-yard-survey.js and vegetation-photo-beds.js are shared under CC BY-SA 4.0. No photographs included. The adjoining footway uses the OpenStreetMap survey above, Auckland 2024 laser data and Auckland Council urban aerials. Measurement notes in scripts/auckland/corner-yard.md.
+Onekiritea corner yard, covered side and adjoining parking courts. KartaView contributor 40982 and Grab, sequence 3595337 frames 24–35, 17 May 2020. Adapted observations in scripts/auckland/tint-volumes.json and src/auckland/architecture-tint-volumes-data.js, streetscape-yard-survey.js and vegetation-photo-beds.js are shared under CC BY-SA 4.0. No photographs included. The adjoining footway uses the OpenStreetMap survey above, Auckland 2024 laser data and Auckland Council urban aerials. Measurement notes in scripts/auckland/corner-yard.md.
 https://kartaview.org/details/3595337/27
+https://kartaview.org/details/3595337/30
+https://kartaview.org/details/3595337/32
 https://creativecommons.org/licenses/by-sa/4.0/
 
 Additional wall colour measurements from KartaView contributor 40982 and Grab, CC BY-SA 4.0. Sequences 3587601, 3315569, 3595337, 3592545 and 3644289 supplied the measured walls. Sequence 3315465 provided a screening control. The adapted camera and colour records in scripts/auckland/panel-tints.json and src/auckland/architecture-panel-tints-data.js share that licence. Sightlines use building outlines and the Auckland 2024 laser survey above. See scripts/auckland/panel-tints.md for dated links, the survey method and limitations. No photographs are distributed.
@@ -249,6 +254,12 @@ https://kartaview.org/details/3595337/34
 https://kartaview.org/details/3592545/53
 https://kartaview.org/details/3644289/92
 https://kartaview.org/details/3315465/12
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Onekiritea Road and Wallace Road corner windows, brick returns, siding repeat, recessed bays and entrance. KartaView contributor 40982 and Grab, sequence 3595337, frames 34–39 and 51–52, 17 May 2020. The adapted measurements in src/auckland/architecture-corner-rows.js and scripts/auckland/corner-reference.py are shared under CC BY-SA 4.0. The Auckland 2024 laser survey, tile BA31_2735, CC BY 4.0, supplies height and position checks. Hidden sills, shaded recesses and stair dimensions are estimates. See scripts/auckland/corner-lights.md. No photographs are distributed.
+https://kartaview.org/details/3595337/35
+https://kartaview.org/details/3595337/39
+https://kartaview.org/details/3595337/52
 https://creativecommons.org/licenses/by-sa/4.0/
 
 Selwyn Road wall finishes, window and entrance layouts, awnings and stepped parapet. KartaView contributor 40982 and Grab, sequence 3644289, frames 82–131, 23 May 2021. The adapted measurements in scripts/auckland/street-cladding.json and src/auckland/architecture-street-cladding-data.js are available under CC BY-SA 4.0. No photographs or business names are included. Building outlines and elevation controls use the LINZ and Regional Software Holdings sources above.
@@ -715,6 +726,13 @@ https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/c
 The Auckland layer reprojects and smooths five 100 m built-up surface grids from 1975 through 2020 to estimate neighbourhood development periods. Individual building ages are unknown.
 The viewer combines those periods with surrounding roof pitches, chimney returns, wall heights and footprint proportions from the LINZ surveys. A second fit of the elevation data estimates gables and hips where trees obscure the eaves.
 
+Parking terraces on steep sites
+The outline atlas shows the Vero Centre tower outline. The lower Fort Street deck is a separate surveyed extension of that building. See scripts/auckland/lower-decks.md. NZ Building Outlines © LINZ, Auckland 2024 LiDAR and 2024–25 urban imagery via LINZ and OpenTopography, CC BY 4.0. Street and access alignments © OpenStreetMap contributors. The derived plan data are offered under ODbL 1.0.
+Paora, Vero Centre Auckland PA01, 13 December 2025, CC0
+https://commons.wikimedia.org/wiki/File:Vero_Centre_Auckland_PA01.jpg
+Ministry for the Environment, Urban Design Case Studies
+https://www.boprc.govt.nz/media/90696/urban-design-case-studies-colour.pdf#page=93
+
 Circular tanks and covered reservoirs
 NZ Building Outlines © LINZ, Auckland 2024 surface and terrain grids and Auckland Council 2024–25 urban imagery via LINZ, CC BY 4.0. Facility classifications and site outlines © OpenStreetMap contributors. The derived records in src/auckland/architecture-tank-data.js and scripts/auckland/tank-references.json are offered under ODbL 1.0. See scripts/auckland/tank-survey.md for the fitting method and the following exterior references.
 Auckland Libraries, Ōrākei Sites of Significance, St Heliers Water Tower
@@ -1111,6 +1129,12 @@ https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3604
 https://so-hotels.com/en/auckland/
 https://heartofthecity.co.nz/hotels/so-auckland
 
+Nathan Residences on Parnell and Maunsell Roads
+The building uses OpenStreetMap way 1226630109 v2 © OpenStreetMap contributors (ODbL), the Auckland 2024 point survey BA32_1000_3806 and Auckland 2024–25 urban aerial imagery credited above. Two 2017 LINZ plans predate its completion. Original model with interpreted openings, terraces, stonework and planters from Peddlethorp and Kalmar exterior photographs. No photos redistributed. See scripts/auckland/nathan-residences.md for sources and measurements.
+https://peddlethorp.co.nz/projects/the-foundation-precinct/
+https://kalmar.co.nz/project/the-foundation-the-nathan-residences/
+https://www.thefoundationvillage.co.nz/journal/prime-minister-opens-the-foundation-in-historic-parnell-precinct
+
 Wellesley Centre, 118 Nelson Street, 7 Warimu Place and 9 Gore Street
 The models combine LINZ Building Outlines, the Auckland 2024 DSM and DEM tile BA32_10000_0401 and classified returns in BA32_1000_3604 (survey cited above). © OpenStreetMap contributors for mapped use, shop names, the Wellesley Centre canopy and pavement alignment. Ways 130501842, 1009844598, 1444393597, 1444393598, 291058273, 291058291 and 154089917. The OSM-derived plan data in src/auckland/architecture-lower-wings.js is available under ODbL 1.0. Street photographs and a shop plan informed the contextual interpretation, elevation and canopy design. No images or plans are redistributed. Current occupancy, room layouts and exact heights remain uncertain. See scripts/auckland/lower-wings.md.
 https://www.realestate.co.nz/42222155/commercial/lease/shop-2a-44-52-wellesley-street-west-auckland-central
@@ -1408,6 +1432,9 @@ Neighbourhood shop fronts and street covers
 The matched shop observations in src/auckland/architecture-shop-survey.js use © OpenStreetMap contributors, Geofabrik New Zealand extract, under ODbL 1.0. The footprint, address and cover checks use the LINZ outlines, NZ addresses and Auckland 2024 elevation data credited above. Source feature IDs and limits are in scripts/auckland/shop-survey.md. Store layouts, fittings and canopy construction are estimates.
 
 The orientation of the shopping rows on Wingate Street and Sunnynook Road also uses Auckland Council 2024–25 urban aerial imagery (CC BY 4.0). The observed parking geometry, canopy evidence and estimated wall setbacks are documented in scripts/auckland/shop-rows.md.
+
+Paved ground beside residential entrances
+The fitted private hardstanding uses © Auckland Council 2024–25 urban aerials, © Regional Software Holdings Limited 2024 terrain and surface data, and © Toitū Te Whenua LINZ building outlines and parcel guides, via LINZ under CC BY 4.0. Roads and land use © OpenStreetMap contributors. The derived data are shared under ODbL 1.0. The estimated slab edges and finishes are documented in scripts/auckland/house-courts.md. The surfaces imply no right of access.
 
 Shop approaches and shared parking courts
 The shop entrances are estimates from the mapped buildings and businesses. The viewer joins them to mapped paths and car parks using the LINZ aerial imagery and elevation data credited above. The survey uses 60 cm samples and accounts for shadows cast by awnings. Concrete joints, surface finishes and gaps in inferred parcel fencing are reconstructions. The angled court at Rocklands uses Auckland Council aerial tile BA31 4250.

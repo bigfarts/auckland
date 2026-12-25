@@ -366,8 +366,9 @@ export function landing(b,p,s,grade){
   if(!s.turn)return flight(b,p,s,grade)
   const {turn,originX:u,originZ:v,y,l,r,depth}=s
   const across=(a,z)=>grade(u+z*turn,v-a*turn)
-  b.at(u,0,v,turn*Math.PI*.5,()=>flight(b,p,{...s,x:0,depth:0},across))
-  if(s.court)return
+  const stairReturn=s.stairSide*turn<0?depth-v-s.width*.5:0
+  b.at(u,0,v,turn*Math.PI*.5,()=>flight(b,p,{...s,x:0,depth:0,stairReturn},across))
+  if(s.court||s.deckRail)return
   const tint=p.modern?0x373b3b:p.trim
   const back=turn>0?l+.046:r-.046
   const exposed=y-grade(back,depth)>.571
@@ -475,7 +476,24 @@ function flight(b,p,s,grade){
       b.line(t,y-.066,depth-.054,t,end-.051,finishZ+.025,.043,.076,p.trim)
     }
   }
-  if(count<3||s.court||s.veranda)return
+  if(s.stairSide){
+    // Only the supported side, starting at the adjacent veranda post.
+    const v=x+s.stairSide*w*.5,span=run*(count-.46),a=depth+span
+    const high=y+s.deckRail-.178,bottom=high-rise*span/run
+    const low=y-count*rise-.11
+    b.box(v,(bottom+low)*.5,a,.076,bottom-low+.061,.076,p.trim)
+    b.line(v,high,depth-.053,v,bottom,a,.064,.082,0x69503a)
+    // Join a narrow stair return to the corner post. Longer spans
+    // already terminate in their own balusters.
+    if(s.stairReturn>0&&s.stairReturn<.155)
+      b.line(v,high,depth-.045,v+s.stairSide*(s.stairReturn+.046),high,depth-.123,.064,.073,0x69503a)
+    b.hit(v,depth+span*.5,.08,span+.058)
+    if(!b.level)for(let i=1,n=Math.ceil(span/.13);i<n;i++){
+      const z=span*i/n,h=high-rise*z/run,l=y-rise*Math.ceil(z/run)-.056
+      b.box(v,(h+l)*.5,depth+z,.037,h-l,.041,p.trim)
+    }
+  }
+  if(count<3||s.court||s.veranda||s.deckRail)return
   if(!b.level&&(p.eraStyle==='postwar'||p.eraStyle==='ranch'&&p.salt%3!==0))return steelRails(b,p,s)
   const trim=p.modern?0x373b3b:p.trim
   for(const side of [-1,1]){

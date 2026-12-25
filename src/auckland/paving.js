@@ -58,6 +58,7 @@ import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
 import {parkingBeds,parkingOutline} from './vegetation-parking-beds.js'
 import {loadingPaint} from './streetscape-loading.js'
+import {deckPaving} from './architecture-lower-deck-plan.js'
 import {siloYards} from './architecture-silo-yards.js'
 import {tankYards} from './architecture-tank-yards.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
@@ -265,6 +266,7 @@ export function raster(b,size,groundHeight=null){
   g.setTransform(ppm,0,0,ppm,(pad-ox)*ppm,(pad-oz)*ppm)
   for(const tile of region.near(cx,cz,radius+pad))loadingPaint(g,tile,sealedAsphalt,STONE,b,pad)
   naturalCover(g,b,pad)
+  deckPaving(g,b,pad)
   if(b.level<2)padPaving(g,b,pad)
   if(port)paintApron(g)
   g.lineCap='round';g.lineJoin='round'

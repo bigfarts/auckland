@@ -14,7 +14,7 @@ At 4102687 a narrower forward wing carries the entrance. Frames 84 and 87 resolv
 
 At 4100085 the hedge hides the lower leaf and any top light. Frames 83 and 84 show the sloping metal hood beneath a narrow upper sash. The lower lip stands about 2.47 m above the house datum. The upper surface falls about 32 cm in 88 cm from the wall. The 2024 LiDAR points also slope toward the road. The 73 cm passage strip through the hedge centres 3 cm from the shelter axis. The unobserved leaf, opening, threshold and left end of the hood remain estimates.
 
-The Kensington Avenue survey adds six weatherboard faces across four homes, including two faces of the same villa. Four repeats were resolved in the shadowed views. Obscured walls retain their previous finish.
+The Kensington Avenue survey adds six weatherboard faces across four homes, including two faces of the same villa. Four repeats were resolved in the shadowed views. Obscured walls retain their previous finish. The [revised porch at 3946886](veranda-surveys.md#return-porch-on-kensington-avenue) adds a seventh face behind the post, using the same paint as the front wall. Four windows were checked across the three registered faces in frames 205–208. These show five vertical dividers and a single horizontal rail. The partly screened right window and entrance are estimated.
 
 The Onekiritea Road survey in Hobsonville adds 23 walls on five buildings, including eight adjoining gable fronts and their returns. Eighteen samples resolve the course spacing. Several homes can share a single archived footprint. The survey distinguishes the red and pale brick along that footprint, leaving the other elevations unchanged.
 

@@ -1,6 +1,7 @@
 // Only publish evidence accepted by the same geometry, grade and clearance
 // tests as the walking district. Geometry signatures make old records inert.
 import {readFileSync,writeFileSync} from 'node:fs'
+import {approachPacket} from './approach-packet.mjs'
 import {district} from '../../test/district.mjs'
 import {frontagePlan,observedDrive} from '../../src/auckland/streetscape-access.js'
 import {crossingStamp,crossingKinds} from '../../src/auckland/streetscape-vehicle-survey.js'
@@ -11,6 +12,7 @@ import gardens from '../../src/auckland/streetscape-side-gardens.js'
 const source=process.argv[2]
 const output=process.argv[3]||'src/auckland/streetscape-vehicle-data.js'
 const {world,sheet}=district()
+const individual=new Set([...gardens.keys(),...paving.keys()])
 gardens.clear()
 paving.clear()
 for(const key of Object.keys(records))delete records[key]
@@ -24,7 +26,7 @@ for(const line of pages){
   const obs=new Map(rows.map(r=>[r[0],r]))
   const accepted=[]
   for(const m of world.houses(batch.cx,batch.cz,640)){
-    if(m.s.i+'_'+m.s.j!==key||!obs.has(m.id))continue
+    if(m.s.i+'_'+m.s.j!==key||!obs.has(m.id)||individual.has(m.id))continue
     const raw=frontagePlan(batch,m)
     if(!raw)continue
     const q={...raw,paths:raw.paths.filter(p=>p!==raw.drive&&p!==raw.foot)}
@@ -35,13 +37,8 @@ for(const line of pages){
     const code=action<<13|tone<<11|reach<<8|(Math.round(t*8)&255)
     const path=observedDrive(world,q,code)
     if(path===undefined){count('reject '+mode);continue}
-    const n=m.s.b.indexOf(m.r)
-    if(n<0||n>65535||q.m!==m)continue
-    const packet=Buffer.alloc(8)
-    packet.writeUInt16LE(n,0)
-    packet.writeUInt32LE(crossingStamp(q),2)
-    packet.writeUInt16LE(code,6)
-    accepted.push(packet)
+    if(q.m!==m)continue
+    accepted.push(approachPacket(m.id,crossingStamp(q),code))
     const type=path?.pad?'pad':mode
     count(type)
     if(process.env.EXAMPLES)console.log(JSON.stringify([m.id,type,key,q.road.name,m.x,m.z,q.x,q.z,q.nx,q.nz,t,q.drive?.t,path?.t,path?.half,tone]))

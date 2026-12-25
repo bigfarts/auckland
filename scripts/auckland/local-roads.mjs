@@ -1,6 +1,7 @@
 // Publish only the complete, mutually compatible profiles that pass
 // the same graph, terrain, paint and approach queries as the viewer.
 import {readFileSync,writeFileSync} from 'node:fs'
+import {approachRecords} from '../../src/auckland/streetscape-observations.js'
 import {district} from '../../test/district.mjs'
 import {District} from '../../src/auckland/batch.js'
 import {Region} from '../../src/auckland/world.js'
@@ -148,8 +149,8 @@ function inspect(key,plan){
       if(!next||next.d>.45&&next.d>old.d+.15)return
     }
   }
-  const guarded=new Set(),bytes=Buffer.from(observations[key]||'','base64')
-  for(let i=0;i<bytes.length;i+=8)guarded.add(s.b[bytes.readUInt16LE(i)]?.[0])
+  const guarded=new Set()
+  for(const {id} of approachRecords(observations[key]))guarded.add(id)
   const before=new District(prior,s.x,s.z,1200,0,1),after=new District(world,s.x,s.z,1200,0,1)
   const revised=new Map([...world.houses(x,z,600)].map(m=>[m.id,m]))
   for(const m of prior.houses(x,z,600)){

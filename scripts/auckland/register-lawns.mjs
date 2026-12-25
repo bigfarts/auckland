@@ -1,6 +1,8 @@
 // The image inspection runs on a snapshot of the original walking plan.
 // Reject future measurements that no longer describe the same approach.
 import {readFileSync,writeFileSync} from 'node:fs'
+import {approachPacket} from './approach-packet.mjs'
+import {approachRecords} from '../../src/auckland/streetscape-observations.js'
 import {district} from '../../test/district.mjs'
 import {District} from '../../src/auckland/batch.js'
 import {frontagePlan,blockedCrossing} from '../../src/auckland/streetscape-access.js'
@@ -24,26 +26,25 @@ const controls=JSON.parse(readFileSync(new URL('entrance-grass.json',import.meta
 const checked=new Map(controls.map(([id,,,stone,green])=>[id,stone<=55&&green>=850]))
 for(const key in grass)delete grass[key]
 const measured=new Set()
-for(const data of [entrances,crossings])for(const [key,value] of Object.entries(data)){
-  const page=Buffer.from(value,'base64')
-  for(let k=0;k<page.length;k+=8)measured.add(key+'/'+page.readUInt16LE(k))
+for(const data of [entrances,crossings])for(const page of Object.values(data)){
+  for(const {id} of approachRecords(page))measured.add(id)
 }
 
 let state=district(),count=0
 function check([i,j,row,holdout,strict]){
-  const [id,road,index,x,z,tx,tz,sign,a,h]=row,key=i+'_'+j
+  const [id,road,,x,z,tx,tz,sign,a,h]=row,key=i+'_'+j
   if(omit.has(id))return 'excluded'
   if(checked.has(id)){
     if(!checked.get(id))return 'finer imagery'
   }else if(!strict)return 'uncertain'
-  if(measured.has(key+'/'+index)||gardens.has(id)||paving.has(id))return 'record'
+  if(measured.has(id)||gardens.has(id)||paving.has(id))return 'record'
   if(seen.has(id))throw Error('Duplicate candidate '+id)
   seen.add(id)
   if(++count%187===0)state=district()
   const {world,area}=state
   area(x,z,150)
   const m=[...world.houses(x,z,55)].find(v=>v.id===id)
-  if(!m||m.s.i!==i||m.s.j!==j||m.s.b[index]!==m.r)return 'index'
+  if(!m||m.s.i!==i||m.s.j!==j)return 'owner'
   const b=new District(world,x-15,z-15,30,0,1)
   const q=frontagePlan(b,m),p=q?.foot
   if(!p||lawnStart(q)==null||footStation(q)!=null)return 'priority'
@@ -68,9 +69,7 @@ function check([i,j,row,holdout,strict]){
   gardenPath(b,q)
   if(b.gardenSteps?.length)return 'garden flight'
 
-  const data=Buffer.alloc(6)
-  data.writeUInt16LE(index)
-  data.writeUInt32LE(walkSignature(q),2)
+  const data=approachPacket(id,walkSignature(q))
   if(!pages.has(key))pages.set(key,[])
   pages.get(key).push(data)
   console.log(JSON.stringify([id,q.road.name,x,z,ax,az,m.x,m.z,holdout,key,q.f.period,!!q.drive,!!b.batches?.size]))

@@ -109,6 +109,32 @@ def returns(path):
             assert mask.sum() > 50 and 1 < np.median(h[mask]) < 1.6
     west = (abs(u+.137*(w+9.4)+5.78) < .34) & (w > -9.33) & (w < 5.81)
     print("side boundary", west.sum(), np.quantile(h[west], [.1, .5, .9]).round(3))
+    # The public concrete ribbon continues into two recessed groups.
+    # Normalise only for the gentle longitudinal fall along their fronts.
+    v = w+.019*u
+    z = h+.007*u
+    for l, r in [(12.65, 30.19), (39.43, 56.21)]:
+        span = (u >= l) & (u < r)
+        apron = span & (v < -11.47) & (w > -13.55)
+        court = span & (v > -9.49) & (v < -7.59)
+        print("court", l, r, "crossing and setback intensity, coverage")
+        for mask in [apron, court]:
+            level = mask & (abs(z) < .38)
+            print(level.sum(), mask.sum(), np.median(intensity[level]))
+        assert np.count_nonzero(apron & (abs(z) < .38)) > .84*apron.sum()
+        assert np.count_nonzero(court & (abs(z) < .38)) > .52*court.sum()
+    for l, r in [(8.3, 12.14), (30.68, 34.17), (35.74, 38.61), (56.92, 59.32)]:
+        bed = (u >= l) & (u < r) & (v > -9.52) & (v < -8.51)
+        print("planted end", l, r, bed.sum(), "median", np.median(z[bed]).round(2))
+        assert bed.sum() >= 10 and np.median(z[bed]) > 1.05
+    for l, r in [(35.35, 39.7), (56.6, 61.1)]:
+        crown = (u >= l) & (u < r) & (v < -11.1) & (w > -14.4-.005*u) & (h > .78) & (h < 6)
+        print("berm", l, r, crown.sum(), "top", np.quantile(z[crown], .95).round(2))
+        assert crown.sum() >= 60
+    for centre in [16.65, 21.27, 25.94]:
+        rail = (abs(u-centre) < .136) & (w > -9.32) & (w < -5.1) & (h > .25) & (h < 1.1)
+        print("divider", centre, rail.sum(), "along", np.ptp(w[rail]).round(2))
+        assert rail.sum() >= 4 and np.ptp(w[rail]) > 1.88
 
 
 def photo(path):

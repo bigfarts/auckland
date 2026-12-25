@@ -38,6 +38,51 @@ const surveys=new Map([
       [-5.799,-9.21,.072,-9.331,'timber',1.077,0x302c27,{flush:true}]],
     box:[1.018,-9.234,0x322d2b,.963,0,{tx:.90798865,tz:.418994763,flat:true}]
   }],
+  // These two wide, recessed courts share the public walk. Thin plans
+  // beside each end gable carry planting and a street screen. The strips
+  // describe measured pavement runs, independent of the door count.
+  [-958298217,{
+    kind:2,sheet:[-7,-7],stamp:1171830598,road:173394495,gate:[20.42,-9.92],
+    base:[-7546.5,-7246.5,.90798865,.418994763],
+    links:[[173394495,2617419283],[1409918850,1352393131]],
+    threshold:[20.48,-4.51],bay:[27.24,-4.56],
+    crossing:[28.101,-10.09,28.101,-14.32,2.247,concrete],
+    crossings:[[23.589,-10.01,23.589,-14.3,2.286,concrete],
+      [19.031,-9.91,19.031,-14.3,2.29,concrete],
+      [14.654,-9.832,14.654,-14.3,2.12,concrete],
+      // The last opening ends at the outer edge of the public walk.
+      [31.632,-11.549,31.632,-14.3,1.303,concrete,true],
+      [34.222,-11.592,34.222,-14.3,1.306,concrete,true]],
+    drives:[[14.431,-4.59,14.431,-9.87,2.318,aggregate],
+      [19.031,-4.61,19.031,-9.95,2.292,aggregate],
+      [23.589,-4.655,23.589,-10.031,2.284,aggregate],
+      [27.378,-4.686,27.378,-10.091,1.534,aggregate],
+      [29.491,-8.021,29.491,-10.091,.606,aggregate]],
+    walk:[[20.42,-10.76,.541]],turf:true,
+    walls:[[8.326,-9.474,12.242,-9.545,'timber',1.105,0x372c26,{flush:true}],
+      [16.696,-8.847,16.784,-4.821,'slat',.912,0x41362e,louvres],
+      [21.27,-8.751,21.326,-4.856,'slat',.895,0x41362e,louvres],
+      [25.746,-9.129,25.774,-4.847,'slat',.942,0x41362e,louvres],
+      [30.421,-9.876,34.23,-9.944,'slat',1.055,0x3b332d,louvres]]
+  }],
+  [-958298218,{
+    kind:2,sheet:[-7,-7],stamp:456586259,road:173394495,gate:[44.06,-10.404],
+    base:[-7546.5,-7246.5,.90798865,.418994763],
+    links:[[173394495,2617419283],[1409918850,1352393131]],
+    threshold:[44.12,-4.87],
+    crossing:[45.501,-10.46,45.501,-14.3,2.21,concrete],
+    crossings:[[41.309,-10.37,41.309,-14.3,2.017,concrete],
+      [49.987,-10.548,49.987,-14.3,2.287,concrete],
+      [54.314,-10.633,54.314,-14.3,2.047,concrete]],
+    drives:[[40.941,-4.944,40.941,-10.378,2.37,aggregate],
+      [45.501,-4.978,45.501,-10.469,2.211,aggregate],
+      [49.987,-5.015,49.987,-10.562,2.294,aggregate],
+      [53.763,-5.078,53.763,-10.635,1.503,aggregate],
+      [55.743,-8.363,55.743,-10.635,.494,aggregate]],
+    walk:[[44.06,-11.25,.541]],turf:true,
+    walls:[[35.618,-10.002,38.805,-10.061,'timber',1.093,0x372e27,{flush:true}],
+      [56.789,-10.41,60.697,-10.487,'timber',1.087,0x372f28,{flush:true}]]
+  }],
   // A clipped, continuous street hedge runs past the low wing up to
   // the opening at the entry gable. The right end is under a tree.
   [4100454,{
@@ -123,6 +168,21 @@ const surveys=new Map([
     drives:[[10.52,2.01,10.52,.49,2.97,aggregate],[10.64,.55,10.64,-5.21,3.583,aggregate]],
     // Pavers beside the full-width court, one unobstructed walking line.
     walk:[[6.19,-.14,.85],[6.19,-5.51,.936,[7,.69,.49,.11]]]
+  }],
+  // A side door opens onto a veranda behind the crossing. The open
+  // stair returns to the street across the asphalt below it.
+  [3946886,{
+    sheet:[0,3],kind:2,stamp:2173812001,road:7634080,gate:[1.294,-15.712],
+    threshold:[6.005,-5.358],
+    crossing:[1.29,-15.721,1.406,-20.906,2.102,tar,2.301],
+    drives:[[1.97,-7.35,1.97,-13.28,2.822,tar],
+      [1.315,-13.24,1.315,-15.764,2.151,tar]],
+    side:[[.146,-7.41,.146,-1.72,1.005,tar]],
+    walk:[[2.193,-5.181,.528],[2.205,-7.652,.534],[1.58,-15.759,.62]],turf:true,
+    walls:[[-.938,-15.72,-.955,-1.76,'picket',1.089,0xe8e6df,{level:true,pitch:.113}],
+      [3.477,-15.686,12.632,-15.72,'picket',1.024,0xe8e6df,{level:true,pitch:.113}]],
+    garden:[[3.81,-6.748,10.867,-6.739,.846,.886]],
+    box:[3.868,-15.872,0x3a3532,1.138]
   }],
   // The double-width entrance on the side street leads to a broad
   // slab under both pitches. A low retaining edge ends by the crossing.
@@ -399,7 +459,7 @@ function meetStreet(world,drive){
 
 export function surveyedYard(world,m,f){
   const q=surveys.get(m.id)
-  if(!q||!f?.door||!f.front||m.r[6]!==1)return
+  if(!q||!f?.door||!f.front||m.r[6]!==(q.kind??1))return
   const [i,j]=q.sheet??[-8,-1]
   if(m.s.i!==i||m.s.j!==j||structureStamp(m.r)!==q.stamp)return
   const base=q.base??bandSurvey(m.r)?.sections?.base
@@ -412,7 +472,7 @@ export function surveyedYard(world,m,f){
   }
   // A court can be visible without a clear view of the actual door.
   // Require the existing entrance to line up. Never assign a new one.
-  if(q.threshold&&(f.garage||!onWall(f.door,q.threshold)))return
+  if(q.threshold&&(!onWall(f.door,q.threshold)||(q.bay?!onWall(f.garage,q.bay):f.garage)))return
   if(q.links&&q.links.some(([id,stamp])=>{
     const r=m.s.r?.find(r=>r[0]===id)
     return !r||laneStamp(r)!==stamp
@@ -448,6 +508,15 @@ export function surveyedYard(world,m,f){
   }else outer.joined=false
   if(q.grass)outer.grassCentre=q.grass
   const paths=[outer]
+  // Full-width crossings are represented by adjoining runs so that
+  // the kerb can follow the local road grade across a long opening.
+  for(const row of q.crossings??[]){
+    const drive=run(row)
+    if(!meetStreet(world,drive))return
+    const edge=world.roadAt(drive.bx,drive.bz,15,r=>r.id===q.road,true)?.road
+    if(!edge||edge.r!==road.r)return
+    paths.push({...drive,joined:false,deck:row[6]})
+  }
   for(const row of q.drives||[])paths.push({...run(row),deck:true,landing:row[6]})
   for(const row of q.side||[])paths.push({...run(row),drive:false})
   // A rectangular pad terminates inside the fence. Rounded access
@@ -505,6 +574,8 @@ export function surveyedYard(world,m,f){
 // unmeasured status and the matched yard before replacing any part of a
 // divider. Keep the rear span where the observed frontage ends.
 const replaced=new Map([
+  [25837068562,[3946886,146,-494,-12.89,1.17]],
+  [28311708547,[3946886,29,9,-.769,.769]],
   [4974008871307,[4100188,6,-25,-.66,.66]],
   [4826822350004,[4100081,136,34,-3.51,3.51]],
   [4824540648561,[4100085,136,33,-3.5,3.5]],

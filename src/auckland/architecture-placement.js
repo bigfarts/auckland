@@ -14,12 +14,26 @@ export function rememberPlacement(i,j,r,next){
     const [a,b]=p[(index+1)%p.length]
     return {cx:(u+a)*.5,cz:(v+b)*.5}
   })
-  plans.set(r,{bounds,r:r.slice(),path:next,dx,dz,walls})
+  plans.set(r,{x,z,bounds,r:r.slice(),path:next,dx,dz,walls})
 }
 
 export function placement(r){
   const q=plans.get(r)
   if(q&&r[1]===q.path)return q
+}
+
+// Evidence about a whole roof can survive a surveyed translation. The
+// active record must still be the same registered house on this sheet.
+// Retain the original directed ring for the observation's own stamp.
+export function translatedSource(r,s){
+  const q=placement(r)
+  if(!q||s.x!==q.x||s.z!==q.z)return
+  const old=q.r,p=old[1],path=r[1]
+  if(p.length!==path.length||r[10]?.length||r[11]?.length||r[13]?.length||r[14]?.length)return
+  for(const k of [0,2,3,4,6,7,8])if(r[k]!==old[k])return
+  const dx=Math.round(q.dx*10),dz=Math.round(q.dz*10)
+  for(let k=0;k<p.length;k+=2)if(path[k]!==p[k]+dx||path[k+1]!==p[k+1]+dz)return
+  return old
 }
 
 export function previousCentre(m){

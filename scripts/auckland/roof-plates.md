@@ -93,7 +93,7 @@ Walking and skyline heights differed by 4.4 cm on average before
 and 0.2 cm after. Including rims and untargeted parts of the same
 plans, 32,896 reserved rays gave walking MAE 2.926 to 1.518 m and
 skyline MAE 2.980 to 1.610 m. The affected walking batches produced
-729,091 triangles before and 723,019 after.
+729,091 triangles before and 723,133 after.
 
 This measures agreement with held-out samples of the same acquisition,
 which can share interpolation and registration errors with training
@@ -149,3 +149,25 @@ from 42.81 to 24.76 across 3,618 pixels. Shadows, mixed materials
 and small installations can contribute to the colour. This checks
 agreement within a single photograph before lighting. It cannot
 verify the paint formulation, material type or final render brightness.
+
+## Repeated rectangular markings
+
+A separate check tests for dark markings on the matched surfaces.
+Run `roof-plate-inlays.py` after generating the base swatches. It
+keeps their values, uses the same training split, checks for a bright
+border around each rectangle and requires a complete grid. The size,
+spacing and projected position must agree for every instance. The
+renderer replaces only those patches of the marked band, retaining
+one continuous UV frame, the measured height and the same surface area.
+
+```sh
+python3 scripts/auckland/roof-plate-inlays.py "$work/plans.jsonl" "$work/inlays.js"
+cmp "$work/inlays.js" src/auckland/architecture-plate-inlay-data.js
+```
+
+Only the Auckland Council Albany Hub passed. The six shapes appear
+in two columns on the bright middle section of a long raised volume.
+Applied RGB (82, 88, 88) agrees more closely with the aggregate of
+56 reserved pixels (78, 84, 84) than the surrounding band (168, 173, 171).
+The photograph establishes a colour contrast. It leaves the actual
+use of these shapes unknown.

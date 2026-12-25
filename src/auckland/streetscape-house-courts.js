@@ -1,0 +1,94 @@
+// A surface in the private front garden does not imply a driveway,
+// parking space, kerb crossing or any change to an existing entrance.
+import pages from './streetscape-house-court-data.js'
+import {laneStamp,structureStamp} from './architecture-plan-stamp.js'
+
+export function houseSurfaceStamp(wall,road){
+  let h=structureStamp(wall)
+  for(const k of [wall[6],laneStamp(road)])h=Math.imul(h^k,16777619)
+  return h>>>0
+}
+
+const cache=new WeakMap(),empty=[]
+export function houseCourts(s){
+  const saved=cache.get(s)
+  if(saved)return saved
+  const payload=pages[s.i+'_'+s.j]
+  if(!payload){
+    cache.set(s,empty)
+    return empty
+  }
+  const data=Uint8Array.from(atob(payload),c=>c.charCodeAt(0))
+  const view=new DataView(data.buffer),out=[]
+  for(let i=0;i+28<=data.length;i+=28){
+    // Bind both the wall and the public way. A clipped way may occur
+    // more than once on its sheet. The full polyline distinguishes it.
+    const signed=view.getInt32(i,true),id=Math.abs(signed),way=view.getUint32(i+4,true)
+    const stamp=view.getUint32(i+8,true),walls=s.b.filter(r=>r[0]===id)
+    if(walls.length!==1)continue
+    const streets=s.r.filter(r=>r[0]===way&&houseSurfaceStamp(walls[0],r)===stamp)
+    if(streets.length!==1)continue
+    const p=[]
+    for(let j=0;j<8;j++)p.push(view.getInt16(i+12+j*2,true)*.1)
+    const a=Math.min(p[0],p[2],p[4],p[6]),b=Math.min(p[1],p[3],p[5],p[7])
+    const c=Math.max(p[0],p[2],p[4],p[6]),d=Math.max(p[1],p[3],p[5],p[7])
+    out.push({a,b,c,d,p,id,way,chip:signed<0})
+  }
+  cache.set(s,out)
+  return out
+}
+
+// A few inferred border plants would stand in the new concrete. Query
+// this block only, leaving canopy returns and root locations untouched.
+export function courtMargins(block,pad){
+  const {cx,cz,size}=block,radius=size*.5+pad
+  const cuts=[]
+  for(const s of block.region.near(cx,cz,radius)){
+    const x=cx-s.x,z=cz-s.z
+    for(const {p,a,b,c,d} of houseCourts(s)){
+      if(a>x+radius||c<x-radius||b>z+radius||d<z-radius)continue
+      cuts.push(p.map((v,i)=>v+(i%2?s.z:s.x)))
+    }
+  }
+  return cuts
+}
+
+// Interpolate between matching edges, keeping inferred control joints
+// inside the exact rounded survey corners at every atlas resolution.
+function seams(g,p,x,z,chip){
+  g.save()
+  g.lineCap='butt'
+  g.beginPath()
+  for(const [a,b,c,d] of [[0,2,6,4],[0,6,2,4]]){
+    const span=Math.hypot(p[b]-p[a],p[b+1]-p[a+1])
+    const count=Math.round(span/3.01)
+    for(let i=1;i<count;i++){
+      const t=i/count,u=1-t
+      g.moveTo(x+p[a]*u+p[b]*t,z+p[a+1]*u+p[b+1]*t)
+      g.lineTo(x+p[c]*u+p[d]*t,z+p[c+1]*u+p[d+1]*t)
+    }
+  }
+  g.strokeStyle=chip?'#0bdb12':'#0bdb08'
+  g.lineWidth=.047
+  g.stroke()
+  g.strokeStyle=chip?'#29db12':'#29db08'
+  g.lineWidth=.016
+  g.stroke()
+  g.restore()
+}
+
+export function paintHouseCourts(g,tile,concrete,block,pad){
+  const x=block?tile.x:0,z=block?tile.z:0
+  const u=block?block.cx-x:0,v=block?block.cz-z:0
+  const r=block?block.size*.5+pad:Infinity
+  for(const {a,b,c,d,p,chip} of houseCourts(tile)){
+    if(a>u+r||c<u-r||b>v+r||d<v-r)continue
+    g.beginPath()
+    g.moveTo(x+p[0],z+p[1])
+    for(let i=2;i<p.length;i+=2)g.lineTo(x+p[i],z+p[i+1])
+    g.closePath()
+    g.fillStyle=block?(chip?'#00db12':'#00db08'):concrete
+    g.fill()
+    if(block&&block.level<2)seams(g,p,x,z,chip)
+  }
+}

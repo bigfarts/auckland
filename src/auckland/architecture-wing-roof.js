@@ -1,6 +1,7 @@
 // Keep the materials and mesh builder out of the two-dimensional atlas.
 import {nearSegment} from './world-math.js'
 import {shade} from '../mesh.js'
+import {veneerUV} from './architecture-veneer.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {at,eps,facets,knots,level,plane,wallSegments} from './architecture-wing-math.js'
 export {sectionPeak} from './architecture-wing-math.js'
@@ -13,6 +14,24 @@ function panelGap(ring,u,w){
     near=Math.min(near,nearSegment(u,w,x,z,a,d))
   }
   return inside?0:Math.sqrt(near)
+}
+
+// Extend a measured brick finish over the raised sides of a low roof.
+// Use the same course heights and datum as the adjacent elevation.
+function parapet(b,A,B,datum,lo,hi,depth,col,finish){
+  const [x,,z]=A,[u,,w]=B
+  const length=Math.hypot(u-x,w-z),r=length*.5,d=depth*.5
+  const p={...finish,modern:true}
+  b.at((x+u)*.5,datum,(z+w)*.5,Math.atan2(z-w,u-x),()=>{
+    const corners=[[-r,d],[r,d],[r,-d],[-r,-d]]
+    let offset=0
+    for(let i=0;i<4;i++){
+      const [a,c]=corners[i],[e,f]=corners[(i+1)%4],end=offset+(i%2?depth:length)
+      b.face('homeBrick',col,[a,lo,c],[e,lo,f],[e,hi,f],[a,hi,c],veneerUV(p,offset,end,lo,hi))
+      offset=end
+    }
+    if(lo>0)b.face('paint',shade(col,.76),[-r,lo,-d],[r,lo,-d],[r,lo,d],[-r,lo,d])
+  })
 }
 
 export function wingRoof(b,group,lines,colour,material='archIron'){
@@ -155,6 +174,18 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
     // the jamb of the recessed ground floor.
     left.suspendEnd=[extended[0].w,h]
     front.suspendStart=[extended[1].w,h]
+    // Evaluate the actual roof over the lintel. Extrapolating the
+    // pitch of the nearest jamb can drive the wall below the beam
+    // or move the gable peak when the porch spans a valley.
+    for(const [i,e] of [left,front].entries()){
+      const zones=edge[i?(side+3)%n:side]
+      if(!Array.isArray(zones))continue
+      const extra=extended[i].w
+      const span={...e,w:e.w+extra,x:e.x-(i?extra:0)*e.nz,z:e.z+(i?extra:0)*e.nx,
+        u:e.u+(i?0:extra)*e.nz,v:e.v-(i?0:extra)*e.nx}
+      const run=wallSegments(span,zones,roofs,local,frames,datum,returns)
+      if(run.length===1)e.tier=extended[i].tier=run[0].tier
+    }
     sides.push(...extended)
     porch={soffit:[A,B,C,D],extended,posts:posts.map(([x,z,w])=>[...point([x,z],h),w])}
   }
@@ -164,7 +195,9 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
     if(sections.parapets)for(const [x,z,u,w,a,h,d] of sections.parapets){
       const A=point([x,z],(a+h)*.5),B=point([u,w],(a+h)*.5)
       const col=group.coating??paint
-      b.line(...A,...B,h-a,d,col,near?'archBrick':'paint')
+      const finish=sections.capture?.finish
+      if(near&&finish?.brick)parapet(b,A,B,datum,a,h,d,col,finish)
+      else b.line(...A,...B,h-a,d,col,near?'archBrick':'paint')
       if(near)b.line(...point([x,z],h),...point([u,w],h),.037,d+.043,rim,'metal')
       if(a<=0&&b.hit)b.hit((A[0]+B[0])*.5,(A[2]+B[2])*.5,Math.hypot(x-u,z-w),d,
         Math.atan2(A[2]-B[2],B[0]-A[0]))
@@ -192,6 +225,28 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
     }
     if(!porch||!near)return
     b.face('paint',soffit,...porch.soffit)
+    if(portico.framing){
+      // Let the beam overlap the top course at the open corner. The
+      // offset lap boards otherwise leave slivers of sky above a door
+      // and at the exposed ends of the two weatherboard walls.
+      const [drop,beam,width]=portico.framing,[A,B,C,D]=porch.soffit
+      const trim=sections.trim,front=lines[(portico.side+3)%lines.length]
+      const y=A[1]
+      const beamAt=(p,q,d,t)=>{
+        const edge=([x,,z])=>[x,y-d+t*.5,z]
+        b.line(...edge(p),...edge(q),t,width,trim)
+      }
+      beamAt(A,D,drop*.49,beam*.74)
+      beamAt(D,C,drop,beam)
+      beamAt(A,B,.039,.074)
+      beamAt(B,C,.039,.074)
+      for(const [x,h,z] of [A,B,C,[front.u,roof(front.u,front.v)-.095,front.v]]){
+        const low=b.ground(x,z)-.254
+        b.at(x,(low+h)*.5,z,Math.atan2(-s,c),()=>{
+          b.box(0,0,0,width*.75,h-low+.015,width*.75,trim,'paint',.597)
+        })
+      }
+    }
     for(const [x,y,z,width] of porch.posts){
       const ground=b.ground(x,z)-.17
       b.box(x,(y+ground)*.5,z,width,y-ground+.025,width,sections.post??sections.trim,'paint',.62)

@@ -1,7 +1,11 @@
 // Run with --all to build all three walking detail levels at every changed plan.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {historyPages} from '../src/auckland/architecture-history-data.js'
+import {streetPlans} from '../src/auckland/architecture-street-openings.js'
+import {translatedSource} from '../src/auckland/architecture-placement.js'
 import {roofHistory,datedDetails} from '../src/auckland/architecture-history.js'
 import {hash,pathBounds} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
@@ -15,7 +19,7 @@ import {edges,corners} from '../src/auckland/roofs.js'
 const all=process.argv.includes('--all')
 const {area,world,get}=district()
 const counts=Array(6).fill(0),styles={}
-let meshes=0,faces=0,doors=0
+let meshes=0,faces=0,doors=0,translated=0
 const keys=Object.keys(historyPages)
 const selected=keys.filter((_,i)=>all||i%Math.ceil(keys.length/20)===0)
 for(const key of selected){
@@ -26,6 +30,12 @@ for(const key of selected){
     if(!survey)continue
     assert(survey>=1&&survey<=5)
     counts[survey]++
+    const source=translatedSource(r,s)
+    if(source){
+      assert.equal(roofHistory({...m,r:source}),survey)
+      assert.equal(roofHistory({...m,r:structuredClone(r)}),undefined)
+      translated++
+    }
     const clone=structuredClone(r)
     clone[1][0]++
     assert.equal(roofHistory({...m,r:clone}),undefined)
@@ -62,6 +72,18 @@ for(const key of selected){
     for(const k of ['x','y','l','r','depth','count','run','rise','turn'])assert.equal(prior?.[k],updated?.[k])
   }
 }
-if(all)assert.deepEqual(counts,[0,1916,2984,759,402,836])
+if(all){
+  // The group-3 observation attached to a former house on the street
+  // no longer has an active owner. Never reuse it on a neighbouring row.
+  assert(streetPlans['-8_-6'].some(([id,stamp])=>id===3657548&&stamp===2866654867))
+  const s=get('-8_-6')
+  assert(!s.b.some(r=>r[0]===3657548))
+  const raw=readFileSync(new URL('../Auckland-data/sheets/-8_-6.js',import.meta.url),'ascii')
+  const data=gunzipSync(Buffer.from(raw.split('"')[3],'base64'))
+  const r=JSON.parse(data.subarray(-data.readUInt32LE(16))).b.find(q=>q[0]===3657548)
+  assert.equal(roofHistory({s,r}),3)
+  assert.equal(translated,2)
+  assert.deepEqual(counts,[0,1916,2984,758,402,836])
+}
 assert(meshes>=3&&doors>0)
-console.log({pages:selected.length,counts,styles,doors,meshes,faces})
+console.log({pages:selected.length,counts,styles,doors,meshes,faces,translated})

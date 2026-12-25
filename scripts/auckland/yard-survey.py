@@ -578,10 +578,35 @@ def court(data):
     assert edge.sum() >= 8 and .11 < np.median(h[edge]) and np.max(h[edge]) < .47
 
 
+def villa(data):
+    plans = json.loads(Path(__file__).with_name('veranda-surveys.json').read_text())
+    row = next(p for p in plans if p['id'] == 3946886)
+    q = Sample(data, row['base'])
+    q.w += 7.14  # Restore the origin used for photo measurements.
+    u, w = q.u, q.w
+    print(row['id'])
+    # The front, left edge and unobstructed part of the entrance.
+    q.section((3.5, -8.546), (7.4, -8.564), .236, .51, 1.024, 1.545, 11)
+    q.section((-.938, -8.58), (-.955, 5.38), .231, .62, 1.089, 1.53, 20)
+    q.section((-.52, -8.55), (3.13, -8.55), .327, .55, 0, 1.69, 0)
+    q.section((3.81, .392), (10.867, .401), .846/2, .448, .886, 1.37, 18)
+    wall = (q.category == 6) & (abs(u-1.355) < .18) & (w > 2.92) & (w < 11.1)
+    wall &= (q.y > 52.31) & (q.y < 55.65)
+    error = np.median(abs(u[wall]-1.355))
+    print('  left wall samples and median residual', wall.sum(), round(error, 3))
+    assert wall.sum() >= 23 and error < .108
+    ground = q.ground & (w > -5.25) & (w < -1.19)
+    road = q.intensity[ground & (u > -.61) & (u < 3.45)]
+    grass = q.intensity[ground & (u > 5.51) & (u < 8.27)]
+    print('  median drive and lawn intensity', np.median(road), np.median(grass))
+    assert min(len(road), len(grass)) > 78 and np.median(road) < .62*np.median(grass)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('las', type=Path, nargs='+')
     group = parser.add_mutually_exclusive_group()
+    group.add_argument('--villa', action='store_true', help='Use Kensington tile BA32_4301')
     group.add_argument('--court', action='store_true', help='Use Flat Bush tile BB32_0632')
     group.add_argument('--portico', action='store_true', help='Use Flat Bush tile BB32_0631')
     group.add_argument('--hips', action='store_true', help='Use Flat Bush tile BB32_0632')
@@ -591,6 +616,8 @@ def main():
     args = parser.parse_args()
     if args.hedges:
         return hedges(args.hedges, args.las)
+    if args.villa:
+        return villa(read(args.las, (43, 120, 3868, 3934)))
     if args.court:
         return court(read(args.las, (14919, 15000, 13342, 13421)))
     if args.portico:

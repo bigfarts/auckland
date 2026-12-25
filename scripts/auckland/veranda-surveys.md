@@ -296,6 +296,49 @@ the shutter facing the driveway, the remaining windows, brickwork,
 posts and drainage fittings are estimates. The map marks only the
 measured wall and its two windows.
 
+## Return porch on Kensington Avenue
+
+[Compare the two gables](https://bigfarts.github.io/auckland/?here=64.83446,3914.47584,-.97978,.082)
+or [approach the porch](https://bigfarts.github.io/auckland/?here=76.32604,3910.60886,-.67995,.158).
+At 3946886 the exposed side wall runs almost a metre inside the eaves.
+The front steps back at a covered porch. The entrance faces across
+the porch and the stairs descend towards the road. Five overlapping
+sheets describe the roof, including the high rear wing and low lean-to.
+At the former chimney position 22 building returns lie no more than
+4.4 cm above the roof. The model drops that inferred chimney.
+Two high returns and the [side view](https://kartaview.org/details/3315569/206)
+support a slender aerial above the main pitch.
+
+The local registration uses the two ridges, verges, valley and eaves
+to constrain four wide-angle views, recorded on 4 December 2020.
+`cameraFit` stores their fitted poses and shared lens parameters.
+It changes neither the source frame IDs nor the cameras used for other
+buildings. Frames 205 and 206 support the two side windows and the
+three-light window under the roof. Frames 207 and
+[208](https://kartaview.org/details/3315569/208) support the small opening
+in the front gable. Each `viewPairs` entry points to two frames for one
+window. The `arch` measurements give its index, jamb, sill, head and
+rise. The glazing at the far right, partly hidden by the tree, remains
+an estimate. The rear windows, door leaf, precise threshold and tread
+count are also estimates. The inspector counts three faces and four
+windows. Colour under the porch uses the front wall sample.
+
+`turnDeck` gives turn direction, landing depth, stair station along
+the landing, opening width, step count, run, balustrade height and
+handrail side. The post, beam and rail are visible on the left. Exact
+trim sizes and the identity of a thin upright on the side wall remain
+uncertain. The green hedge, white pickets and asphalt approach have
+[separate ground checks](yard-survey.md#kensington-avenue).
+
+`roofLights` identifies wing, pitch, centre U and W, horizontal width,
+depth and estimated curb rise. Three views support the 0.55 by 0.86 m
+plan of the glazed opening. Its registration checks that all four corners
+with the flashing lie on one exposed plane. A seventh value in `rakes`
+specifies the drop to the tie. The optional final triple describes the
+short service loop at the centre. Its path beyond the attachment is unknown.
+An empty `dormers` list allows timber gable fittings with no observed
+upper return windows.
+
 ## Coordinates and checks
 
 [Detached house registration](house-frontages.md) describes the local metre
@@ -381,12 +424,13 @@ medians. Omit the argument to use the recorded channels.
 
 ```sh
 python3 scripts/auckland/house-frontages.py --wings scripts/auckland/veranda-surveys.json \
-  "$WORK" "$LAS/BA32_4336.laz" "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz" "$LAS/BB32_0632.laz"
+  "$WORK" "$LAS/BA32_4336.laz" "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz" "$LAS/BB32_0632.laz" "$LAS/BA32_4301.laz"
 node scripts/auckland/register-frontages.mjs "$PRIOR" "$WORK" "$WORK/architecture-veranda-data.js"
 cmp "$WORK/architecture-veranda-data.js" src/auckland/architecture-veranda-data.js
 node scripts/auckland/survey-photos.mjs --check
 node test/architecture-frontages.mjs "$WORK/frontage-checks.json" "$PRIOR"
 node test/architecture-veranda.mjs
+node test/architecture-kensington.mjs
 node test/architecture-flat-bush.mjs
 node test/architecture-row-houses.mjs
 node test/yard-survey.mjs
@@ -461,6 +505,12 @@ a lower sheet. An angled laser pulse can reach under an overhang.
 The correct surface at these positions remains uncertain and all
 returns count in the comparisons.
 
+At 3946886 all versions cover all 416 reserved roof returns. Median
+absolute height error falls from 9.1 to 1.9 cm. The 90th percentile
+falls from 163.0 to 5.4 cm, the 95th percentile from 219.9 to 6.3 cm.
+The corresponding packed errors are 2.0, 5.4 and 6.8 cm. Lower returns
+under the overlapping eaves remain in the comparison.
+
 ## Projected roof coverage
 
 This check projects upward-facing roof triangles into the horizontal
@@ -491,6 +541,13 @@ coverage. Height checks reserve a separate interior sample.
 | 4100603 | 258.410 | 304.167 | 291.029 | 271.261 | 2,511 / 2,538 | 215 |
 | 4100607 | 257.460 | 287.312 | 290.143 | 265.172 | 2,567 / 2,579 | 216 |
 | 4100583 | 169.055 | 228.442 | 236.106 | 219.170 | 1,903 / 1,909 | 151 |
+| 3946886 | 120.845 | 169.353 | 165.381 | 157.102 | 2,950 / 2,972 | 161 |
+
+At 3946886 the main sheet covers 33.027 m² inside LINZ beyond the
+walking perimeter. The two rear sheets add 3.307 and 0.031 m² there.
+The remaining 12.251 m² of LINZ outside the roof contains 101 ground
+returns and 22 first building returns. The packed projection leaves
+0.081 m² of the detailed roof outside its edge.
 
 At 4100583 the 2017 outline includes 60.004 m² beyond the current
 walls. Eaves cover 27.38 m² there, including the setback over the
@@ -504,11 +561,11 @@ together cover 16.94 m² beyond the earlier outline, giving 89.32%
 intersection over union with LINZ.
 
 Use the [outline audit snapshot](outline-audit.md) for `SNAPSHOT`
-and the same four survey tiles as above.
+and the same five survey tiles as above.
 
 ```sh
 node test/frontage-projection.mjs | python3 scripts/auckland/frontage-projection.py \
-  "$SNAPSHOT" "$LAS/BA32_4336.laz" "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz" "$LAS/BB32_0632.laz"
+  "$SNAPSHOT" "$LAS/BA32_4336.laz" "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz" "$LAS/BB32_0632.laz" "$LAS/BA32_4301.laz"
 ```
 
 ## Sources
@@ -516,9 +573,9 @@ node test/frontage-projection.mjs | python3 scripts/auckland/frontage-projection
 The adapted photographic observations and their generated records are
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Credit
 KartaView contributor 40982 and Grab, sequence 3644289, 23 May 2021,
-and sequence 3587601, 6 October 2020. The
+sequence 3587601, 6 October 2020, and sequence 3315569, 4 December 2020. The
 repository distributes numerical observations only. Roof and plan references
 come from Regional Software Holdings Limited, Auckland 2024 Part 1,
-tiles BA32_4336, BB32_0630, BB32_0631 and BB32_0632 in NZTM2000, [NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/)
+tiles BA32_4301, BA32_4336, BB32_0630, BB32_0631 and BB32_0632 in NZTM2000, [NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/)
 from LINZ and [Auckland Council 2024–25 imagery](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/)
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

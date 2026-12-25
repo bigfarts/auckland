@@ -17,15 +17,16 @@ import data from '../src/auckland/streetscape-entrance-lawns.js'
 const omit=process.argv.includes('--filter')
 const ids=new Set(),reasons={}
 let state=district(),probes=0,meters=0,flights=0
-function test(key,index,stamp){
-  const {world,get,area}=state,sheet=get(key),row=sheet.b[index]
+function test(key,id,stamp){
+  const {world,get,area}=state,sheet=get(key),row=sheet.b.find(r=>r[0]===id)
+  assert(row,id)
   assert(!ids.has(row[0]))
   ids.add(row[0])
   const {x,z}=pathBounds(row[1],.1,sheet.x,sheet.z)
   area(x,z,152)
   // Loading a page corner can evict the original sheet instance.
   // Compare the active row at that address, even after a reload.
-  const active=get(key).b[index]
+  const active=get(key).b.find(r=>r[0]===id)
   assert.equal(active[0],row[0])
   const m=[...world.houses(x,z,28)].find(m=>m.r===active)
   if(!m)return 'house'
@@ -86,12 +87,11 @@ function test(key,index,stamp){
 
 for(const [key,text] of Object.entries(data)){
   const page=Buffer.from(text,'base64')
-  assert(page.length%6===0)
-  for(let i=0;i<page.length;i+=6){
-    const index=page.readUInt16LE(i)
-    const reason=test(key,index,page.readUInt32LE(i+2))
+  assert(page.length%10===0)
+  for(let i=0;i<page.length;i+=10){
+    const id=page.readIntLE(i,6)
+    const reason=test(key,id,page.readUInt32LE(i+6))
     if(reason){
-      const id=state.get(key).b[index][0]
       if(omit)console.log(JSON.stringify([id,reason]))
       else console.error(id,reason)
       reasons[reason]=(reasons[reason]||0)+1

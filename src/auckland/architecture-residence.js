@@ -39,6 +39,8 @@ import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,boardOffset,battenWidth,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {measuredSides,sampledTones,panelPaint,sideFinish,setbackFinish,measuredWindows,windowBlocksEntry} from './architecture-street-cladding.js'
+import {cornerRows,cornerFace} from './architecture-corner-rows.js'
+import {cornerOpenings,cornerDetails,cornerCoping,copingDepth} from './architecture-corner-lights.js'
 import {composition,surround} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
@@ -379,7 +381,9 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts,raked=false){
     const uv=material==='siding'?[first,0,first,w/2.4,end,w/2.4,end,0]:[s,0,t,0,t,h/tile,s,h/tile]
     b.face(material,colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],uv,[.701,.701,.92,.92])
   }
-  if(b.level===2||w<.48)return
+  // Photographs show uninterrupted brick through these corners and
+  // above the windows, with only the metal flashing over the parapet.
+  if(b.level===2||w<.48||p.brick&&p.observedWindows?.panel)return
   const trim=material==='archBrick'?0x9b8270:p.trim
   if(!p.brick||p.modern)bead(b,l-.017,l+.085,bottom,high,0,.0875,trim,.721,p.shed?null:'stile')
   // Physical weatherboards stand 27–34 mm proud. The next wall's
@@ -494,6 +498,8 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   let openings,partial
   const seen=p.observedWindows
   const clearWall=seen&&party==null&&!occupied&&!result.steps?.gallery
+  if(clearWall&&seen.panel&&rows===2&&!garage)
+    partial=cornerOpenings(result,p,e,bottom,high,grade,detail)
   // A confirmed interval down the return of the house can have a
   // stair light spanning floors and no lower window underneath it.
   // Keep the rest of the side rooms on their ordinary runs.
@@ -513,7 +519,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   for(let j=0;j<rows;j++){
     const y=bottom+j*storey
     if(party!=null&&y+.376<party)continue
-    if(clearWall&&!seen.visible){
+    if(clearWall&&!seen.visible&&!seen.panel){
       const {ground,entry}=p.observedWindows
       const lower=j===0&&(entry?.repeat||entry?.shaded?entry===door?.observed:ground)
       const conflict=lower&&((door&&windowBlocksEntry([p.observedWindows],e,door.t,Math.max(door.w,1.628)))||
@@ -720,6 +726,7 @@ function openings(b,e,p,layout,plan,grade,high,street){
     })
     roomCoordinates(b,from,p,win)
   }
+  if(plan.panel)cornerDetails(b,p,e,plan)
 }
 
 // Separate entrances, landing levels and living bays follow actual
@@ -1007,10 +1014,12 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   let shortEaves
   const water=spoutPlan(p,b.level)
   const house=p,observed=measuredSides(m),samples=!p.mappedWall&&sampledTones(m)
+  const profiles=!tiers&&!cap&&!folded&&!insetWalls&&cornerRows(m)
   for(let j=0;j<sides.length;j++){
     const rim=sides[j],skin=rim.tier??roofline
     const local=observed&&sideFinish(observed,rim,house)
-    const p=local?.wall??house
+    const corner=profiles?cornerFace(profiles,rim,local?.wall??house):null
+    const p=corner??local?.wall??house
     // A colour observation applies only to the outer wall skin. Keep
     // the original trim, details, openings and inferred cladding type.
     const coat=samples?panelPaint(samples,rim,p):p
@@ -1027,7 +1036,9 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const band=terrainBand(grade,w,under,b.level)
     const {foot}=band
     const {rows,level}=main?stack:wingStoreys(stack,height,band)
-    const facade=full&&(b.level===0||street)
+    const facade=full&&(b.level===0||street||!!corner)
+    const parapet=profiles?.coping&&!skin.style
+    const extended=parapet&&corner?.brick&&facade
     if(local?.display&&!inset&&!combined&&!upper&&(!full||main&&steps?.flights)){
       b.at(e.x,low,e.z,e.yaw,()=>displayWall(b,e,p,local.display,steps?.flights,grade,foot,height))
       continue
@@ -1042,7 +1053,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const eaves=full&&!inset&&!combined&&(main||wingFace)?
       {e:rim,skin,over:depth,low,high:height,water,header,cuts:pitchStations(rim,skin,header),offset:0}:null
     const reference=e.surveyEdge?.seedEdge??e.seedEdge??e.surveyEdge??e
-    const accent=!local?.wall&&!p.mappedWall&&p.modern&&!main&&w>=1.14&&noise(reference.cx,reference.cz,p.id+403)<.413
+    const accent=!corner&&!local?.wall&&!p.mappedWall&&p.modern&&!main&&w>=1.14&&noise(reference.cx,reference.cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(reference.cx,reference.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)
       if(upper){
@@ -1111,14 +1122,17 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       const raked=!b.level&&p.brick&&!accent&&!p.shed&&!local&&!inset&&!combined&&skin.style&&
         (eaves?.cuts??pitchStations(rim,skin,header)).some(t=>
           skin(rim.x+t*(rim.u-rim.x),rim.z+t*(rim.v-rim.z))>low+height+.246)
-      wall(b,e,coat,l,r,bottom,height,street,accent,plan?.cuts,raked)
-      if(!combined)shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade,
+      // Continuous brickwork reaches the coping. Leave the actual
+      // roof and openings on their original independently fitted levels.
+      const head=extended?profiles.coping-copingDepth:height
+      wall(b,e,coat,l,r,bottom,head,street,accent,plan?.cuts,raked)
+      if(!combined)shadeEave(b,p,e,foot,bottom,head,p.material==='siding'&&street&&!accent,grade,
         raked&&finish.material==='archBrick')
       if(!facade)return
-      if(!local?.wall)composition(b,e,p,plan,level,height,rows,street)
+      if(!corner&&!local?.wall)composition(b,e,p,plan,level,height,rows,street)
       if(street)periodWindows(b,p,e,plan,level,height)
       if(street&&!combined)cornice(b,p,e,skin,low,height,plan)
-      openings(b,e,p,layout,plan,grade,height,street)
+      openings(b,e,corner?coat:p,layout,plan,grade,height,street)
       if(combined)return
       if(street&&!inset&&(!main||!steps||height-steps.y>2.624))barge(b,e,skin,low,p,height)
       if(exposed&&p.old)barge(b,e,skin,low,p,height,true)
@@ -1131,8 +1145,14 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       }
     }))
     if(layout?.shutters)continue
-    const gable=local?.gable??p
-    const face=local?gableFinish(gable,low,true):finish
+    if(parapet){
+      cornerCoping(b,sides,j,coat,low,height,profiles.coping,extended)
+      continue
+    }
+    // A full-height survey shares the visible brick batch. Preserve a
+    // separately observed gable even if the wall below has been measured.
+    const gable=corner?.brick&&(!local||local.wall)?coat:local?.gable??p
+    const face=local||corner?.brick?gableFinish(gable,low,true):finish
     const panel=accent&&!local&&face.material!=='siding'
     const lining=panel?'batten':face.material
     const tone=panel?p.accent:face.body

@@ -14,6 +14,15 @@ At U 1.47–6.15 in front of the entrance, 131 first returns have median height 
 
 A roof plane falls about 74 mm per metre from the street end of the return towards the rear. An alternating-band fit gives 0.019 m median and 0.053 m 90th percentile absolute residual on 33 withheld hits. The published plane uses all well-supported hits. Twelve separate returns on the upright flank range from +0.58 to +2.84 m at median U 7.057. Its outer face uses that line. A dark lintel follows the adjacent brow, with a separate one-metre passage outside the flank. The underside, exact finish of the side wall, paving under cover and visibility behind the parked vehicle are uncertain. The open span underneath stays passable. This does not establish a garage or a particular use. A fitted return adds to the existing roof record, leaving the original registration and archive byte ranges intact.
 
+## Two adjoining parking courts
+
+The next two recessed frontages, −958298217 and −958298218, share the same pavement alignment. [Frame 28](https://kartaview.org/details/3595337/28), [frame 30](https://kartaview.org/details/3595337/30) and [frame 32](https://kartaview.org/details/3595337/32) show the open courts, planted ends and low screens. The adapted observations from frames 27–35 of that same sequence carry the same contributor, date and CC BY-SA 4.0 terms. The 2024 returns and aerial check use the same BA31 sheet.
+
+* Across U 12.65–30.19 and 39.43–56.21, respectively 257 of 257 and 167 of 170 first returns at the crossings are within 0.38 m of the local ground trend. The median intensities of those returns are 1895 and 1947. Inside the setbacks, 193 of 248 and 214 of 234 meet that height test, with medians 1558 and 1551. The reconstruction uses concrete crossings and darker aggregate inside. Surface finish and colour are estimates.
+* The crossings follow the modelled kerb in adjoining sections. The strip at U 30.3–35.5 is a parallel parking space between kerb and sidewalk. It ends before the planting and public walk. Small offsets between the image and road model remain. Neither parking depth nor width determines how many units or doors are behind a court. Existing entrances and the first building’s inferred roller stay in place. Moving one invalidates its yard.
+* Three short low dividers have laser hits spread along 2.95–3.23 m beside U 16.65, 21.27 and 25.94. The last divider sits about 0.18 m toward the first two to clear the existing opening. The full lengths, rail spacing and heights are estimates. No dividers were added to the second court. Four planted ends have median returns 1.46–1.72 m above the local ground trend. The two small verge crowns near U 38 and 58 have 95th percentile heights of 3.47 and 2.62 m.
+* The corner return uses the existing wall finish and 79 mm brick course at the same height datum as the adjacent lintel. This keeps the masonry consistent when close to the entrance.
+
 ## Recheck
 
 Run from the viewer root. The Python replay uses the same local raster reader as [architecture-courses.py](architecture-courses.py) with NumPy, SciPy and laspy/lazrs. The optional frame check uses Pillow. Instead of the full TIFF, pass a folder containing its native header and range blocks 146, 147 and 160. No network or imagery is needed by the viewer or the JavaScript test.
@@ -25,4 +34,4 @@ node test/tint-volumes.mjs
 node test/terrace-courts.mjs
 ```
 
-Use the [original compilation procedure](wall-tints.md) if changing the fitted roof. The corner test checks the installed walls, both footway copies, actual kerb drop, nearby planting, three geometry levels, skyline and bidirectional walking routes. Refresh canopy and night placement for sheets −7_−7 and −7_−6 after changing station or path positions.
+Use the [original compilation procedure](wall-tints.md) if changing the fitted roof. The corner test checks the installed walls, both footway copies, actual kerb drop, nearby planting, three geometry levels, skyline and bidirectional walking routes. It also checks the two adjacent courts, including 17 routes between road and building, their screens and their planting. Refresh canopy and night placement for sheets −7_−7 and −7_−6 after changing station or path positions.

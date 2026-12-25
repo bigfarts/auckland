@@ -3,6 +3,9 @@
 // anything from the provider when the user opens a survey page.
 import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {gunzipSync} from 'node:zlib'
+import {unpackSheet} from '../../src/auckland/archive.js'
+import {cornerRows} from '../../src/auckland/architecture-corner-rows.js'
 import {shopElevation} from '../../src/auckland/architecture-shop-colours.js'
 import {shopSection,shopSpans} from '../../src/auckland/architecture-shop-sections.js'
 import {bayRanges} from '../../src/auckland/architecture-bay-data.js'
@@ -221,7 +224,8 @@ for(const [key,{sites}] of Object.entries(identityPages))for(const {addition:r} 
 // A calibrated panel tint identifies one visible elevation. Preserve
 // previous frame links, including frames supporting an adjacent return.
 // A colour observation alone never adds windows or a doorway.
-for(const [raw,id,,stamp,a,b,held] of read('panel-tints').reviewed){
+const panels=read('panel-tints')
+for(const [raw,id,,stamp,a,b,held] of panels.reviewed){
   const sequence=Number(raw)
   const q=panelTints.find(t=>t[0]===id&&t[1]===stamp)
   const capture=Object.values(sequences).find(s=>s.sequence===sequence)
@@ -235,6 +239,38 @@ for(const [raw,id,,stamp,a,b,held] of read('panel-tints').reviewed){
   }
   assert.deepEqual(row.slice(1,4),[stamp,sequence,capture.date])
   for(const frame of [a,b,held])if(!row.slice(4).includes(frame))row.push(frame)
+}
+// Only the horizontal spans with two visible jambs belong on the map.
+// The ordinal on each directed edge indexes upper then ground lights.
+// The Onekiritea fence hides the sill but leaves both jambs visible.
+// Exclude the oblique narrow light and the screened rear opening at
+// Wallace Road. See corner-lights.md for views and registration.
+for(const [id,key,frames,faces] of [
+  [3746487,'-7_-7',[34,35,36,37],[[7,0,1,2],[0,0,1,2],[2]]],
+  [3746508,'-7_-6',[37,38,39,51,52],[[9,0],[8,1],[0],[1,0],[3,0]]]
+]){
+  const raw=layer=>{
+    const path=new URL('../../Auckland-data/'+layer+'/'+key+'.js',import.meta.url)
+    return gunzipSync(Buffer.from(readFileSync(path,'utf8').split('"')[3],'base64'))
+  }
+  const s=unpackSheet(raw('sheets'),false,raw('roofs'))
+  const r=s.b.find(row=>row[0]===id),plan=cornerRows({id,r,s})
+  const record=extras.find(q=>q.id===id),row=rows.find(q=>q[0]===id)
+  assert(plan&&record.stamp===plan.stamp&&row[1]===plan.stamp&&row[2]===3595337)
+  const ring=corners(r[1],s)
+  const segments=faces.map(([index,...slots])=>{
+    const line=[...ring[index],...ring[(index+1)%ring.length]].map(x=>Math.round(x*10))
+    const face=plan.faces.find(q=>q.line.every((x,i)=>line[i]===x))
+    assert(face)
+    const lights=[...face.windows??[],...face.ground??[]]
+    return [...line.map(x=>x/10),slots.map(i=>lights[i].slice(0,2))]
+  })
+  // Replace the single tint-only segment, retaining its original wall.
+  assert.deepEqual(record.segments,[[...segments[0].slice(0,4),[]]])
+  record.segments=segments
+  const sequence=row[2],views=[...new Set([...row.slice(4),...frames])].sort((a,b)=>a-b)
+  for(const k of views)assert(sequences[sequence].frames[k]||panels.cameras[sequence].extra[k])
+  row.splice(4,row.length-4,...views)
 }
 rows.sort((a,b)=>a[0]-b[0])
 assert.equal(rows.length,new Set(rows.map(q=>q[0])).size)

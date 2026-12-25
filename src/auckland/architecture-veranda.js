@@ -2,16 +2,21 @@
 // both runs in the registered door frame, including the climb and turn.
 import {shade} from '../mesh.js'
 import {landing} from './architecture-steps.js'
-import {level} from './architecture-wing-math.js'
+import {level,plane} from './architecture-wing-math.js'
 import {drainpipe} from './architecture-wing-fittings.js'
 import {bandLight,rectangle} from './architecture-band-joinery.js'
 
-function balusters(b,p,l,r,y,rail,cap){
+function balusters(b,p,l,r,y,rail,cap,plain=false){
   const w=r-l,x=(r+l)*.5,high=y+rail
   b.hit(x,0,w,.093)
   b.box(x,high-.025,0,w,.052,.106,cap)
   b.box(x,y+.086,0,w,.063,.084,p.trim)
   b.box(x,high-.069,0,w,.044,.082,p.trim)
+  if(plain){
+    const n=Math.max(1,Math.round(w/(b.level?.208:.127)))
+    for(let i=1;i<n;i++)b.box(l+w*i/n,y+rail*.5,0,.042,rail-.127,.036,p.frame)
+    return
+  }
   const count=Math.max(1,Math.round(w/.368))
   for(let i=0;i<count;i++){
     const u=l+w*i/count,d=w/count
@@ -106,6 +111,42 @@ function deck(b,p,s,grade){
   }
 }
 
+// Open corner porch. The same landing supplies the visible boards, the
+// treads, the rail collisions and the height used by a pedestrian.
+export function turnLanding(b,p,s,grade){
+  const {turn,originX,originZ,width,l,r,y,depth,deckRail:rail}=s
+  const low=Math.min(grade(l,0),grade(l,depth),grade(r,0),grade(r,depth),y-.21)-.184
+  b.at(l,0,depth,0,()=>floor(b,p,r-l,depth,y,low))
+  b.at(0,0,depth-.066,0,()=>balusters(b,p,l,r,y,rail,p.trim,true))
+  b.at(originX-turn*.054,0,0,-Math.PI/2,()=>{
+    const a=originZ-width*.5,d=originZ+width*.5
+    for(const [lo,hi,x] of [[0,a,a],[d,depth,d]]){
+      if(hi-lo<.155)continue
+      balusters(b,p,lo,hi,y,rail,p.trim,true)
+      b.box(x,y+rail*.5,0,.079,rail+.088,.081,p.trim)
+    }
+  })
+  if(b.level<2)landing(b,{...p,old:true},s,grade)
+}
+
+// Segmental head in a rectangular timber surround. A dark, continuous
+// pane behind the trim keeps the normal reflection and room coordinates.
+export function archedTrim(b,p,q,[,jamb,sill,head,rise]){
+  const {l,r,a,c}=q,L=l+jamb,R=r-jamb,top=c-head
+  const z=.037
+  rectangle(b,l,L,a,c,z,p.frame)
+  rectangle(b,R,r,a,c,z,p.frame)
+  rectangle(b,L,R,a,a+sill,z,p.frame)
+  const n=[14,8,4][b.level]
+  for(let k=0;k<n;k++){
+    const x=L+(R-L)*k/n,u=L+(R-L)*(k+1)/n
+    const y=top-rise*(2*k/n-1)**2,v=top-rise*(2*(k+1)/n-1)**2
+    b.face('paint',p.frame,[x,y,z],[u,v,z],[u,c,z],[x,c,z])
+    if(!b.level)b.line(x,y,z,u,v,z,.021,.033,shade(p.frame,.79),'paint')
+  }
+  if(!b.level)b.box((l+r)*.5,a+.01,z,r-l+.121,.066,.165,p.trim)
+}
+
 export function glazedEntry(b,p,s,grade,cut,h,tint){
   const {l,r,a}=cut,x=(l+r)*.5
   bandLight(b,p,{...cut,bar:[],rail:h})
@@ -168,7 +209,7 @@ function finial(b,p,x,y,tip){
 
 // Use the intersection of the measured pitches for both the rake
 // mitres and the turned pendant. The wall origin and roof lip differ.
-function rake(b,p,section,base,[k,u,w,a,d,tip]){
+function rake(b,p,section,base,[k,u,w,a,d,tip,tie,loop]){
   const {base:[x,z,c,s],roofs}=section
   const [one,two]=roofs[k][1]
   const width=Math.hypot(a-u,d-w)
@@ -179,6 +220,28 @@ function rake(b,p,section,base,[k,u,w,a,d,tip]){
   const yaw=Math.atan2(c*(d-w)-s*(a-u),c*(a-u)+s*(d-w))
   b.at(x+c*u+s*w,base,z+s*u-c*w,yaw,()=>{
     if(tip)finial(b,p,width*t,h,tip)
+    if(tie){
+      const l=width*t*(1-tie/(h-at(one,0))),r=width*(t+(1-t)*tie/(h-at(two,1)))
+      b.box((l+r)*.5,h-tie,.004,r-l,.138,.121,p.trim)
+      b.box(width*t,h-tie*.5,0,.137,tie,.124,p.trim)
+      if(loop){
+        // Lined triangle above the crosspiece. Only the service tail
+        // between the attachment and the rake has a known position.
+        const [drop,reach,sag]=loop,x=width*t,y=h-drop
+        b.face('paint',shade(p.trim,.91),[l,h-tie,-.048],[r,h-tie,-.048],[x,h,-.048])
+        if(!b.level){
+          b.pipe([x,y,.05],[x,y,.142],.042,0x45453e,'metal',.037,7)
+          const end=Math.abs(reach)*tie/(reach>0?r-x:x-l)+.078
+          let prev=[x,y,.135]
+          for(let i=1;i<=7;i++){
+            const f=i/7
+            const q=[x+reach*f,y+(drop-end)*f-sag*4*f*(1-f),.135-.076*f]
+            b.pipe(prev,q,.009,0x393736,'paint',.009,5)
+            prev=q
+          }
+        }
+      }
+    }
     if(b.level===2)return
     for(const i of [0,1]){
       const a=Math.min(at(one,i),at(two,i))
@@ -266,6 +329,26 @@ function reflector(b,[u,w,h,radius,yaw],roof){
   })
 }
 
+// Width and depth are horizontal measurements. Pitch and position
+// come from the registered cap, including the small crossfall.
+function roofLight(b,section,[wing,k,u,w,width,depth,rise]){
+  const sheet=section.roofs[wing][1][k]
+  const at=(i,j,h,lip=0)=>{
+    const x=u+i*(width*.5+lip),v=w+j*(depth*.5+lip)
+    return [x,plane(sheet,x,v)+h,-v]
+  }
+  const ring=(h,d)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>at(i,j,h,d))
+  const trim=ring(rise,0),frame=ring(rise-.014,-.014)
+  const apron=ring(.016,.061),rim=ring(.026,0)
+  for(let j=0;j<4;j++){
+    const k=(j+1)%4
+    if(!b.level)b.face('metal',0x888780,apron[j],apron[k],rim[k],rim[j])
+    b.face('paint',0x4a4a49,rim[j],rim[k],trim[k],trim[j])
+    b.line(...trim[j],...trim[k],.047,.047,0x716f67,'metal')
+  }
+  b.face('glass',0x788588,...frame,[0,0,1,0,1,1,0,1])
+}
+
 // A break in the lower roof does not end an upper wall. Continue the
 // nearest measured board only across a common endpoint, equal eave and
 // unchanged direction. Do not transfer any openings to the next part.
@@ -332,7 +415,8 @@ export function gableJoin(b,p,section,roof,base,elevation){
   const {stack,mast,base:[x,z,c,s]}=section
   for(const row of section.rakes??[])rake(b,p,section,base,row)
   const height=(a,v)=>roof(x+c*a+s*v,z+s*a-c*v)-base
-  if(section.shade||section.reflector)b.at(x,base,z,Math.atan2(-s,c),()=>{
+  if(section.shade||section.reflector||section.roofLights)b.at(x,base,z,Math.atan2(-s,c),()=>{
+    if(b.level<2)for(const row of section.roofLights??[])roofLight(b,section,row)
     if(section.shade)sunCanopy(b,section.shade)
     if(section.reflector&&b.level<2)reflector(b,section.reflector,height)
   })

@@ -8,7 +8,7 @@ import {measuredSides,sideFinish} from './architecture-street-cladding.js'
 import {terrainBand} from './architecture-foundation.js'
 import {entryMasonry} from './architecture-entry-masonry.js'
 import {landing} from './architecture-steps.js'
-import {glazedEntry,fanlight,gableJoin} from './architecture-veranda.js'
+import {glazedEntry,fanlight,gableJoin,turnLanding,archedTrim} from './architecture-veranda.js'
 import {gableCourse} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {fascia,edgeLevel} from './roofs.js'
@@ -223,6 +223,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
         const finish=p.lower?.paint&&q.c<=p.lower.top+.011?p.lower.paint:p
         bandLight(b,finish,q)
         if(o.fanlights?.[i])fanlight(b,p,q,o.fanlights[i])
+        if(o.arch?.[0]===i)archedTrim(b,p,q,o.arch)
       }
     }
     for(const band of o.bands||[]){
@@ -254,7 +255,8 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
           reveal(b,p,cut.l,cut.r,cut.a,cut.c,cut.c,-.094)
           leaf(b,p,door,-.079,o.slots)
         }
-        landingBase(b,p,steps,grade)
+        if(steps?.deckRail)turnLanding(b,p,steps,grade)
+        else landingBase(b,p,steps,grade)
       }
     }
     if(o.link){

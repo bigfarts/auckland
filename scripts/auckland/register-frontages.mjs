@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process'
 import {join,resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {pathToFileURL} from 'node:url'
-import {wallSegments} from '../../src/auckland/architecture-wing-math.js'
+import {level,plane,wallSegments} from '../../src/auckland/architecture-wing-math.js'
 import {streetCladding as current} from '../../src/auckland/architecture-street-cladding-data.js'
 
 const [prior,work,out]=process.argv.slice(2).map(k=>resolve(k))
@@ -157,6 +157,20 @@ function trace(row,walls,paint){
       f[4]?.map(z=>cm(s*z)).sort((a,b)=>a-b)??[],f[5]?.length>1?f[5].map(cm):f[5]?.length?cm(f[5][0]):null]
     const o={x,y:cm(row.datum),windows:windows.map(light),...extra}
     assert(Math.abs(length-e.w)<.14)
+    if(o.turnDeck){
+      const [turn,depth,station,span,count,run,rail,side]=o.turnDeck
+      assert(side==null||Math.abs(side)===1)
+      assert(door&&!o.veranda&&row.portico&&row.timber&&Math.abs(turn)===1)
+      assert(depth>1.2&&depth<6&&span>.818&&station>span/2&&station+span/2<depth)
+      assert(Number.isInteger(count)&&count>0&&count<8&&run>.21&&run<.39&&rail>.59&&rail<1.23)
+      assert((row.portico.side+2)%walls.length===face)
+    }
+    if(o.arch){
+      const [k,jamb,sill,head,rise]=o.arch
+      const [l,r,a,c,bars,rails]=windows[k]
+      assert(!bars.length&&!rails.length&&jamb>.08&&sill>.068&&head>.068&&rise>.034)
+      assert(r-l>2*jamb+.3&&c-a>sill+head+rise+.17)
+    }
     if(o.railPanes)for(const [i,panes] of o.railPanes.entries()){
       const unit=o.windows[i]
       assert(!reverse&&unit?.[6]!=null&&panes.length&&new Set(panes).size===panes.length)
@@ -244,7 +258,8 @@ for(const [key,ids] of Object.entries(keys)){
     const {base,roofs,edge,portico,joints,pipes,rear,trim,frame,stamp:before,datum}=input
     const old=s.b.find(r=>r[0]===id),small=coarse.b.find(r=>r[0]===id)
     assert(structureStamp(old)===before&&structureStamp(small)===before)
-    assert(old[2]===deci(datum)&&old[6]===1&&!old[9]&&!old[10]?.length&&!old[11]?.length&&!old[14]?.length)
+    const house=old[6]===1||input.timber&&old[6]===2&&old[7]===1
+    assert(old[2]===deci(datum)&&house&&!old[9]&&!old[10]?.length&&!old[11]?.length&&!old[14]?.length)
     if(perimeter){
       assert.equal(old[12]?.length,6)
       assert.equal(old[7],input.levels)
@@ -266,7 +281,7 @@ for(const [key,ids] of Object.entries(keys)){
         assert.equal(wallSegments(walls[k],zones,roofs,local,[],datum).length,1)
       }
     }
-    const r=[id,path,old[2],deci(input.wall),deci(Math.max(...roofs.map(peak))),old[5],1,input.levels,2]
+    const r=[id,path,old[2],deci(input.wall),deci(Math.max(...roofs.map(peak))),old[5],old[6],input.levels,2]
     if(perimeter){
       r.push('',[],[],planeRecord(input,outline,r))
       // Keep any existing stack in sheet coordinates.
@@ -339,6 +354,30 @@ for(const [key,ids] of Object.entries(keys)){
       assert(input.dormers&&l<r&&back>front&&high>low&&low>=2&&rise>0&&rise<.45)
       assert(Number.isInteger(count)&&count>0&&count<100)
       sections.shade=input.shade
+    }
+    if(portico?.framing){
+      const [drop,beam,width]=portico.framing
+      assert(input.timber&&drop>.052&&drop<.215&&beam>drop&&beam<.36&&width>.121&&width<.245)
+    }
+    for(const [,,,,,,tie,loop] of input.rakes??[])if(loop){
+      const [low,reach,bow]=loop
+      assert(tie>.23&&low>bow&&low<tie&&Math.abs(reach)>.15&&bow>.055&&low+bow<tie)
+    }
+    if(input.roofLights){
+      // The upstand and its flashing must fit entirely on one pitch.
+      for(const [wing,pitch,u,w,width,depth,rise] of input.roofLights){
+        const [[l,r,a,d],surfaces]=roofs[wing]
+        const top=surfaces[pitch]
+        assert(input.dormers&&top&&width>.2&&depth>.2&&rise>.049&&rise<.27)
+        for(const i of [-1,1])for(const j of [-1,1]){
+          const x=u+i*(width/2+.067),y=w+j*(depth/2+.067)
+          assert(l<x&&x<r&&a<y&&y<d)
+          const h=plane(top,x,y)
+          assert(level(surfaces,x,y)===h)
+          for(const [[L,R,A,D],p] of roofs)if(L<x&&x<R&&A<y&&y<D)assert(level(p,x,y)<=h+1e-5)
+        }
+      }
+      sections.roofLights=input.roofLights
     }
     if(input.reflector){
       const [u,w,h,r,yaw]=input.reflector

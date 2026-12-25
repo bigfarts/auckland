@@ -5,6 +5,7 @@ import {clamp,hash,noise,mix} from './world.js'
 import {threeLamps} from './monument-sites.js'
 import {edenLights,edenRoad} from './streetscape-eden.js'
 import {graftonLamps,graftonRoute} from './architecture-grafton-plan.js'
+import {nathanPlan} from './architecture-nathan-plan.js'
 import {closest,support,junctions} from './streetscape-survey.js'
 import {usableRoad,vehicleAccess} from './streetscape-access.js'
 import {groundAt} from './streetscape-height.js'
@@ -158,6 +159,12 @@ function lamps(b,all){
     const d=r.half+.918
     const q=infillSite(b,{x:x+nx*d,z:z+nz*d,k:4,nx,nz,road:r,h},avoid)
     if(!q)return false
+    // The 2024 point survey, 7.5 cm ortho and completed elevations
+    // show clear kerbs here. Retire only these two estimated masts.
+    // Consume the spacing point so it cannot jump across the road.
+    if((r.id===616971254&&Math.hypot(q.x-2746.576,q.z-752.732)<.04||
+        r.id===1423202360&&Math.hypot(q.x-2755.838,q.z-728.25)<.04)&&
+      w.at(q.x,q.z)?.b.some(nathanPlan))return true
     all.columns.push(q)
     added.push(q)
     column(b,{...q,h})

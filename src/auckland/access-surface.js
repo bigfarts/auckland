@@ -275,6 +275,17 @@ export function accessFinish(g,path,close){
   // The surveyed private slab can be wider near the house. Clip the
   // jointed finish to both measured ends, including after a rotation.
   if(path.slab){
+    if(path.gateFill){
+      const [a,b,c,d]=path.gateFill
+      g.fillStyle=colour(0)
+      g.beginPath()
+      g.moveTo(...a)
+      g.lineTo(...b)
+      g.lineTo(...c)
+      g.lineTo(...d)
+      g.closePath()
+      g.fill()
+    }
     g.beginPath()
     const [a,b,c,d]=path.slab
     const corner=(p,q,r)=>{

@@ -24,6 +24,7 @@ import {outlinePages} from '../../src/auckland/architecture-reconcile-data.js'
 import {accessPlans} from '../../src/auckland/architecture-access-data.js'
 import {formerSites} from '../../src/auckland/architecture-renewed.js'
 import {daldyID,daldyFormer,daldyLinks} from '../../src/auckland/architecture-daldy-plan.js'
+import {nathanID,formerNathan} from '../../src/auckland/architecture-nathan-plan.js'
 import {formerPakuranga,activePakuranga} from '../../src/auckland/terrain-pakuranga-survey.js'
 import structures from '../../src/auckland/structures.json' with {type:'json'}
 
@@ -55,6 +56,7 @@ for(const [key,ids] of Object.entries(JSON.parse(readFileSync(0,'utf8')))){
     if(formerPakuranga(id)&&activePakuranga(s.i,s.j,s.r))why.push('motorway')
     if(renewed.some(r=>r[0]===id)||active.has(daldyID)&&daldyFormer(id))why.push('redevelopment')
     if(active.has(daldyID)&&daldyLinks.some(r=>r[0]===id))why.push('lane')
+    if(active.has(nathanID)&&formerNathan.some(r=>r[0]===id))why.push('redevelopment')
     for(const [name,table] of Object.entries(causes)){
       if(table[key]?.some(r=>r[0]===id))why.push(name)
     }

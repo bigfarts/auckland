@@ -9,6 +9,7 @@ import {withSeed} from '../src/mesh.js'
 import {hash} from '../src/auckland/world-math.js'
 import {placement,placementEdge,previousCentre} from '../src/auckland/architecture-placement.js'
 import {facadeModel} from '../src/auckland/architecture-primary.js'
+import {surveyTone} from '../src/auckland/architecture-colour.js'
 import {housePeriod} from '../src/auckland/architecture-front.js'
 import {finishes} from '../src/auckland/architecture-residence.js'
 import {homes} from '../src/auckland/homes.js'
@@ -42,7 +43,7 @@ const offsets=process.argv.includes('--offsets')
 const aligning=offsets||process.argv.includes('--alignment')
 const keys=Object.keys(offsets?offsetPages:aligning?alignmentPages:infillPages),all=aligning||process.argv.includes('--all')
 const replacements=JSON.parse(readFileSync('scripts/auckland/alignment-ridges.json'))
-let rotated=0,mapped=0,removed=0
+let rotated=0,mapped=0,removed=0,tints=0
 const seen=new Set(),examples=[]
 let probes=0,schools=0,houses=0,refitted=0,heights=0,pages=0,beforeFaces=0,afterFaces=0
 for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
@@ -153,6 +154,31 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
         return withSeed(hash(c.x,c.z,id),()=>finishes(h,period,0x999999))
       }
       assert.deepEqual(palette(m),palette(source))
+      // The light grid uses the current row. The skyline reconstructs
+      // an independent replacement. Neither should lose a roof tint
+      // still active on the identical house at walking distance.
+      const colour=surveyTone(origin.r,sheet)
+      if(colour!=null){
+        const live=rows.find(v=>v.first===first)?.r
+        assert.equal(palette(m).roof,colour)
+        assert.equal(surveyTone(r,sheet),colour)
+        assert.equal(surveyTone(live,sheet,true),colour)
+        assert.equal(surveyTone(structuredClone(r),sheet),undefined)
+        assert.equal(surveyTone(r,{x:sheet.x+1200,z:sheet.z}),undefined)
+        for(const row of [r,live]){
+          for(const k of [0,2,3,4,6,7,8]){
+            const prior=row[k]
+            row[k]++
+            assert.equal(surveyTone(row,sheet,true),undefined)
+            row[k]=prior
+          }
+          row[1][2]++
+          assert.equal(surveyTone(row,sheet,true),undefined)
+          row[1][2]--
+          assert.equal(surveyTone(row,sheet,true),colour)
+        }
+        tints++
+      }
     }
     if(Array.isArray(old[9])){
       assert.equal(houseWall(old,corners(old[1],sheet),prior),houseWall(r,corners(ring,sheet),after))
@@ -266,4 +292,5 @@ for(const [x,z,id] of examples){
     }
   }
 }
-console.log({pages,rotated,mapped,removed,buildings:seen.size,houses,schools,refitted,heights,probes,beforeFaces,afterFaces,examples:examples.length,triangles})
+if(offsets)assert.equal(tints,21)
+console.log({pages,rotated,mapped,removed,tints,buildings:seen.size,houses,schools,refitted,heights,probes,beforeFaces,afterFaces,examples:examples.length,triangles})

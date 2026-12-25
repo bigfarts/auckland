@@ -146,6 +146,12 @@ def check_windows(row, photos, wings):
     samples.cv2.setNumThreads(1)
     source = json.loads(wings.with_name('street-cladding.json').read_text())
     survey = source['sequences'][str(row['sequence'])]
+    # A resection against the new wall planes can refine the aperture
+    # checks independently of the earlier wall colour measurements.
+    if row.get('cameraFit'):
+        views = row['cameraFit']
+        assert set(map(int, views)) <= set(row['frames'])
+        survey = {**survey, 'localCameras': {str(row['id']): [row['stamp'], views]}}
     sequence = samples.local_cameras(survey, row['id'], row['stamp'])
 
     def segment(a, b, edge, frames, white='shade'):

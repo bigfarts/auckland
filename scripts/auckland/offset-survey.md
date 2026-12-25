@@ -34,6 +34,16 @@ OpenTopography. See the full acknowledgements and CC BY 4.0 sources in the
 also use © OpenStreetMap contributors. The derived registration data in
 `src/auckland/architecture-offset-data.js` are available under ODbL 1.0.
 
+## Retaining observations
+
+At 21 of the 115 translated houses, an existing roof colour was still
+used on the walking house but missing from the distant roof and bounced
+light. Both consumers now check the same registered translation before
+testing the original colour stamp. The checks include the owning sheet,
+identifier, base height, use, heights, storeys, shape and every vertex
+displacement. A changed outline or courtyard remains ineligible. This
+restores existing observations without making a new colour estimate.
+
 ## Measuring a shift
 
 * At stations spaced about a metre along straight edges, look for one

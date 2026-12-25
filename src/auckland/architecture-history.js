@@ -1,5 +1,6 @@
 // Evidence describes the same plan in several surveys. It cannot certify
 // the age of today's walls, extensions, paint or individual windows.
+import {translatedSource} from './architecture-placement.js'
 import {historyPages} from './architecture-history-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {characterDetails} from './architecture-character.js'
@@ -33,7 +34,10 @@ export function roofHistory(m){
   const {s,r}=m
   if(!s||r[0]<=0||r[6]!==1||r[7]>2||r[10]?.length||r[11]?.length)return
   const q=page(s)?.get(r[0])
-  if(q&&q.stamp===structureStamp(r))return q.era
+  if(!q)return
+  if(q.stamp===structureStamp(r))return q.era
+  const source=translatedSource(r,s)
+  if(source&&q.stamp===structureStamp(source))return q.era
 }
 
 // The numbers below name survey groups, independent of neighbourhood.

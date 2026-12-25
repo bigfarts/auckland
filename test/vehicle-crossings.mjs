@@ -17,13 +17,13 @@ import records from '../src/auckland/streetscape-vehicle-data.js'
 const counts={grass:0,tone:0,lane:0,pad:0,align:0}
 for(const raw of Object.values(records)){
   const bytes=Buffer.from(raw,'base64')
-  assert.equal(bytes.length%8,0)
+  assert.equal(bytes.length%12,0)
   const seen=new Set()
-  for(let i=0;i<bytes.length;i+=8){
-    const index=bytes.readUInt16LE(i)
-    assert(!seen.has(index))
-    seen.add(index)
-    const {kind,tone,t}=reading(bytes.readUInt16LE(i+6))
+  for(let i=0;i<bytes.length;i+=12){
+    const id=bytes.readIntLE(i,6)
+    assert(!seen.has(id))
+    seen.add(id)
+    const {kind,tone,t}=reading(bytes.readUInt16LE(i+10))
     assert(kind in counts)
     if(kind==='tone')assert(tone>0&&tone<=3)
     if(kind==='grass'||kind==='tone')assert.equal(t,0)

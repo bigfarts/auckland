@@ -10,6 +10,7 @@ import {outlook} from '../src/auckland/outlook-build.js'
 import {roofFixtures} from '../src/auckland/outlook-roof-fixtures.js'
 import {stackCover,stackSites,stackStamp} from '../src/auckland/architecture-stack-covers.js'
 import {roofJunctions} from '../src/auckland/architecture-stack-ridges.js'
+import {facadeModel} from '../src/auckland/architecture-primary.js'
 import {stackRecords} from '../src/auckland/architecture-stack-survey.js'
 
 const {get,world}=district()
@@ -23,6 +24,7 @@ for(const [key,rows] of Object.entries(roofJunctions)){
   const records=new Map(rows)
   assert.equal(records.size,rows.length)
   const sheet={x:s.x,z:s.z,b:[]}
+  let refitted=false
   for(const r of s.b){
     const id=r[0],p=r[13]
     if(!p?.length)continue
@@ -44,6 +46,16 @@ for(const [key,rows] of Object.entries(roofJunctions)){
     assert(p[5]>=8&&p[5]<=13)
     assert.equal(stackStamp(m,x,z),records.get(id))
     assert.equal(stackCover(m,x,z)?.kind,'clear')
+    // A later survey can change a ridge without moving the probe.
+    // Only the rechecked pitch should still suppress the shaft.
+    const old=facadeModel(m)
+    const updated=old.r!==r
+    if(updated){
+      assert.deepEqual(old.r[13],p)
+      assert.notEqual(stackStamp(old,x,z),records.get(id))
+      assert.equal(stackCover(old,x,z),undefined)
+      refitted=true
+    }
     assert.equal(stackCover({...m,s:sheet},x,z)?.kind,'clear')
     assert.equal(stackCover(m,x-.02,z),undefined)
     assert.equal(stackCover({...m,s:{x:s.x,z:s.z+1200}},x,z+1200),undefined)
@@ -56,7 +68,7 @@ for(const [key,rows] of Object.entries(roofJunctions)){
     assert.equal(stackCover({...m,r:newer},x,z),undefined)
     sheet.b.push(r)
     stats.records++
-    if(!all&&stats.records%79!==1)continue
+    if(!all&&!updated&&stats.records%79!==1)continue
     const centre=pathBounds(r[1],.1,s.x,s.z)
     for(let level=0;level<3;level++){
       class Probe extends District{
@@ -76,7 +88,7 @@ for(const [key,rows] of Object.entries(roofJunctions)){
     }
   }
   assert.equal(sheet.b.length,records.size,key)
-  if(all||stats.pages%17===0){
+  if(all||refitted||stats.pages%17===0){
     const file=new URL('../Auckland-data/outlook/'+key+'.js',import.meta.url)
     const raw=gunzipSync(Buffer.from(readFileSync(file,'utf8').split('"')[3],'base64'))
     const {city}=outlook(raw,false)

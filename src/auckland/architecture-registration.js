@@ -19,6 +19,7 @@ import {airlinkRanges} from './architecture-airlink-plan.js'
 import {applyIdentities,identityRanges,coveredOutlook} from './architecture-identity.js'
 import {lowerWings} from './architecture-lower-wings.js'
 import {daldySpan,replaceDaldy} from './architecture-daldy-plan.js'
+import {nathanSpans} from './architecture-nathan-plan.js'
 import {storageRanges} from './coastal-storage-data.js'
 import {shedSpans} from './coastal-boatshed-plan.js'
 import {groundRanges} from './architecture-ground-data.js'
@@ -109,7 +110,10 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const shallow=applyRanges(fallRanges[i+'_'+j],i,j,p,n,size,bays,true)
   const facets=applyRanges(facetPages[i+'_'+j],i,j,p,n,size,shallow,true)
   const silos=siloRanges(i,j,p,n,size,facets)
-  return i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):tankRanges(i,j,p,n,size,silos)
+  const rest=i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):tankRanges(i,j,p,n,size,silos)
+  if(i!==2||j!==0)return rest
+  const full=applyRanges(nathanSpans,i,j,p,n,size,rest,true)
+  return full?.length===(rest?.length??0)+nathanSpans.length-2?full:rest
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

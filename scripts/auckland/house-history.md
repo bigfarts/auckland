@@ -45,7 +45,12 @@ the recent style test is part of that filter. The packing step checks
 the existing architectural treatment, wall height, plan proportions
 and roof pitch before making a change. Only the footprint ID, a plan
 and base elevation checksum, and a three-bit group reach the browser.
-A changed plan ignores the old observation.
+A changed plan ignores the old observation. Two exact registered
+translations in group 3 retain their original observations. The walking
+finishes already used that source frame. Survey lookups also recognise
+it after the [position checks](offset-survey.md). The original group 3
+count includes outline 3657548, since removed to clear a street on
+sheet `-8_-6`. That observation remains inactive.
 
 ## Controls and limitations
 

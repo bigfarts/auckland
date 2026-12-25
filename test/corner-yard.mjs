@@ -27,7 +27,7 @@ const xy=(u,w)=>[x+c*u+s*w,z+s*u-c*w]
 const at=(u,w,a,d)=>Math.hypot(x+c*u+s*w-a,z+s*u-c*w-d)<.046
 area(x,z,166)
 const m=world.houses(x,z,4,true).find(q=>q.id===id)
-const block=level=>new District(world,x-19,z-25,48,level,1)
+const block=level=>new District(world,x-19,z-25,58,level,1)
 const b=block(0),p=frontagePlan(b,m),f=p.f
 assert(p.yard&&p.foot.maskOnly&&!f.garage&&!p.yard.gates.length)
 assert.equal(p.road.id,173394495)
@@ -86,6 +86,21 @@ for(const level of [0,1,2]){
   homes(local)
   const data=local.finish()
   const mesh=data.parts.filter(p=>p.id==='archIron')
+  if(level<2){
+    // Brick on the low return must retain the registered 79 mm
+    // vertical course through the same datum as the front wall.
+    let count=0
+    for(const part of data.parts)if(part.id==='homeBrick'){
+      for(let i=0;i<part.p.length;i+=3){
+        const dx=local.ox+part.p[i]-x,dz=local.oz+part.p[i+2]-z
+        if(dx*c+dz*s<6.11)continue
+        const v=part.u[i/3*2+1]
+        assert(Math.abs(v-2080-(part.p[i+1]-16.5)*.086/.079)<.001)
+        count++
+      }
+    }
+    assert(count>=20)
+  }
   for(const u of [5.63,6.24,6.58])for(let w=-4;w<=2;w+=.25){
     const [a,d]=xy(u,w),expected=16.5+3.264-.074*w
     assert(Math.abs(height(mesh,a-local.ox,d-local.oz)-expected)<.014)
@@ -109,10 +124,40 @@ for(const level of [0,1,2]){
 
 // The footway continues beyond the corner block. Include the two
 // adjoining lots, their trees and all street furniture in the probe.
-const next=new District(world,x+29,z-11,40,0,1)
+const next=new District(world,x+39,z-8,49,0,1)
 homes(next)
 streetscape(next)
 treesIn(next)
+const neighbours=[[b,-958298217,6],[next,-958298218,4]]
+for(const [tile,id,count] of neighbours){
+  const house=world.houses(tile.cx,tile.cz,47,true).find(m=>m.id===id)
+  const plan=frontagePlan(tile,house),aprons=plan.paths.filter(p=>!p.joined)
+  assert.equal(aprons.length,count)
+  assert(plan.foot.maskOnly)
+  assert.equal(!!plan.f.garage,id===-958298217)
+  const stale={...plan.f,garage:plan.f.garage?null:plan.f.door}
+  assert(!surveyedYard(world,house,stale))
+  const paths=accessPaths(tile,12),kerbs=roadLayers(tile,7).kerbs
+  for(const strip of aprons){
+    assert(paths.includes(strip)&&strip.drive&&strip.observed&&strip.half<2.4)
+    assert.equal(finishFor(strip).kind,0)
+    assert(sealDistance(world,strip.bx,strip.bz,2)<-.12)
+    assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+      kerbOutline(tile,x,z,path,!!j,[strip],[]).events.some(e=>e.w>strip.half))))
+  }
+  const inside=plan.paths.filter(p=>p.drive&&p.joined)
+  assert(inside.length===5&&inside.every(p=>finishFor(p).kind===1))
+}
+const plants=[b,next].flatMap(t=>t.crowns.map(p=>[t.ox+p.x,t.oz+p.z,p.form]))
+for(const [u,w] of [[-1.98,-12.34],[37.93,-13.15],[58.18,-13.34]]){
+  assert(plants.some(([a,d,t])=>t==='verge'&&at(u,w,a,d)),[u,w].join(','))
+}
+for(const [a,d] of plants){
+  const u=(a-x)*c+(d-z)*s,w=(a-x)*s-(d-z)*c
+  if((u>12.52&&u<28.8||u>39.12&&u<55.23)&&w< -5.18&&w> -13.9){
+    assert.fail('Plant in parking court '+[u,w])
+  }
+}
 const camera={position:{}}
 const solids=[...b.obstacles,...next.obstacles].map(([x,z,w,d,a])=>({x,z,w,d,c:Math.cos(a),s:Math.sin(a)}))
 const app=Object.assign(Object.create(Stream.prototype),{
@@ -125,6 +170,8 @@ const routes=[
   [[7.57,3.57],[7.57,-6.31],[5.96,-6.31]],
   [[-9.04,6.8],[-6.86,-9],[-6.49,-9.93],[-5.4,-10.26],[60,-11.52],[65.13,-11.08]]
 ]
+for(const u of [13.2,15.83,17.52,19.82,22.42,24.83,26.215,27.24,28.39,39.91,
+  41.67,44.12,46.91,48.16,51.27,53.08,54.51])routes.push([[u,-14.95],[u,-5.37]])
 for(const offset of [-.182,0,.182]){
   routes.push([[2.58+offset,-14.79],[2.58+offset,-5.078]])
   routes.push([[-5.29,walk(-5.29)+2*offset],[59.97,walk(59.97)+2*offset]])

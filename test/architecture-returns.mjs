@@ -7,8 +7,10 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {profiles} from '../src/auckland/architecture-returns-data.js'
-import {returns} from '../src/auckland/architecture-returns.js'
+import {addReturns,returns} from '../src/auckland/architecture-returns.js'
 import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
+import {registeredBuildings} from '../src/auckland/architecture-registration.js'
+import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {recoverRoof} from '../src/auckland/architecture-recovery.js'
 import {corners,edges,openingHeight,houseWall,eaveDrop,roof} from '../src/auckland/roofs.js'
 import {outlook} from '../src/auckland/outlook-build.js'
@@ -19,15 +21,21 @@ const read=(key,kind)=>{
 }
 const all=process.argv.includes('--all')
 const pages=Object.keys(profiles)
-const keys=all?pages:pages.filter((k,j)=>j%Math.max(1,Math.floor(pages.length/17))===0)
+// Always exercise retired rows and sheets with regenerated skyline geometry.
+const controls=['8_3','9_1','2_5','5_-1','14_23']
+const keys=all?pages:pages.filter((k,j)=>controls.includes(k)||j%Math.max(1,Math.floor(pages.length/17))===0)
 const t=performance.now()
 let checked=0,vertices=0,replaced=0,modern=0,triangles=0
+// The two obsolete plans still have measured return roofs in the archive.
+// Check both meshes, including the signed removal of their old AKV2 spans.
+const retired=new Map([[3927464,2692752509],[3932815,1944571975]])
 const seen=new Set(),missing=[]
 const cross=(a,b,c)=>(b[0]-a[0])*(c[2]-a[2])-(c[0]-a[0])*(b[2]-a[2])
 for(const key of keys){
   const [i,j]=key.split('_').map(Number)
   const entries=returns(i,j)
-  const s=unpackSheet(read(key,'sheets'),true,read(key,'roofs'))
+  const sheet=read(key,'sheets')
+  const s=unpackSheet(sheet,true,read(key,'roofs'))
   const current=new Map(s.b.map(r=>[r[0],r]))
   const packed=read(key,'outlook')
   const start=16+14*packed.readUInt32LE(8)
@@ -63,7 +71,16 @@ for(const key of keys){
     const id=q.id
     assert(!seen.has(id))
     seen.add(id)
-    const raw=current.get(id)
+    let raw=current.get(id)
+    if(retired.has(id)){
+      assert(!raw,'Retired house reappeared '+id)
+      raw=JSON.parse(sheet.subarray(-sheet.readUInt32LE(16))).b.find(r=>r[0]===id)
+      assert.equal(structureStamp(raw),retired.get(id))
+      addReturns(i,j,[raw])
+      const {first,end}=replacements.get(id)
+      const active=registeredBuildings(i,j,p,n,packed.readUInt32LE(start+4),prior)
+      assert.deepEqual(active.filter(q=>q.first===first),[{first,end,r:null}])
+    }
     assert(raw&&raw[14]&&!raw[12]?.length,'Missing worker record '+id)
     assert.deepEqual(raw[14],q.plan)
     const r=recoverRoof(raw)
@@ -103,6 +120,7 @@ for(const key of keys){
     triangles+=faces
   }
 }
+for(const id of retired.keys())assert(seen.has(id))
 console.log({pages:keys.length,checked,replaced,modern,vertices,triangles,
   missing:missing.length,seconds:Math.round(performance.now()-t)/1e3})
 if(missing.length)console.warn(missing.slice(0,8))

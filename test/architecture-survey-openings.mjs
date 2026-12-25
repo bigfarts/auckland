@@ -169,6 +169,27 @@ assert.equal(regressions,0)
 // The laser roof shell must preserve the same commercial tenancies the
 // street planner places, including those on other faces. These four
 // sector sheets contain every ordinary surveyed retail shell in v105.
+// Check the actual tenant names, including the occupied bays in named
+// blocks. The old aggregate also counted three whole-block titles as
+// arbitrary shop signs. They still belong to the building profiles.
+const expected=new Map([
+  [3977227,['Objectspace']],
+  [3922228,['YMCA Hostel','YMCA']],
+  [3972620,['Yoga Academy']],
+  [3972624,['Auckland Central Police Base']],
+  [3972698,['Belgar','Kiwi Gift','Chemist Warehouse']],
+  [3972714,['Hype',"Zhou's Alley Restaurant",'Tattoo & piercing','The Barberhood',
+    'Go Ramen','My Bar','Aroma Massage','Lovisa','Merchant']],
+  [3972866,['Princes Chambers']],
+  [3973298,['City Best 3','Unity Books','Little Unity']],
+  [3973416,['Cathedral House','Cafe Greco']],
+  [3973418,['Auckland District Court']]
+])
+const blockTitles=new Map([
+  [3972698,'Sargood, Son and Ewen Building'],
+  [3973132,"Scarrott's Building"],
+  [3973298,"Gifford's Building"]
+])
 let merchants=0,protectedSites=0,assignments=0
 for(const key of ['-1_0','0_-1','0_0','1_-1']){
   const s=get(key)
@@ -191,13 +212,25 @@ for(const key of ['-1_0','0_-1','0_0','1_-1']){
     const planned=arcades(b,m,walk.lines||lines,p)
     withSeed(hash(m.x,m.z,id),()=>commercial(b,m,outline,lines,low,null,roofColour(r[5])))
     const drawn=new Set(b.finish().labels.map(l=>l[0].toLowerCase()))
+    const names=new Set()
     for(const f of planned.values())for(const {label} of f.units){
       if(!label?.name)continue
       assert(drawn.has(label.name.toLowerCase()),'Missing street sign '+[id,label.name])
+      names.add(label.name)
       assignments++
+    }
+    for(const name of expected.get(id)||[])assert(names.has(name),'Lost tenancy '+[id,name])
+    expected.delete(id)
+    if(blockTitles.has(id)){
+      const title=blockTitles.get(id)
+      assert.equal(p.title,title)
+      assert(!names.has(title),'Whole-block title assigned to shop '+id)
+      blockTitles.delete(id)
     }
     merchants++
   }
 }
 console.log({merchants,assignments,protectedSites})
-assert(merchants>=12&&assignments>=27&&protectedSites>=1)
+assert.equal(expected.size,0)
+assert.equal(blockTitles.size,0)
+assert(merchants>=12&&assignments>=24&&protectedSites>=1)

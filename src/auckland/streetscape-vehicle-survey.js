@@ -1,6 +1,7 @@
 // NZTM2000, same 1,200 m sheets as the building and road survey.
 // A change to the shell, road, street frame, gate or inferred approach
 // invalidates its observation instead of transferring it to another lot.
+import {approachReader} from './streetscape-observations.js'
 import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
 import paving from './streetscape-side-paving.js'
 import gardens from './streetscape-side-gardens.js'
@@ -27,27 +28,9 @@ export function reading(code){
     length:5+(code>>>8&7)*.2,t:(code<<24>>24)*.125}
 }
 
-// One 8-byte record per observation. Decode the short page only when
-// its first private frontage is built. The map expires with its sheet.
-const cache=new WeakMap()
+const crossing=approachReader(records)
 export function crossingObservation(q){
-  const {s,r}=q.m
-  let page=cache.get(s)
-  if(page===undefined){
-    const text=records[s.i+'_'+s.j]
-    page=null
-    if(text&&s.b){
-      page=new Map()
-      const bytes=Uint8Array.from(atob(text),c=>c.charCodeAt(0))
-      const view=new DataView(bytes.buffer)
-      for(let i=0;i+8<=bytes.length;i+=8){
-        const shell=s.b[view.getUint16(i,true)]
-        if(shell)page.set(shell,{stamp:view.getUint32(i+2,true),code:view.getUint16(i+6,true)})
-      }
-    }
-    cache.set(s,page)
-  }
-  const pick=page?.get(r)
+  const pick=crossing(q.m)
   if(pick&&pick.stamp===crossingStamp(q))return pick.code
   // Secondary evidence only for unrecorded, synthetic parking strips.
   // Keep even a stale primary reading out of this pass.

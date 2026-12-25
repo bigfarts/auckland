@@ -373,7 +373,7 @@ export function entrance(b,p,front,s,grade,hole=null,cuts){
       b.box(u,c-.03,reach*.5,width+.06,.067,reach+.045,shade(trim,.754))
       if(s.observed.sheet)entrySheet(b,p,s,cuts)
       if(detail)b.box(u,a+.072,reach*.5,width+.025,.024,reach+.017,shade(trim,.655))
-    }else if(!hole?.fanlight&&!s.flush&&!s.observed?.platform&&!suburbanHood(b,p,cover,false))hood(b,p,cover)
+    }else if(!hole?.fanlight&&!s.flush&&!s.observed?.platform&&!s.observed?.sheltered&&!suburbanHood(b,p,cover,false))hood(b,p,cover)
   }
   landing(b,p,s,grade)
   entryFurniture(b,p,front,s,hole,cuts,cover)

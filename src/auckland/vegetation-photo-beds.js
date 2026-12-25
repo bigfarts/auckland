@@ -17,7 +17,7 @@ const beds=new Map([
   // KartaView, 40982 and Grab, 3595337 frames 24–28. BA31 2735 first
   // returns resolve the low border, taller clumps and small verge tree.
   [-157243307433,{yard:true,stations:[
-    ['camellia',-1.98,-12.34,2.506,1.07,.899],
+    ['verge',-1.98,-12.34,2.506,1.07,.899],
     ['shrub',-5.151,-8.519,1.255,.365],
     ['shrub',-4.64,-8.415,1.386,.458],
     ['shrub',-4.085,-8.461,1.681,.436],
@@ -31,6 +31,30 @@ const beds=new Map([
     ['shrub',1.061,-6.769,.516,.233],
     ['shrub',7.262,-7.824,1.364,.481],
     ['shrub',7.554,-8.705,1.607,.437]
+  ]}],
+  // The same survey follows the planting along each end of the two
+  // neighbouring courts. Keep both open strips in front of the recesses.
+  [-958298217,{yard:true,stations:[
+    ['shrub',8.839,-8.55,1.721,.416],
+    ['shrub',9.481,-8.608,1.577,.506],
+    ['shrub',10.293,-8.593,1.685,.499],
+    ['shrub',11.081,-8.633,1.751,.464],
+    ['shrub',11.639,-8.554,1.646,.354],
+    ['shrub',31.03,-9.043,1.525,.441],
+    ['shrub',31.856,-9.022,1.586,.497],
+    ['shrub',32.598,-9.019,1.566,.478],
+    ['shrub',33.394,-9.111,1.641,.434]
+  ]}],
+  [-958298218,{yard:true,stations:[
+    ['verge',37.925,-13.15,3.511,1.092,.843],
+    ['verge',58.178,-13.344,2.692,.989,.767],
+    ['shrub',35.862,-9.093,1.61,.472],
+    ['shrub',36.646,-9.206,1.668,.453],
+    ['shrub',37.426,-9.18,1.584,.456],
+    ['shrub',38.003,-9.231,1.511,.382],
+    ['shrub',57.211,-9.542,1.398,.433],
+    ['shrub',57.917,-9.588,1.427,.497],
+    ['shrub',58.68,-9.54,1.411,.445]
   ]}],
   // White palings. Low clumps stand on the street side, leaving a gap
   // at the pedestrian gate. The last two larger masses are behind it.

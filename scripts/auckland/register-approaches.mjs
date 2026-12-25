@@ -1,6 +1,7 @@
 // Resolve the selected geometry in the live solver before packing. Ignore
 // any earlier approach packet to avoid surveying a previous correction.
 import {readFileSync,writeFileSync} from 'node:fs'
+import {approachPacket} from './approach-packet.mjs'
 import {district} from '../../test/district.mjs'
 import {District} from '../../src/auckland/batch.js'
 import {frontagePlan,blockedCrossing} from '../../src/auckland/streetscape-access.js'
@@ -19,7 +20,7 @@ for(const line of readFileSync(source,'utf8').trim().split('\n')){
   const [i,j,info,mode,code]=JSON.parse(line)
   if(++index%238===0)state=district()
   const {world,area}=state
-  const [id,road,n,x,z,tx,tz,side,a,h]=info
+  const [id,road,,x,z,tx,tz,side,a,h]=info
   if(control.get(id)===false||mode==='spur'&&!control.has(id)){
     bump('finer control '+mode)
     continue
@@ -27,7 +28,7 @@ for(const line of readFileSync(source,'utf8').trim().split('\n')){
   if(rejected.has(id)){bump('clearance '+mode);continue}
   area(x,z,150)
   const m=[...world.houses(x,z,66)].find(v=>v.id===id)
-  if(!m||m.s.i!==i||m.s.j!==j||m.s.b[n]!==m.r)throw Error('Stale index '+id)
+  if(!m||m.s.i!==i||m.s.j!==j){bump(mode+' owner');continue}
   const b=new District(world,x-30,z-30,60,0,1)
   const q=frontagePlan(b,m)
   const p=q?.foot,f=p&&walkFrame(q)
@@ -47,10 +48,7 @@ for(const line of readFileSync(source,'utf8').trim().split('\n')){
   }
   const stamp=walkSignature(q)
   if(!fitWalk(world,q,code,blockedCrossing)){bump('skipped '+mode);continue}
-  const row=Buffer.alloc(8)
-  row.writeUInt16LE(n)
-  row.writeUInt32LE(stamp,2)
-  row.writeUInt16LE(code,6)
+  const row=approachPacket(id,stamp,code)
   const key=i+'_'+j
   if(!pages.has(key))pages.set(key,[])
   pages.get(key).push(row)

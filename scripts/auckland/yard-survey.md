@@ -1,8 +1,8 @@
-# Yards and openings on Toru, Titoki, Selwyn and Flat Bush School Road
+# Yard measurements and entrances
 
 [Walk to the side garage](https://bigfarts.github.io/auckland/?here=-9091,-526,-.3174,.1825)
-or inspect the [registered house frames](house-frontages.md). Controls for nineteen
-yards are stored in `src/auckland/streetscape-yard-survey.js`. U runs along the
+or inspect the [registered house frames](house-frontages.md). The registered yards
+are stored in `src/auckland/streetscape-yard-survey.js`. U runs along the
 first wall and W inward, both in metres. Relative heights use the same local
 grade as the ordinary fences. The raised verandah has a level top in NZVD2016.
 
@@ -12,7 +12,7 @@ thresholds also require the same door and garage locations. A [revised wall](str
 leaves the gate in the original parcel frame. The door and garage lie
 1.39 and 1.34 m inside that frame, respectively. The apron reaches the
 new threshold. Vehicle aprons meet the first sealed edge on the observed bearing. Interior branches and footpaths share it without making
-extra road cuts. Seven old parcel spans are shortened or replaced only when the
+extra road cuts. Old parcel spans are shortened or replaced only when the
 matching approach is active and an unmeasured span has the recorded type, centre
 and vector. The remaining property boundaries keep their normal treatment.
 
@@ -378,6 +378,28 @@ and estimated motion are checked separately. All eight approaches
 are tied to the registered building stamp and the order and position
 of its individual doors.
 
+## Kensington Avenue
+
+[Walk towards the porch](https://bigfarts.github.io/auckland/?here=76.32604,3910.60886,-.67995,.158)
+at 3946886. The survey combines [frames 205–208](https://kartaview.org/details/3315569/206)
+from 4 December 2020, Auckland 2024 Part 1 laser tile BA32_4301 and
+Auckland Council 2024–25 aerial photography. Numerical photo observations
+are adapted from KartaView contributor 40982 and Grab, CC BY-SA 4.0.
+See the [roof and porch controls](veranda-surveys.md#return-porch-on-kensington-avenue).
+
+The photo frame uses W 7.14 m greater than the registered frame.
+On the left 32 building returns give a median distance of 3.3 cm from
+the fitted wall. The 57 elevated returns along the side fence have a
+median offset of 12.1 cm. The 11 along the exposed part of the front
+pickets have a median offset of 7.5 cm. The far end is partly hidden.
+The approach has no elevated returns in its central strip. Median
+ground intensity on the drive is 1,228.5, compared with 3,312.5 on
+the lawn. The lane follows the darker surface in the aerial. The
+hedge below the front bay has 43 elevated returns with 80th percentile
+height 85 cm. Its outline, the paint, letterbox and step rises are
+approximate. The walking test follows both directions over the
+crossing and around the right angle to the door at each close level.
+
 ## Replay
 
 Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
@@ -385,6 +407,8 @@ repeat the support checks. The Node test needs only the local viewer assets.
 
 ```sh
 python3 scripts/auckland/yard-survey.py "$LAS/BA31_3631.laz" "$LAS/BA31_3632.laz"
+python3 scripts/auckland/yard-survey.py --villa "$LAS/BA32_4301.laz"
+node test/architecture-kensington.mjs
 python3 scripts/auckland/yard-survey.py --selwyn "$LAS/BA32_4335.laz" "$LAS/BA32_4336.laz"
 node test/yard-survey.mjs
 node test/yard-howick.mjs

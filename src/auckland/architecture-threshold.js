@@ -6,6 +6,7 @@ import {recoverRoof} from './architecture-recovery.js'
 import {schoolBuilding} from './architecture-schools.js'
 import {hasEntry,recordedEntry,recordedRow} from './architecture-entrances.js'
 import {entryConflicts} from './architecture-opening-clearance.js'
+import {cornerEntry} from './architecture-corner-rows.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {measuredSides,measuredEntry,windowBlocksEntry} from './architecture-street-cladding.js'
 
@@ -184,7 +185,7 @@ export function entryPositions(world,m,lines,front,preferred,existing,period,nei
   const wall=recoverRoof(m.r)[3]*.1
   const step=site(world,m,front)
   const glazing=preferred?.inferred&&!bounds&&measuredSides(m)
-  const observed=glazing&&m.r[6]===1&&measuredEntry(glazing,front)
+  const observed=glazing&&(m.r[6]===1?measuredEntry(glazing,front):cornerEntry(m,front))
   // A confirmed pedestrian opening can also rule out a speculative
   // shutter across it. Preserve mapped drives, entries and distinct bays.
   const overlap=observed?.fanlight&&existing?.inferred&&

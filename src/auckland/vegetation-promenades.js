@@ -3,6 +3,7 @@
 // LINZ Auckland 2024 BA32_1000_3603/3604 and OSM tree points. Each row
 // contains station, lateral offset, height, crown radii and visual form.
 // Species are approximations, except the documented Darby Street nīkau.
+import {lowerDeck} from './architecture-lower-deck-plan.js'
 import {sharedPaving} from './architecture-public-shared.js'
 import {hash,jitterSeed} from './world.js'
 
@@ -88,7 +89,9 @@ const rows=[
 const replaced=new Set([
   585895547,1194951237,1226325718,3849851692,3692066706,
   3811323249,4209573160,2897835198,1353210376,1207875317,
-  1821455658,4189069123,2621187899
+  1821455658,4189069123,2621187899,
+  // Three high-vegetation returns in the covered Fort Street car park.
+  1157320505,1751861796,4258076912
 ])
 export const onSharedStreet=t=>t.x>999&&t.x<1830&&t.z< -544&&t.z> -1191&&replaced.has(t.key)
 
@@ -112,9 +115,39 @@ export const sharedTrees=rows.flatMap(([street,trees])=>trees.map(([u,v,h,rx,rz,
     kind:palm?4:1,raised:!palm}
 }))
 
+// Between the two paved sections of Fort Street the footpath and
+// carriageway have separate alignments. Use the six OSM tree points
+// and their 2024 laser returns. Near Gore the measured crowns sit
+// on the kerb side of the mapped walk. Ranges in lower-decks.md.
+// X, Z, surveyed top, two radii, lean X, lean Z, form, tip factor.
+// The tallest branch extends beyond the nominal growth scaffold.
+const fort=[
+  [1609.8,-1128.7,13.06,3.98,2.64,-.06,-1.04,'broad',.928],
+  [1629,-1122.87,6.35,.93,.76,-.16,-.75,'verge',.98],
+  [1641.1,-1119,10.82,2.48,1.68,-.43,-.74,'broad',.928],
+  [1651.7,-1117.39,11.85,3.54,2.28,-.05,.35,'broad',.928],
+  [1668.54,-1116.03,13.58,3.94,2.71,-.54,-.17,'broad',.97],
+  [1687.15,-1117.74,8.64,1.36,1.42,.32,-.74,'verge',.947]
+]
+function* fortTrees(site,r){
+  const b=site.block
+  if(b.cx+r<1609||b.cx-r>1688||b.cz-r> -1115||b.cz+r< -1129)return
+  if(!site.world.tiles.get('1_-1')?.b.some(q=>q[0]===3973360&&lowerDeck(q)))return
+  for(const [x,z,top,rx,rz,dx,dz,form,tip] of fort){
+    if(x<b.cx-r||x>=b.cx+r||z<b.cz-r||z>=b.cz+r)continue
+    const y=b.ground(x,z),key=hash(x,z,99308)
+    const tree={x,z,y,h:(top-y)*tip,rx,rz,dx,dz,form,key,street:'Fort Street',
+      reference:true,beside:true,raised:true,kind:1,light:8.73,
+      yaw:(x<1660?-.299:.116)+(key&1?Math.PI:0),pit:rx>3?1.22:.91}
+    site.reserve(tree)
+    yield tree
+  }
+}
+
 export function* streetGrates(site,r){
   const b=site.block
   if(b.cx+r<999||b.cx-r>1830||b.cz-r> -544||b.cz+r< -1191)return
+  yield* fortTrees(site,r)
   for(const t of sharedTrees){
     const {x,z}=t
     if(x<b.cx-r||x>=b.cx+r||z<b.cz-r||z>=b.cz+r)continue

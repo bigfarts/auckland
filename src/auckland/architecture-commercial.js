@@ -1,3 +1,4 @@
+import {supportedEnvelope} from './architecture-support.js'
 import {seatWall,flightReturn} from './architecture-court-returns.js'
 import {wallSeat} from './architecture-foundation.js'
 import {clamp,noise} from './world.js'
@@ -212,7 +213,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   if(completedCampbell(r))return campbellHouse(b)
   if(m.id===4239815&&druryWorks(b,m,lines))return
   if(railFronts(b,m,low))return
-  const [,,,wallDm,topDm,,kind,n,shape,,levels=[],holes=[]]=plateEnvelope(surveyedEaves(s,r))
+  const [,,,wallDm,topDm,,kind,n,shape,,levels=[],holes=[]]=supportedEnvelope(plateEnvelope(surveyedEaves(s,r)))
   const walk=retailWalk(m,b.region)
   if(walk.cover)return
   const p=apartmentProfile(m,profile(m))

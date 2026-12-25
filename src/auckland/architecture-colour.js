@@ -5,6 +5,7 @@ import {interiorPages} from './architecture-interior-data.js'
 import {stepTones,stepPages} from './architecture-step-colour-data.js'
 import {tonePages} from './architecture-colour-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
+import {translatedSource} from './architecture-placement.js'
 import {shapeHash} from './architecture-clearance.js'
 
 const pages=new WeakMap()
@@ -54,8 +55,10 @@ export function interiorShape(p,n,first,count){
 // Replacement envelopes reconstruct their ring from the packed walls.
 // Those walls are wound clockwise even when the recorded street ring
 // ran the other way. Accept only that exact reversal on a skyline row.
-function matches(r,stamp,digest,skyline){
+function matches(r,s,stamp,digest,skyline){
   if(stamp===digest(r))return true
+  const source=translatedSource(r,s)
+  if(source&&stamp===digest(source))return true
   if(!skyline||r[11]?.length)return false
   const path=r[1],reversed=r.slice()
   reversed[1]=[]
@@ -70,11 +73,11 @@ export function surveyTone(r,s,skyline=false){
   if(kind===1||kind===2){
     const page=tonePages[key]
     const q=page&&records(page).get(r[0])
-    if(q&&matches(r,q.plan,structureStamp,skyline))return q.tone
+    if(q&&matches(r,s,q.plan,structureStamp,skyline))return q.tone
   }
   const page=interiorPages[key]
   const q=page&&records(page).get(r[0])
-  if(q&&matches(r,q.plan,interiorPlan,skyline))return q.tone
+  if(q&&matches(r,s,q.plan,interiorPlan,skyline))return q.tone
 }
 
 // A changed setback can exchange the dark and light regions of a

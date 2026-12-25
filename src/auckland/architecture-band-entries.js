@@ -50,6 +50,16 @@ export function tracedEntries(world,m,layout,lines){
         const low=Math.min(...[-.5,0,.5].map(s=>grade(at+s*width,toe)))
         const rise=(y-low)/(count+1)
         if(count*run<=limit&&rise>.081&&rise<.188)Object.assign(steps,{count,run,rise})
+      }else if(opening.turnDeck){
+        // A door on the return opens across the porch. The stair runs
+        // perpendicular to it, between the post and the balustrade.
+        const [turn,depth,station,width,count,run,rail,stairSide]=opening.turnDeck
+        const edge=turn>0?r:l
+        const across=(u,v)=>grade(edge+turn*v,station-u*turn)
+        const low=Math.min(...[-.5,0,.5].map(u=>across(u*width,count*run+.035)))
+        const rise=(y-low)/(count+1)
+        const flight=rise>.081&&rise<.188?{count,run,rise}:stairRun(across,0,y,width,0,2)
+        Object.assign(steps,{turn,originX:edge,originZ:station,l,r,width,depth,deckRail:rail,stairSide,...flight})
       }else entryCourt(group,index,opening,steps,grade,limit,lines)
       // Preserve only a previously supported, nearby address. A photograph
       // of a coloured door doesn't establish a street number.
