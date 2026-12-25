@@ -134,9 +134,26 @@ const race=mod+'?race'
 await Promise.all([read('a',race),read('current',main),read('current',race,{destination:'script'})])
 assert.equal(count(race),2)
 
-// Crossing the temporary byte budget ends reuse, including previous hits.
+// A single unexpectedly large response still ends reuse, including previous hits.
 version=new Uint8Array(18*1024*1024)
 assert.equal((await (await get('current',mod+'?large')).arrayBuffer()).byteLength,version.byteLength)
 version='four'
 assert.equal(await read('current',race),'four')
+// A cold street launch has about 20 MB of decoded window modules and
+// another 8 MB imported by the workers. The first shared module must
+// survive both graphs, and be released if they exceed the total budget.
+await read('visit',main)
+await read('visit',worker,{},'mesher')
+const common=mod+'?visit'
+assert.equal(await read('visit',common,{destination:'script'}),'four')
+const block=new Uint8Array(2*1024*1024)
+version=block
+for(let i=0;i<10;i++)await get('visit',mod+'?window='+i,{destination:'script'})
+for(let i=0;i<4;i++)await get('mesher',mod+'?worker='+i)
+assert.equal(await read('mesher',common),'four')
+assert.equal(count(common),1)
+for(let i=4;i<6;i++)await get('mesher',mod+'?worker='+i)
+version='five'
+assert.equal(await read('mesher',common),'five')
+assert.equal(count(common),2)
 console.log('Native window and worker source sharing, reload and response isolation passed')

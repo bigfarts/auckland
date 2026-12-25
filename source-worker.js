@@ -47,7 +47,10 @@ async function source(request,view){
 // Share public source only during one document's startup. A reload
 // gets its own client ID, and a worker without an identified parent
 // keeps the normal HTTP path. Never write code to persistent storage.
-const lifetime=30,limit=18*1024*1024
+// The complete startup graph is about 27.3 MiB after HTTP decoding.
+// Keep the guard on a single oversized response, allowing the window's
+// imports to survive until the two street workers load their modules.
+const lifetime=30,entryLimit=18*1024*1024,groupLimit=32*1024*1024
 let current
 function release(view){
   if(view!==current)return
@@ -78,7 +81,7 @@ function reusable(response){
   const stamp=Date.parse(headers.get('Date'))
   const age=Math.max(Number(headers.get('Age')||0),Number.isFinite(stamp)?(Date.now()-stamp)/1000:0)
   const max=Number(rules.match(/(?:^|,)\s*max-age\s*=\s*(\d+)\b/i)?.[1])
-  if(response.redirected||!(max-age>=lifetime)||Number(headers.get('Content-Length'))>limit||
+  if(response.redirected||!(max-age>=lifetime)||Number(headers.get('Content-Length'))>entryLimit||
      /(?:^|,)\s*(?:private|no-store|no-cache)\b/i.test(rules))return false
   return !headers.has('Vary')||/^accept-encoding$/i.test(headers.get('Vary'))
 }
@@ -90,7 +93,7 @@ async function snapshot(view,response){
   headers.delete('Content-Encoding')
   headers.delete('Content-Length')
   view.bytes+=bytes.byteLength
-  if(view.bytes>limit)release(view)
+  if(bytes.byteLength>=entryLimit||view.bytes>groupLimit)release(view)
   return {bytes,headers}
 }
 async function shared(view,r){
