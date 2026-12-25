@@ -191,6 +191,24 @@ function underRoof(t,form,cuts,houses){
     }
     if(cost<=.001||scale===minimum)break
   }
+  // For an unclassified pōhutukawa the survey key normally selects
+  // between two habits. At the spread floor try the other, higher
+  // fork profile before leaving a limb inside a neighbouring wall.
+  // Keep the same ellipse and require a clear fit in every slice.
+  if(minimum===1&&cost>.5&&t.kind===2&&!t.form&&!t.tagged&&
+     (form==='coast'||form==='road-coast')){
+    const rock=envelope('road-rock')
+    // Half-steps between the sixteen directions of the profile.
+    next:for(let i=0;i<32;i++){
+      const angle=i*Math.PI/16,m=rotate(base,Math.cos(angle),Math.sin(angle))
+      if(roofOverlap(t,m,rock,houses,.008)>=.008)continue
+      for(const c of cuts){
+        measure(c,m,rock)
+        if(c.over>c.prior)continue next
+      }
+      return {...t,form:'rock',raised:true,fittedAxes:m}
+    }
+  }
   return winner?{...t,fittedAxes:winner}:t
 }
 
