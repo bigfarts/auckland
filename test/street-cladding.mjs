@@ -12,7 +12,7 @@ import {finishes,residence} from '../src/auckland/architecture-residence.js'
 import {attachedHomes} from '../src/auckland/architecture-attached-shell.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {frontage} from '../src/auckland/architecture-front.js'
-import {measuredSides,sideFinish,measuredShell,measuredWindows,windowBlocksEntry} from '../src/auckland/architecture-street-cladding.js'
+import {measuredSides,sideFinish,measuredShell,measuredWindows,windowBlocksEntry,photoSegment} from '../src/auckland/architecture-street-cladding.js'
 import {wingRoof} from '../src/auckland/architecture-wing-roof.js'
 import {storeySurvey} from '../src/auckland/architecture-stepped-plan.js'
 import {observedFaces as streetCladding} from '../src/auckland/architecture-band-plan.js'
@@ -24,7 +24,7 @@ import {blocks,outlook} from '../src/auckland/outlook-build.js'
 const {world,area}=district()
 const pages=new Set()
 let extra=0
-const total={homes:0,faces:0,gables:0,mixed:0,split:0,measured:0,direct:0,packed:0,windows:0,mullions:0,rails:0,ground:0}
+const total={homes:0,faces:0,gables:0,mixed:0,split:0,measured:0,direct:0,packed:0,windows:0,estimated:0,mullions:0,rails:0,ground:0}
 function shell(city){
   let count=0
   // Replaced AKV2 rows can retain unused vertices. Only indexed quads
@@ -53,7 +53,7 @@ function shell(city){
 // Locate the emitted glass and metal strips in wall coordinates. Both
 // walking levels should use the same centre, sill and internal bar axes.
 function checkLights(batch,m,records){
-  for(const [e,slots] of records){
+  for(const [e,slots,companion] of records){
     function find(name,left,right,sill,head,exact=false){
       const {p,i}=batch.batches.get(name)
       for(let k=0;k<i.length;k+=3){
@@ -96,7 +96,8 @@ function checkLights(batch,m,records){
         total.rails+=2
       }
       total.rails+=rails.length
-      total.windows++
+      if(companion&&l===companion[0])total.estimated++
+      else total.windows++
       total.mullions+=posts.length
     }
   }
@@ -108,9 +109,19 @@ function trackWalls(batch,planes){
   const remaining=new Set(planes)
   const face=batch.face.bind(batch)
   batch.face=(name,tint,...args)=>{
+    if(name==='paint')for(const panel of remaining){
+      if(panel.trim!==tint)continue
+      const {e}=panel
+      if(args.slice(0,4).every(point=>{
+        const pt=batch.worldPoint(...point),x=pt.x-e.cx,z=pt.z-e.cz
+        const d=x*e.nx+z*e.nz
+        return d<-.012&&d>-.19&&Math.abs(x*e.nz-z*e.nx)<e.w*.5
+      }))remaining.delete(panel)
+    }
     if(name==='homeBrick'||name==='siding'||name==='plaster'||name==='batten'){
       for(const panel of remaining){
         const {e,paint}=panel
+        if(!paint)continue
         if(name!==(paint.brick?'homeBrick':paint.material))continue
         const got=rgb(tint),want=rgb(paint.body)
         // Physical bevel-back boards are varied by up to 4.4% in linear light.
@@ -127,7 +138,7 @@ function trackWalls(batch,planes){
   return remaining
 }
 
-for(const [id,,i,j] of streetCladding){
+for(const [id,,i,j,,raw] of streetCladding){
   const x=i*60+30,z=j*60+30
   area(x,z,176)
   const m=[...world.houses(x,z,84)].find(q=>q.id===id)
@@ -159,6 +170,8 @@ for(const [id,,i,j] of streetCladding){
     if(!q.wall){gables++;continue}
     if(surveyed)extra+=e.pieces.length-1
     const p=q.wall
+    const trim=p.observedWindows?.trim
+    if(trim!=null)planes.push({e,trim})
     if(p.observedWindows?.ground){
       const slots=p.observedWindows.ground
       records.push([e,slots])
@@ -185,9 +198,18 @@ for(const [id,,i,j] of streetCladding){
       if(layout?.garage)assert(!windowBlocksEntry(walls,layout.front,layout.garage.t,layout.garage.w))
     }
     if(p.observedWindows?.windows){
-      records.push([e,p.observedWindows.windows])
+      const {windows,companion}=p.observedWindows
+      const units=companion?[...windows,companion]:windows
+      records.push([e,units,companion])
       const verify=(paint=p,line=e,high=5.2,ground=0)=>measuredWindows(paint,line,2.5,high,()=>ground,true)
-      assert.equal(verify()?.length,p.observedWindows.windows.length)
+      assert.equal(verify()?.length,units.length)
+      if(companion){
+        const line=raw.find(([x,z])=>x===Math.round(10*e.x)&&z===Math.round(10*e.z))
+        assert.deepEqual(photoSegment(line)[4],windows.concat(p.observedWindows.ground||[]))
+        const invalid=companion.slice()
+        invalid[1]=Math.round(e.w*100)
+        assert.equal(verify({...p,observedWindows:{...p.observedWindows,companion:invalid}}),undefined)
+      }
       for(const [left,right,sill,head] of p.observedWindows.windows){
         if(head-sill>=55)continue
         const reject=slot=>verify({...p,observedWindows:{...p.observedWindows,windows:[slot]}})
@@ -297,6 +319,7 @@ for(const page of pages){
 }
 console.log(total)
 assert(total.ground>=9)
+assert(total.estimated>=4)
 assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)
 // The unbound row above still has a single wall. A registered change

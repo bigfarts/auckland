@@ -42,7 +42,7 @@ function survey(raw){
   }
   const tone=(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue)
   return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,trim:lights?.trim,visible:lights?.visible,
-    entry:lights?.entry,inset:lights?.inset,returnCm:lights?.returnCm,gable:spans[0][1]==='g'}
+    entry:lights?.entry,companion:lights?.companion,inset:lights?.inset,returnCm:lights?.returnCm,gable:spans[0][1]==='g'}
 }
 
 for(const [id,stamp,i,j,salt,raw] of observedFaces){
@@ -140,6 +140,9 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=nu
   if(lower&&entry?.repeat&&entry===q?.entry)slots=[...(slots||[]),entry.repeat]
   if(lower&&q?.visible?.repeat)slots=[q.visible.repeat]
   if(!slots||p.roomSalt!=null||p.old||p.cottage||!face([q],e.x,e.z,e.u,e.v,.002))return
+  // Keep a partially obscured companion out of the survey inventory.
+  // Check the fit of the entire row together at both walking levels.
+  if(!lower&&q.companion)slots=[...slots,q.companion]
   const result=[]
   for(const [left,right,sill,head,posts,rails,divider,sideRail] of slots){
     const x=(left+right)*.005-e.w*.5,w=(right-left)*.01,d=w*.5+.176

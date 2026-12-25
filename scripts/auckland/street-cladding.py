@@ -153,6 +153,25 @@ def verify_split(wall, source, photos, panel):
     return [round(height * 100), round(eave * 100), kind, tint, pitch]
 
 
+def warm_jamb(reference, source, photos, frames, x, sill, head):
+    # Blue glass can match the brightness of the adjoining warm brick.
+    # Find a sustained colour step across eight centimetres, then check
+    # a wider strip independently for the change from blue to red.
+    points = plane(reference, [x-.16, x+.16, sill+.1, head-.1], 100)
+    positions = []
+    for f in frames:
+        rgb = view(source['frames'][str(f)], points, photos).astype(float)
+        d = np.median(rgb[:, 14:27] - rgb[:, 6:19], axis=0)
+        strength = np.linalg.norm(d, axis=1)
+        k = int(strength.argmax())
+        red, _, blue = np.median(rgb[:, 28] - rgb[:, 4], axis=0)
+        if strength[k] < 9 or abs(k-6) > 4 or red-blue < 5:
+            raise ValueError('Unconfirmed warm return')
+        positions.append(k)
+    if np.ptp(positions) > 5:
+        raise ValueError('Inconsistent warm return')
+
+
 def verify_windows(row, source, photos, frames, boxes, registered=False, visible=False, jamb=None):
     """Check both views of the traced frame and each internal bar."""
     if len(set(frames)) < 2 or not boxes:
@@ -182,7 +201,13 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
             raise ValueError('Invalid or overlapping apertures')
         last = right
         reference = row
-        if not registered and len(box) == 7:
+        if not registered and len(box) > 8:
+            raise ValueError('Invalid window controls')
+        warm = not registered and len(box) == 8
+        if warm and (box[7] != 'warmRight' or jamb is not None or
+                     not any(t[0] is not None and abs(t[0]-right) <= .12 for t in row[14])):
+            raise ValueError('No adjoining colour transition')
+        if not registered and len(box) >= 7:
             # A small return can put two openings on slightly different
             # planes. Move the sampling plane along the same normal.
             shift = box[6]
@@ -211,7 +236,10 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
             return q[k], strength
 
         for x in ([left, right] if jamb is None else [[left, right][jamb]]):
-            edge(grey, x-left)
+            if warm and x == right:
+                warm_jamb(reference, source, photos, frames, right, sill, head)
+            else:
+                edge(grey, x-left)
         for x in posts:
             if not half:
                 edge(grey, x-left)
@@ -596,10 +624,50 @@ def audit(data, photos, entries):
         print('Mean', errors.mean(axis=0).round(2), 'median', np.median(errors, axis=0).round(2))
 
 
+def paired_lights(source, traced, photos):
+    # Some neighbouring units repeat the same light against a projecting
+    # party wall. One full view per house, plus a second view of its
+    # left jamb, head and sill. Never count these as complete traces.
+    out = {}
+    walls = {(w[0], w[5]): w for w in source['walls']}
+    for group in source.get('pairedLights', []):
+        if len({item[0] for item in group}) < 2:
+            raise ValueError('A second wall is required')
+        size, starts, axes, jambs = [], [], [], []
+        for fid, edge, clear, box in group:
+            key = fid, edge
+            w = walls[key]
+            frames, units = traced[key]
+            l, r, sill, head, posts, rails, shift = box
+            if (key in out or clear not in frames or posts or rails or
+                    l-units[-1][1] < .28 or not .48 <= r-l <= 1):
+                raise ValueError('Invalid companion light')
+            size.append([r-l, head-sill])
+            starts.append(w[6:8])
+            axis = np.array(w[8:10]) - w[6:8]
+            axes.append(axis / np.linalg.norm(axis))
+            out[key], = verify_windows(w, source, photos, frames, [box], jamb=0)
+            face = [*w[:11], w[11]+shift]
+            points = plane(face, [r-.14, r+.14, sill+.1, head-.1], 100)
+            grey = view(source['frames'][str(clear)], points, photos) @ [.299, .587, .114]
+            # The narrow jamb darkens the visible margin of the glass.
+            contrast = np.median(grey[:, 8:17]-grey[:, 12:21], axis=0)
+            k = int(contrast.argmax())
+            if contrast[k] < 12:
+                raise ValueError('Missing right jamb')
+            jambs.append(k)
+        if (np.ptp(size, axis=0).max() > .06 or np.ptp(jambs) > 5 or
+                np.min(np.array(axes) @ axes[0]) < .985 or
+                np.linalg.norm(np.ptp(starts, axis=0)) > 600):
+            raise ValueError('Inconsistent repeat or unrelated building')
+    return out
+
+
 def compile_walls(data, photos):
     entries = {}
     for source in data['sequences'].values():
         traced = {(fid, k): (frames, boxes) for fid, k, frames, boxes in source.get('windows', [])}
+        paired = paired_lights(source, traced, photos)
         measured = source.get('groundWindows', [])
         ground = {(fid, k): record for fid, k, *record in measured}
         trims = source.get('windowTrim', [])
@@ -652,8 +720,13 @@ def compile_walls(data, photos):
             partial = sides.pop((row[0], row[5]), None)
             if partial and (lower or entry or windows):
                 raise ValueError('Side observation overlaps a complete wall')
-            if lower or entry or tint or partial:
+            companion = paired.pop((row[0], row[5]), None)
+            if partial and companion:
+                raise ValueError('Companion on a partially observed wall')
+            if lower or entry or tint or partial or companion:
                 slots = verify_return(row, source, photos, *partial) if partial else {'upper': slots}
+                if companion:
+                    slots['companion'] = companion
                 if tint:
                     slots['trim'] = window_trim(row, source, photos, *tint)
                 if lower:
@@ -691,7 +764,7 @@ def compile_walls(data, photos):
                     raise ValueError('Conflicting display controls')
                 slots = {'entry': verify_display(row, source, photos, *display)}
             entries.setdefault(key, []).append((row[6:10], marks, slots))
-        if traced or ground or doors or colours or sides or fronts or setbacks:
+        if paired or traced or ground or doors or colours or sides or fronts or setbacks:
             raise ValueError('Opening without a measured wall')
     return entries
 
