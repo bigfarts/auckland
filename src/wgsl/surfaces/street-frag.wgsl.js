@@ -1149,12 +1149,45 @@ ${Shading.clearcoat}
             var u = select(jnP.yx, jnP, jnType.x == 1f);
             let board = floor(u.x / 0.151f);
             let plank = jnHash(vec2f(board, jnSalt));
-            u.y += 3.191f * plank;
+            var heart: f32;
+            if (vehicleDoor) {
+                // Saw each board at a different angle and turn some end for
+                // end. The fibre width and direction persist along its length.
+                let sawn = jnHash(vec2f(board + 5.77f, jnSalt + 9.17f));
+                let cut = fract(sawn * vec3f(21.749f, 56.391f, 113.27f));
+                let hand = select(-1f, 1f, cut.x < 0.5f);
+                let face = fract(u.x / 0.151f) * 0.151f;
+                let along = u.y;
+                u.x = 9.155f * sawn + face * hand * (0.748f + 0.519f * cut.y);
+                u.y = plank * 7.21f + along * select(-1f, 1f, cut.z < 0.5f);
+
+                // A small fraction of boards cross a branch. Fibres run
+                // around both sides of its skewed core. Allow the saw cut
+                // to catch only an edge of a knot and leave most boards clear.
+                let branch = jnHash(vec2f(board - 4.813f, jnSalt + 2.73f));
+                heart = 0f;
+                if (branch > 0.802f) {
+                    let shape = fract(branch * vec4f(17.39f, 39.57f, 73.71f, 173.17f));
+                    let lengthM = select(counts.x * 0.151f, counts.y * 0.453f, jnType.x == 1f);
+                    let radius = 0.0055f + 0.01f * shape.z;
+                    let dy = along - lengthM * (0.021f + 0.951f * shape.y);
+                    let dx = face - 0.151f * shape.x + (shape.w - 0.5f) * clamp(dy, -0.024f, 0.024f);
+                    let q = vec2f(dx, dy * (0.529f + 0.521f * cut.y)) / radius;
+                    let radial = dot(q, q);
+                    let flow = exp(-0.109f * radial);
+                    u.x -= hand * dx * flow * 0.792f;
+                    let core = 1f - smoothstep(0.183f, 1.12f, radial);
+                    let bark = (1f - smoothstep(0.052f, 0.33f, abs(radial - 0.726f))) * step(0.72f, cut.z);
+                    heart = (0.223f * flow + (0.44f + 0.472f * cut.x) * core + 0.367f * bark)
+                        * (1f - smoothstep(radius, 4f * radius, jnPixel));
+                }
+            } else {
+                u.y += 3.191f * plank;
+                let knot = vec2f(fract(u.x / 0.151f) - 0.5f, fract(0.449f * u.y) - 0.5f) * vec2f(1f, 11.75f);
+                heart = exp(-14f * dot(knot, knot)) * step(0.717f, plank);
+            }
             let warp = jnGrain(u * vec2f(6.36f, 1.417f) + vec2(jnSalt));
-            var v = u.x + warp * 0.018f;
-            let knot = vec2f(fract(u.x / 0.151f) - 0.5f, fract(0.449f * u.y) - 0.5f) * vec2f(1f, 11.75f);
-            let heart = exp(-14f * dot(knot, knot)) * step(0.717f, plank);
-            v += heart * 0.054f;
+            let v = u.x + warp * 0.018f + select(heart * 0.054f, 0f, vehicleDoor);
             let curl = jnGrain(vec2f(v * 54.16f, u.y * 0.979f) + vec2(jnSalt));
             let streak = jnGrain(vec2f(v * 275.29f, u.y * 4.53f));
             let band = sin(v * 363.81f + 4.671f * curl) * 0.084f;

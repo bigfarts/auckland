@@ -1,4 +1,4 @@
-import {pick,shade,rand} from '../mesh.js'
+import {V,pick,shade,rand} from '../mesh.js'
 import {recess,footing} from './architecture-recess.js'
 import {sash,veranda} from '../villa.js'
 import {clamp} from './world.js'
@@ -465,21 +465,51 @@ export function roller(b,p,g,base,head,grade,hole=null){
 // Blend the level door threshold into the driveway crossfall.
 export function garageApron(b,x,base,w,offset,grade,bank=false){
   const n=bank?Math.ceil(w/.58):b.level?2:Math.max(3,Math.ceil(w/.816))
-  const rear=offset+.145,y=base+.043
+  const rear=offset+.145
+  let y=base+.043
   // The sill is level, but the other edge follows the drive. Pass
   // those same offsets to the existing pedestrian surface index.
   const at=b.worldPoint(x,y,0),e=b.m.elements,half=(w+.121)*.5
   const toe=apronReach(b.region,at,e[8],e[10],half)
   if(toe-rear<.003)return
   const lip=[]
+  const span=toe-rear
+  // The garage height is fitted just in front of the wall. On a
+  // falling drive the paving rises behind that sample and can pass
+  // through the slab under the shutter. Check the actual rear edge
+  // and keep the lift under the bottom rail. Hold the toe fixed.
+  let lift=0,allowance=.023
+  for(let i=0;i<=n;i++){
+    const u=x+2*half*(i/n-.5)
+    lip.push(grade(u,toe)+.148-y)
+    // Preserve short crossings, level banks and steep threshold limits.
+    allowance=Math.min(allowance,Math.max(0,lip[i]+.42))
+    if(!bank&&rear<0&&toe>=1.09)lift=Math.min(allowance,Math.max(lift,grade(u,rear)+.141-y))
+  }
+  if(lift){
+    y+=lift
+    for(let i=0;i<=n;i++)lip[i]-=lift
+  }
   if(toe>0)(b.gardenSteps??=[]).push({x:at.x+e[8]*rear,z:at.z+e[10]*rear,
-    tx:e[8],tz:e[10],half,steps:[toe-rear,at.y],lip})
+    tx:e[8],tz:e[10],half,steps:[span,at.y+lift],lip})
+  // The ramp is a single pour. Interpolate the crossfall between
+  // stations and carry the same two-metre surface over each diagonal.
+  // The slight rotation prevents a row of evenly spaced marks.
+  const step=2*half/n,du=.463,dv=.189
+  const station=i=>{
+    const l=Math.max(i-1,0),r=Math.min(i+1,n)
+    const slope=(lip[l]-lip[r])/((r-l)*step),fall=-lip[i]/span
+    return {u:(at.x%2)*.5+i*step*du,v:(at.z%2)*.5+i*step*dv,
+      front:V(slope,1,fall).normalize(),back:V(0,1,fall).normalize()}
+  }
+  let s=station(0)
   for(let i=0;i<n;i++){
     const l=x+(w+.121)*(i/n-.5),r=l+(w+.121)/n
-    const a=grade(l,toe)+.148,c=grade(r,toe)+.148
-    if(!i)lip.push(a-y)
-    lip.push(c-y)
-    b.face('plaster',bank?0x898984:0x99988f,[l,a,toe],[r,c,toe],[r,y,rear],[l,y,rear],null,[.914,.923,.714,.708])
+    const a=lip[i]+y,c=lip[i+1]+y,t=station(i+1)
+    b.face('plaster',bank?0x898984:0x99988f,[l,a,toe],[r,c,toe],[r,y,rear],[l,y,rear],
+      [s.u,s.v,t.u,t.v,t.u-span*dv,t.v+span*du,s.u-span*dv,s.v+span*du],
+      [.918,.918,.711,.711],[s.front,t.front,t.back,s.back])
+    s=t
     if(i===0||i===n-1){
       const u=i===0?l:r,g=i===0?a:c
       const low=Math.min(g-.247,grade(u,Math.min(.19,toe))-.209)
