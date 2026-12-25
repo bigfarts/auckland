@@ -112,6 +112,77 @@ assert.equal(view.info.windowCoverage,0)
 manager.reset()
 camera.lookAt(world(0,1,12))
 assert.equal(frame(),4)
+// Across-road glazing can occupy more of a narrow frame than a nearby
+// pane. Keep the motion radius, then evaluate the full view once on
+// settling. An opaque roof can block that capture entirely.
+{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(41,16/9,.072,1200)
+  const row=new T.Group()
+  scene.add(row)
+  row.position.set(-1364,18,6473)
+  row.rotation.y=-.472
+  function add(w,h,x,z,material=mat){
+    const p=new T.Mesh(new T.PlaneGeometry(w,h),material)
+    p.position.set(x,0,z)
+    row.add(p)
+    return p
+  }
+  const distant=add(4.4,2.1,0,0)
+  const screen=add(7,4,0,6.2,new T.MeshBasicMaterial())
+  screen.userData.paneOccluder=true
+  screen.visible=false
+  const aim=z=>{
+    camera.position.copy(row.localToWorld(vec(0,0,z)))
+    camera.lookAt(row.position)
+    camera.updateMatrixWorld()
+  }
+  aim(25)
+  const q={...view,camera,scene,info:{hdr:true}}
+  const frame=windowCapture(q,2)
+  function show(moving=false,film=false){
+    frame.clear()
+    frame.reflect(moving,film,false,.001)
+    return q.info.windowPasses
+  }
+  assert.equal(show(true),0)
+  assert.equal(show(),1)
+  almost(paneInputs.panePlane.value.w,25)
+  assert(q.info.windowCoverage>.01)
+  assert.equal(show(),1)
+  screen.visible=true
+  frame.reset()
+  assert.equal(show(),1)
+  assert.equal(q.info.windowCoverage,0)
+  // Confirm that a closer, smaller window in front of the roof wins.
+  const small=add(.98,1,0,10)
+  frame.reset()
+  assert.equal(show(),2)
+  almost(paneInputs.panePlane.value.w,15)
+  small.visible=false
+  screen.geometry=screen.geometry.toNonIndexed()
+  frame.reset()
+  assert.equal(show(),2)
+  screen.position.z=-1.3
+  frame.reset()
+  assert.equal(show(),3)
+  // Ignore tiny, distant lights. A narrow lens and film capture share
+  // their orientation across tiles, with only one extra reflected draw.
+  distant.scale.setScalar(.24)
+  frame.reset()
+  assert.equal(show(),3)
+  distant.scale.setScalar(1.2)
+  aim(44)
+  assert.equal(show(),3)
+  camera.fov=23
+  camera.updateProjectionMatrix()
+  assert.equal(show(),4)
+  const film={width:3840,height:2160}
+  assert.equal(show(false,film),5)
+  camera.position.x+=.0005
+  assert.equal(show(false,film),5)
+  assert.equal(show(),6)
+  assert.equal(windowCapture({...q,info:{}},0).reflect(false,null,false,0),undefined)
+}
 for(const {fragment} of finishSources('Auckland domestic casements')){
   assert.match(fragment,/paneCaptureMap: texture_2d<f32>/)
   assert.match(fragment,/textureLoad\(paneDepth,/)

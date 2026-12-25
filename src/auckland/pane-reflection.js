@@ -24,12 +24,46 @@ function clip(vertices,axis){
   return kept
 }
 
+// Some houses across a road have a large projected area even when a
+// nearer roof hides every window. Test the visible centres of the largest
+// clipped panes against actual opaque pitched roofs. This runs when a
+// view settles, never on the walking path or per photograph tile.
+function visiblePane(roofs,eye){
+  const ray=new T.Ray(),local=new T.Ray(),target=new T.Vector3()
+  const a=target.clone(),b=a.clone(),c=a.clone(),p=a.clone()
+  function visible({point}){
+    ray.origin.copy(eye)
+    ray.direction.copy(point).normalize()
+    const end=point.length()-.105
+    for(const r of roofs){
+      if(r.distance>end||!ray.intersectsSphere(r.sphere))continue
+      const {geometry,matrixWorld}=r.node
+      r.inverse??=matrixWorld.clone().invert()
+      local.copy(ray).applyMatrix4(r.inverse)
+      if(!geometry.boundingBox)geometry.computeBoundingBox()
+      if(!local.intersectsBox(geometry.boundingBox))continue
+      const pos=geometry.attributes.position,ix=geometry.index,n=ix?.count??pos.count
+      target.copy(eye).addScaledVector(ray.direction,end).applyMatrix4(r.inverse)
+      const length=local.origin.distanceToSquared(target)
+      for(let i=0;i+2<n;i+=3){
+        a.fromBufferAttribute(pos,ix?ix.getX(i):i)
+        b.fromBufferAttribute(pos,ix?ix.getX(i+1):i+1)
+        c.fromBufferAttribute(pos,ix?ix.getX(i+2):i+2)
+        if(local.intersectTriangle(a,b,c,false,p)&&p.distanceToSquared(local.origin)<length)return false
+      }
+    }
+    return true
+  }
+  roofs.sort((a,b)=>a.distance-b.distance)
+  return group=>group.sight.sort((a,b)=>b.weight-a.weight).slice(0,5).some(visible)
+}
+
 // Evaluate the actual glass triangles. Their local coordinates retain the
 // wall direction more accurately than the packed signed-byte normals. This
 // also handles transoms, clipped panes and nonrectangular fanlights.
-export function dominantWindow(scene,material,camera,limit=18){
+export function dominantWindow(scene,material,camera,limit=18,near=limit,minimum=0){
   if(!material?.visible)return
-  const eye=camera.position,groups=[]
+  const eye=camera.position,groups=[],roofs=[]
   const forward=camera.getWorldDirection(new T.Vector3())
   const right=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0)
   const up=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,1)
@@ -39,7 +73,16 @@ export function dominantWindow(scene,material,camera,limit=18){
   const a=new T.Vector3(),b=a.clone(),c=a.clone(),normal=a.clone(),e=a.clone(),centre=a.clone()
   const corner=[a,b,c],bounds=new T.Sphere()
   scene.traverseVisible(node=>{
-    if(node.material!==material||!node.isMesh||node.isInstancedMesh)return
+    if(!node.isMesh||node.isInstancedMesh||!node.layers.test(camera.layers))return
+    if(limit>near&&node.userData.paneOccluder&&node.material.visible){
+      const g=node.geometry
+      if(!g.boundingSphere)g.computeBoundingSphere()
+      node.updateWorldMatrix(true,false)
+      const sphere=bounds.copy(g.boundingSphere).applyMatrix4(node.matrixWorld)
+      const distance=sphere.distanceToPoint(eye)
+      if(distance<limit)roofs.push({node,distance,sphere:sphere.clone()})
+    }
+    if(node.material!==material)return
     const geometry=node.geometry,pos=geometry.attributes.position,ix=geometry.index
     if(!geometry.boundingSphere)geometry.computeBoundingSphere()
     node.updateWorldMatrix(true,false)
@@ -85,10 +128,31 @@ export function dominantWindow(scene,material,camera,limit=18){
         plane.l=Math.min(plane.l,x);plane.r=Math.max(plane.r,x)
         plane.b=Math.min(plane.b,p.y);plane.t=Math.max(plane.t,p.y)
       }
+      if(limit>near){
+        const point=new T.Vector3()
+        for(const p of polygon)point.add(p)
+        point.multiplyScalar(1/polygon.length)
+        plane.sight??=[]
+        plane.sight.push({weight,point})
+      }
+      if(range<=near*near)plane.local=true
       plane.weight+=weight
     }
   })
-  return groups.reduce((best,g)=>!best||g.weight>best.weight?g:best,undefined)
+  // Only consider a far wall if its glass fills a significant part
+  // of the lens. This favours broad, visible rows across a narrow street.
+  if(limit<=near)return groups.reduce((best,g)=>!best||g.weight>best.weight?g:best,undefined)
+  const eligible=groups.filter(g=>g.local||g.weight>=minimum)
+  if(!eligible.length)return
+  eligible.sort((a,b)=>b.weight-a.weight)
+  if(!roofs.length)return eligible[0]
+  const visible=visiblePane(roofs,eye)
+  // Cap work in a deeply obstructed street. Other walls keep the
+  // existing filtered street probe without a second scene draw.
+  for(let i=0;i<Math.min(3,eligible.length);i++){
+    const g=eligible[i]
+    if(visible(g))return g
+  }
 }
 
 // The virtual eye looks straight out of the facade through an asymmetric
@@ -122,7 +186,7 @@ export function windowCapture(view,quality){
   surface.texture.name='Auckland street through nearby glazing'
   const shift=new T.Vector3(),grade=new T.Vector3()
   const eye=new T.Vector3(),look=new T.Quaternion(),scale=new T.Vector4()
-  let filmActive=false
+  let filmActive=false,shortRange=false
   let plane,stamp=-Infinity,revision=-1,mode=-1,fov=0,aspect=0
   info.windowPasses=0
   function clear(){
@@ -131,7 +195,7 @@ export function windowCapture(view,quality){
     panePlane.value.set(0,0,0,0)
     info.windowCoverage=0
   }
-  function reset(){stamp=-Infinity;plane=null;clear()}
+  function reset(){stamp=-Infinity;plane=null;shortRange=false;clear()}
   function reflect(travelling,film,force,step2){
     if(!quality||view.region?.flyHeight>24||travelling&&step2>.017)return
     const age=performance.now()-stamp
@@ -143,11 +207,19 @@ export function windowCapture(view,quality){
     const switching=!!film!==filmActive
     filmActive=!!film
     const stale=!film&&(age>(view.trafficActive&&plane?344:1850)||weather.timeRate.value>1&&age>299)
-    const refresh=switching||!film&&(stale||changed||aspect!==camera.aspect||fov!==camera.fov||
+    const refresh=switching||!film&&(!travelling&&shortRange||stale||changed||aspect!==camera.aspect||fov!==camera.fov||
       rotation>(plane ? .0028 : .0013)||movement>.000001)
     if(refresh&&(!travelling||age>(quality===2?119:161))){
       const now=performance.now()
-      plane=dominantWindow(scene,view.region?.mat?.housePane,camera,quality===2?19:15)
+      // Preserve the walk's original query radius. Recheck a settled
+      // or photographic view once, then reuse its single reflection. A
+      // narrow field of view brings more distant panes into focus.
+      const near=quality===2?19:15
+      const half=Math.tan(camera.getEffectiveFOV()*Math.PI/360)
+      const reach=quality===2?Math.min(64,14/half):Math.min(46,10.8/half)
+      shortRange=!!travelling
+      const range=shortRange?near:Math.max(near,reach)
+      plane=dominantWindow(scene,view.region?.mat?.housePane,camera,range,near,quality===2?.0055:.009)
       stamp=now
       eye.copy(camera.position);look.copy(camera.quaternion)
       fov=camera.fov;aspect=camera.aspect

@@ -99,6 +99,7 @@ export function meshFrom(part,mat,district){
   const sheet=m.onSheet&&district&&mat.ortho?.at(district.x+.5,district.z+.5)
   const mesh=new T.Mesh(g,sheet?m.onSheet(sheet,g):m)
   mesh.name='Auckland '+part.id
+  if(part.id==='archIron'||part.id==='panTiles'||part.id==='roof')mesh.userData.paneOccluder=true
   if(part.id==='conductor')conductorShadow(mesh)
   mesh.receiveShadow=true
   // Low mulch follows the lawn. The depth pass cannot see its cut
