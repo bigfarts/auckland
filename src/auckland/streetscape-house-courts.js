@@ -1,42 +1,55 @@
 // A surface in the private front garden does not imply a driveway,
 // parking space, kerb crossing or any change to an existing entrance.
+import interior from './streetscape-inner-court-data.js'
 import pages from './streetscape-house-court-data.js'
 import {laneStamp,structureStamp} from './architecture-plan-stamp.js'
 
 export function houseSurfaceStamp(wall,road){
   let h=structureStamp(wall)
-  for(const k of [wall[6],laneStamp(road)])h=Math.imul(h^k,16777619)
+  for(const k of [wall[6],road?laneStamp(road):0])h=Math.imul(h^k,16777619)
   return h>>>0
 }
 
-const cache=new WeakMap(),empty=[]
-export function houseCourts(s){
-  const saved=cache.get(s)
-  if(saved)return saved
-  const payload=pages[s.i+'_'+s.j]
-  if(!payload){
-    cache.set(s,empty)
-    return empty
-  }
+function decode(s,payload,allowPatio){
+  if(!payload)return empty
   const data=Uint8Array.from(atob(payload),c=>c.charCodeAt(0))
+  if(data.length%28)return empty
   const view=new DataView(data.buffer),out=[]
   for(let i=0;i+28<=data.length;i+=28){
-    // Bind both the wall and the public way. A clipped way may occur
+    // Bind the wall and any mapped way. A clipped way may occur
     // more than once on its sheet. The full polyline distinguishes it.
     const signed=view.getInt32(i,true),id=Math.abs(signed),way=view.getUint32(i+4,true)
     const stamp=view.getUint32(i+8,true),walls=s.b.filter(r=>r[0]===id)
     if(walls.length!==1)continue
-    const streets=s.r.filter(r=>r[0]===way&&houseSurfaceStamp(walls[0],r)===stamp)
-    if(streets.length!==1)continue
+    if(way){
+      const streets=s.r.filter(r=>r[0]===way&&houseSurfaceStamp(walls[0],r)===stamp)
+      if(streets.length!==1)continue
+    }else if(!allowPatio||houseSurfaceStamp(walls[0])!==stamp)continue
     const p=[]
     for(let j=0;j<8;j++)p.push(view.getInt16(i+12+j*2,true)*.1)
     const a=Math.min(p[0],p[2],p[4],p[6]),b=Math.min(p[1],p[3],p[5],p[7])
     const c=Math.max(p[0],p[2],p[4],p[6]),d=Math.max(p[1],p[3],p[5],p[7])
     out.push({a,b,c,d,p,id,way,chip:signed<0})
   }
-  cache.set(s,out)
   return out
 }
+
+// The second survey covers steps with no modelled drive or walk. Its
+// bounded patios can have no destination way. Decode once per sheet
+// and use one list for both the terrain and plant clearances.
+const cache=new WeakMap(),empty=[]
+function courts(s){
+  let all=cache.get(s)
+  if(!all){
+    const key=s.i+'_'+s.j
+    const front=decode(s,pages[key],false),inner=decode(s,interior[key],true)
+    all={front,inner,list:!front.length?inner:inner.length?front.concat(inner):front}
+    cache.set(s,all)
+  }
+  return all
+}
+export const houseCourts=s=>courts(s).front
+export const innerCourts=s=>courts(s).inner
 
 // A few inferred border plants would stand in the new concrete. Query
 // this block only, leaving canopy returns and root locations untouched.
@@ -45,7 +58,7 @@ export function courtMargins(block,pad){
   const cuts=[]
   for(const s of block.region.near(cx,cz,radius)){
     const x=cx-s.x,z=cz-s.z
-    for(const {p,a,b,c,d} of houseCourts(s)){
+    for(const {p,a,b,c,d} of courts(s).list){
       if(a>x+radius||c<x-radius||b>z+radius||d<z-radius)continue
       cuts.push(p.map((v,i)=>v+(i%2?s.z:s.x)))
     }
@@ -81,7 +94,7 @@ export function paintHouseCourts(g,tile,concrete,block,pad){
   const x=block?tile.x:0,z=block?tile.z:0
   const u=block?block.cx-x:0,v=block?block.cz-z:0
   const r=block?block.size*.5+pad:Infinity
-  for(const {a,b,c,d,p,chip} of houseCourts(tile)){
+  for(const {a,b,c,d,p,chip} of courts(tile).list){
     if(a>u+r||c<u-r||b>v+r||d<v-r)continue
     g.beginPath()
     g.moveTo(x+p[0],z+p[1])

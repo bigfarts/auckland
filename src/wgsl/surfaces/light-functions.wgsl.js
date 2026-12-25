@@ -1065,16 +1065,64 @@ fn paneReflectance(incident: f32, layers: f32) -> f32 {
 }
 `
 
-// Only domestic windows have a measured opening offset. Other materials
-// keep their existing five-argument shader with no additional calculations.
-function plate(casement){
+export const paneContour=`
+// A close pane can spread one texel of the street cube across many
+// display pixels. Estimate the silhouette direction from a coarser mip
+// and integrate *along* the edge in the sharp mip. The glass, room and
+// slats are composed later. A planar capture still replaces this sample.
+fn paneContour(q: vec3f, side: f32, mip: f32, centre: vec4f) -> vec4f {
+    // Keep the coordinate continuous across cube faces. Either tangent
+    // to a face spans one texel per unit, including at oblique windows.
+    let a = abs(q);
+    let at = q * (0.5f * side / max(a.x, max(a.y, a.z)));
+    let dx = dpdx(at);
+    let dy = dpdy(at);
+    let footprint = max(dot(dx, dx), dot(dy, dy));
+    let strength = (1f - smoothstep(0.109f, 0.779f, footprint))
+        * (1f - smoothstep(0.01f, 0.53f, scene.nightLevel));
+    let rgb = vec3f(0.213f, 0.715f, 0.072f);
+    let local = dot(rgb, centre.xyz);
+    var luma = local;
+    if (strength > 0f) {
+        luma = dot(rgb, textureSampleLevel(reflectedStreetMap, reflectedStreetSampler, q, 1.61f).xyz);
+    }
+    // Map the tangent to a line of constant brightness into cube texels.
+    // Use the area scale to reject noise and nearly flat regions.
+    let direction = dx * dpdy(luma) - dy * dpdx(luma);
+    let length2 = dot(direction, direction);
+    let area = cross(dx, dy);
+    let threshold = max(luma, 0.115f);
+    let norm = max(0.000000001f, dot(area, area) * threshold * threshold);
+    // A slender rail can be entirely absent from the coarser level.
+    // Only follow its tangent when the two levels still agree. Allow
+    // darker features more latitude as sky light spreads into them.
+    let contrast = abs(local - luma) / max(0.115f, max(local, luma * 1.75f));
+    let trust = 1f - smoothstep(0.36f, 0.54f, contrast);
+    let amount = strength * trust * smoothstep(0.0009f, 0.0169f, length2 / norm);
+    if (amount < 0.01f) {
+        return centre;
+    }
+    let shift = direction * (1.126f * inverseSqrt(length2));
+    let left = textureSampleLevel(reflectedStreetMap, reflectedStreetSampler, at - shift, mip);
+    let right = textureSampleLevel(reflectedStreetMap, reflectedStreetSampler, at + shift, mip);
+    return mix(centre, (left + right) * 0.5f, 0.634f * amount);
+}
+`
+
+// The home and apartment variants share the contour filter. Only the
+// domestic casements have measured offsets and a planar capture.
+function plate(casement,residential=casement){
   const extra=casement?', offset: vec3f':''
+  const filter=residential?`
+    if (clearPane && side > 2f && scene.nightLevel < 0.53f) {
+        capture = paneContour(q, side, mip, capture);
+    }`:''
   const anchor=casement?`let centre = delta - offset;
     let distance2_ = dot(centre, centre);`:'let distance2_ = dot(delta, delta);'
-  return `
+  return (residential?paneContour:'')+`
 // A clear, large shop window resolves a finer reflection than old float
 // glass. Even there, always filter the projected footprint of the probe.
-fn windowPlate(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32, minLevel: f32${extra}) -> vec3f {
+fn windowPlate(${residential?'clearPane: bool, ':''}ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32, minLevel: f32${extra}) -> vec3f {
     let side = f32(vec2i(textureDimensions(reflectedStreetMap, 0i)).x);
     let delta = scene.cameraPosition - scene.probeOrigin - viewToWorldRotation() * toEye;
     ${anchor}
@@ -1096,7 +1144,7 @@ fn windowPlate(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32, minLevel: f
     let dy = dpdy(q);
     let spread = sqrt(max(dot(dx, dx), dot(dy, dy)));
     let mip = clamp(log2(max(1f, side * max(0.57f * spread, gloss))), minLevel, 4.16f);
-    let capture = textureSampleLevel(reflectedStreetMap, reflectedStreetSampler, q, mip);
+    ${residential?'var':'let'} capture = textureSampleLevel(reflectedStreetMap, reflectedStreetSampler, q, mip);${filter}
     var environment = capture.xyz;
     if (scene.weatherMode > 0.5f && r.y > -0.082f) {
         let openSky = 1f - smoothstep(0.028f, 0.094f, capture.w);
@@ -1149,6 +1197,7 @@ const windowMirror=`
 `
 
 export const casementView=plate(true)
+export const elevationView=plate(false,true)
 export const windowView=`
 fn windowView(ray: vec3f, outward: vec3f, toEye: vec3f, gloss: f32) -> vec3f {
     return windowPlate(ray, outward, toEye, gloss, 0.487f);

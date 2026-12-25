@@ -1,3 +1,4 @@
+import {spanShell} from './architecture-span.js'
 // A thin canopy or a one-storey podium on the surviving plan. The far
 // mesh has exactly the same outer edge, fall and clearance as the street.
 import {ShapeUtils,Vector2} from '../../vendor/three/three.core.js'
@@ -61,6 +62,7 @@ function stepCover(b,site,outline,cover){
 }
 
 export function identityShell(b,m,outline,lines){
+  if(m.r[6]===5&&spanShell(b,m,outline,lines))return true
   if(m.r[6]===5&&podiumAddition(m.r)){
     podiumShell(b,m,outline,lines)
     return true

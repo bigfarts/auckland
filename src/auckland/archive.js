@@ -1,3 +1,4 @@
+import {readLocal} from './local-survey.js'
 import {hosted,published} from './published.js'
 import {northcoteID} from './monument-sites.js'
 import {laneRail} from './terrain-service-ridges.js'
@@ -5,6 +6,8 @@ import {laneRail} from './terrain-service-ridges.js'
 // file where fetch() of a sibling binary is ordinarily blocked. All payloads
 // are inert compressed data. Only the sheet IDs come from the visitor.
 import {fitSurveyLandings} from './vegetation-landings-fit.js'
+import {pergolaApproach} from './architecture-pergola-plan.js'
+import {bandstandApproach} from './architecture-bandstands-plan.js'
 import {terraceWalks} from './streetscape-terrace-walks.js'
 import {fitReservePaths} from './stokes-levels.js'
 import {taggedSides} from './streetscape-tags.js'
@@ -57,9 +60,11 @@ import {compactTerraces} from './architecture-compact-terraces.js'
 import {deckApron} from './architecture-lower-deck-plan.js'
 import {grahamFront} from './architecture-party-plan.js'
 import {replaceNathan} from './architecture-nathan-plan.js'
+import {registerRidges} from './architecture-ridge-plan.js'
 import {addSlabs} from './architecture-slab-additions.js'
 import {replaceDepot} from './architecture-depot-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
+import {kawana} from './architecture-kawana-plan.js'
 import {customsGrade,customsHeight} from './terrain-customs.js'
 import {installSites,installPassages} from './architecture-renewed.js'
 import {openPaving,openGround,openFields} from './architecture-paving.js'
@@ -93,16 +98,8 @@ function request(path){
   if(!/^(guide|names|skyline|texture|distant|vegetation-ridge|iron|docks|reefs|bridges|freeways|journeys|transport|rail|rail-light|ferries|services|numbers\/\d+|sheets\/-?\d+_-?\d+|(?:footways|landform|hills|ortho|detail|outlook|roofs|grades|earth|pasture|parcels|ledges)\/-?\d+_-?\d+)$/.test(path))
     return Promise.reject(new Error('Invalid local sheet '+path))
   const id=path
+  if(import.meta.env?.DEV)return readLocal(pending,path,section(path,'.bin'))
   if(pending.has(id))return pending.get(id).promise
-  if(import.meta.env?.DEV){
-    const url=section(path,'.bin')
-    const promise=fetch(url,{signal:globalThis.AbortSignal?.timeout?.(45000)}).then(res=>{
-      if(!res.ok)throw Error('Could not load the Auckland survey '+path)
-      return res.blob()
-    }).finally(()=>pending.delete(id))
-    pending.set(id,{promise})
-    return promise
-  }
   if(remote){
     const promise=published(path).finally(()=>pending.delete(id))
     pending.set(id,{promise})
@@ -149,13 +146,14 @@ export async function decompress(encoded){
 }
 export async function payload(id){
   const source=await request(id)
+  if(import.meta.env?.DEV)return source
   // Each consumer needs its own transferable array, even when an in-flight
   // request was shared with another worker.
   return typeof source==='string'?decompress(source):new Uint8Array(await source.arrayBuffer())
 }
 export async function orthoPage(i,j,fine=false){
   const source=await request((fine?'detail/':'ortho/')+keyOf(i,j))
-  const blob=typeof source==='string'?new Blob([bytes(source)],{type:'image/webp'}):source
+  const blob=source instanceof Blob?source:new Blob([typeof source==='string'?bytes(source):source],{type:'image/webp'})
   return createImageBitmap(blob)
 }
 export async function readIndex(id){
@@ -195,6 +193,8 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   medianWalks(objects.r)
   taggedSides(objects.r)
   terraceWalks(objects.r,i,j)
+  if(i===1&&j===0)bandstandApproach(objects)
+  if(i===2&&j===3)pergolaApproach(objects)
   if(i===-9&&j===1)libraryLane(objects)
   if(i===14&&j===23)drurySite(objects)
   if((i===1||i===2)&&j===-1){
@@ -277,7 +277,9 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   resolveInferred(i,j,objects,!!roofData)
   retireInference(i,j,objects,!!roofData)
+  if(i===-2&&j===0)registerRidges(objects.b,!!roofData)
   if(i===3&&j===8)replaceDepot(mahunga,objects)
+  if(i===-1&&j===-5)replaceDepot(kawana,objects)
   let mesh=null
   if(gradeData?.length){
     if(gradeData instanceof Int16Array)mesh=gradeData

@@ -14,9 +14,11 @@ import {achillesHouse} from './architecture-achilles.js'
 import {daldyOffice} from './architecture-daldy.js'
 import {partyFront,partyBoundary} from './architecture-party.js'
 import {nathanResidences} from './architecture-nathan.js'
+import {ridgeHouse} from './architecture-ridge-sections.js'
 import {koAwatea} from './architecture-awatea.js'
 import {landingWarehouse} from './architecture-te-tiki.js'
 import {mahungaWarehouse} from './architecture-mahunga.js'
+import {kawanaSheds} from './architecture-kawana.js'
 import {stMatthew} from './architecture-matthew.js'
 import {atkinCorner} from './architecture-atkin.js'
 import {hallParking} from './university-hall-forecourt.js'
@@ -99,8 +101,10 @@ function building(b,m){
   if(daldyOffice(b,r))return
   if(nathanResidences(b,r))return
   if(koAwatea(b,r))return
+  if(ridgeHouse(b,r))return
   if(landingWarehouse(b,r))return
   if(mahungaWarehouse(b,r))return
+  if(kawanaSheds(b,r))return
   if(pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id))return
   const outline=corners(path,s)
   if(outline.length<3)return

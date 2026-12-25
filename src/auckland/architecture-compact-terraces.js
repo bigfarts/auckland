@@ -1,3 +1,6 @@
+import {smallHomePages} from './architecture-small-homes.js'
+import {spanPages} from './architecture-span-data.js'
+import {occupiedPages} from './architecture-occupied-data.js'
 // © OpenStreetMap contributors (ODbL 1.0), LINZ and Auckland 2024
 // elevation data (CC BY 4.0). See scripts/auckland/building-identity.md.
 import {countedPages,countedPlan} from './architecture-counted-floors.js'
@@ -14,7 +17,7 @@ export const terracePages={
 }
 
 const pages={...terracePages}
-for(const [key,q] of Object.entries(countedPages)){
+for(const data of [countedPages,occupiedPages,spanPages,smallHomePages])for(const [key,q] of Object.entries(data)){
   const old=pages[key]
   if(!old)pages[key]=q
   else if(q.size[0]===old.size[0]&&q.size[1]===old.size[1])
@@ -30,7 +33,8 @@ export function compactTerraces(i,j,rows,coarse=false){
     if(k<0)continue
     const r=rows[k],n=r.length
     // Overview sheets lack the optional roof layer.
-    if(n!==source.length&&!(coarse&&n===9))continue
+    const prefix=source[9]||source[10]?.length||source[11]?.length?12:9
+    if(n!==source.length&&!(coarse&&n===prefix&&source.length>prefix))continue
     if(JSON.stringify(r)===JSON.stringify(source.slice(0,n)))rows[k]=countedPlan(site)
   }
 }

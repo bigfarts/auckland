@@ -6,40 +6,63 @@ import {habit,seasonalPart} from './vegetation-garden-calendar.js'
 import {move,polar,tint,vec,limb,blade,cross,axisFor} from './vegetation-geometry.js'
 const turn=2.39996323
 
-// A floret has four broad overlapping sepals, each with a little
-// downturned edge. Petal stalks converge on the centre of the dome.
+// Unequal opposing pairs make a shallow floret. A small bend at the
+// edge catches light separately from the more deeply cupped base.
+const broad=[[-.486,.431],[-.389,.947],[.164,1.134],[.553,.598]]
+const small=[[-.464,.586],[.079,1.076],[.503,.519]]
+function sepal(g,mid,origin,axis,along,points,r,shade,rnd){
+  const across=cross(axis,along)
+  const curl=rnd(.267,.583),twist=rnd(-.341,.336),tilt=rnd(-.276,.201)
+  const width=rnd(.851,1.162),gain=rnd(.738,1.128)
+  let previous
+  for(const [a,v] of points){
+    const u=width*a
+    const rise=tilt*v+curl*v*(1.365-v)+u*twist
+    const p=move(mid,along,v*r).addScaledVector(across,u*r).addScaledVector(axis,rise*r)
+    const n=move(axis,along,curl*(2*v-1.365)-tilt).addScaledVector(across,-twist-.551*u).normalize()
+    const i=g.vertex(p,n,shade,-1,Math.min(1,v),gain*(.806+.231*v-.127*u))
+    if(previous!==undefined)g.i.push(origin,previous,i)
+    previous=i
+  }
+}
+
 export function blossom(g,tip,spread,colour,rnd,level){
   const from=g.uv.length
   const n=[33,11,6][level],count=level===2?3:4
   const phase=rnd(0,6.283)
   for(let j=0;j<n;j++){
     const side=(j+.4)/n,a=turn*j+phase
-    const ny=.014+side*.97
-    const normal=polar(a,Math.sqrt(1-ny*ny),ny)
+    const ny=.018+side*.967
+    const direction=polar(a,Math.sqrt(1-ny*ny),ny)
+    const bud=!level&&j%3===0
+    const radius=spread*[.302,.511,.768][level]*rnd(.738,1.179)
+    const mid=move(tip,direction,spread*rnd(.574,.791))
+    const normal=level?direction:move(direction,polar(a+1.571,1),rnd(-.426,.437)).normalize()
     const u=axisFor(normal,phase+j*.76),v=cross(normal,u)
-    const radius=spread*[.289,.511,.768][level]*rnd(.839,1.167)
-    const mid=move(tip,normal,spread*rnd(.604,.772))
-    const flower=tint(colour,rnd(.664,1.184)*(.539+.408*ny))
+    const shade=rnd(.719,1.131)*(.512+.477*ny)
+    const flower=tint(colour,shade)
     if(!level){
-      const stem=g.vertex(tip,v,flower,-1,0,.257)
-      g.vertex(move(mid,u,-radius*.34),normal,flower,-1,.7,.527)
-      g.vertex(move(mid,u,radius*.34),normal,flower,-1,.7,.469)
+      const stem=g.vertex(tip,v,flower,-1,0,.263)
+      g.vertex(move(mid,u,-radius*.31),normal,flower,-1,.7,.527)
+      g.vertex(move(mid,u,radius*.31),normal,flower,-1,.7,.469)
       g.i.push(stem,stem+1,stem+2)
     }
-    const origin=g.vertex(mid,normal,flower,-1,0,.525)
+    const eye=tint(bud?0x94aa74:0xc5b389,shade*.468)
+    const origin=g.vertex(mid,normal,eye,-1,0)
     for(let k=0;k<count;k++){
       const angle=6.283185*(k+.098*(j%3))/count
       const reach=move(u.clone().multiplyScalar(Math.cos(angle)),v,Math.sin(angle))
-      const width=cross(normal,reach).multiplyScalar(radius*(level?.689:.491))
-      const p=move(mid,reach,radius*(level?1.043:.771)).addScaledVector(normal,.326*radius)
-      const facing=move(normal,reach,-.362).normalize()
-      const start=g.vertex(move(p,width,-1),facing,flower,-1,.677,.886)
-      g.vertex(move(p,width),facing,flower,-1,.677,1.143)
-      g.i.push(origin,start,start+1)
-      if(!level){
-        const fold=move(normal,reach,.218).normalize()
-        g.vertex(move(p,reach,radius*(k%2?.337:.461)).addScaledVector(normal,-.134*radius),fold,flower,-1,1,1.042)
-        g.i.push(start,start+2,start+1)
+      // Every third floret is still opening. Its short, upright
+      // sepals leave room for the larger adjacent pair to curl.
+      if(!level&&!bud){
+        sepal(g,mid,origin,normal,reach,k%2?small:broad,radius*rnd(.85,1.124),flower,rnd)
+      }else{
+        const width=cross(normal,reach).multiplyScalar(radius*(bud?.433:.689))
+        const p=move(mid,reach,radius*(bud?.632:1.043)).addScaledVector(normal,(bud?.524:.326)*radius)
+        const facing=move(normal,reach,bud?-.783:-.362).normalize()
+        const start=g.vertex(move(p,width,-1),facing,flower,-1,.677,.886)
+        g.vertex(move(p,width),facing,flower,-1,.677,1.143)
+        g.i.push(origin,start,start+1)
       }
     }
   }

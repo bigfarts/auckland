@@ -922,7 +922,7 @@ ${Shading.distanceFade}
     // even reverse the sweep of the image. Keep the reflection ray local.
     let offset = (spanM * (st.x * opening.x) + upM * (st.y * opening.y))
         * select(0f, 1f - haze, measured);
-    var glow = min(vec3f(4.1f), windowPlate(reflection, outM, fragmentIn.vViewPosition,
+    var glow = min(vec3f(4.1f), windowPlate(!obscureM && !openSash, reflection, outM, fragmentIn.vViewPosition,
         gloss2 * haze, 0.487f * haze, offset));
     if (scene.weatherMode < 0.5f) {
         glow = max(glow, vec3f(0.176f, 0.264f, 0.335f) * smoothstep(0.03f, 0.69f, reflection.y));
@@ -1926,7 +1926,7 @@ ${Shading.distanceFade}
             // have a slightly broader lobe than small shopfront panes.
             let fine = select(0.00169f + 0.00052f * key, 0.00218f, curtain);
             let detail = select(0.083f, 0.317f, curtain);
-            environment = windowPlate(reflected, Nworld, fragmentIn.vViewPosition,
+            environment = windowPlate(house || apartment, reflected, Nworld, fragmentIn.vViewPosition,
                 select(0.00493f, fine, plate), select(0.487f, detail, plate));
         }
         environment = min(vec3f(4.6f), environment);

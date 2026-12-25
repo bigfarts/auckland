@@ -1,3 +1,4 @@
+import {priorOccupancy} from './architecture-occupied-data.js'
 import {surveyedDeck} from './architecture-counted-floors.js'
 import {supportedTier} from './architecture-support.js'
 import {checkedPlant} from './architecture-plant-check.js'
@@ -335,6 +336,9 @@ export function rooftop(b,m,lines,ring,holes,skin,layers,low,p,custom=false){
   if(b.level<3&&!layers.length&&skin.style&&!park&&!skin.nursery)rooftopSolar(b,m,skin)
   const occupied=park?new Set():measured(b,m,ring,holes,skin,layers,low,p)
   if(custom||park&&!layers.length||layers.length&&surveyedDeck(m.r))return
+  // These formerly industrial plans have measured decks. Avoid
+  // introducing generic plant as a side effect of the facade change.
+  if(p.kind===3&&priorOccupancy(m.r))return
   if(!layers.length&&!occupied.has(0)&&!skin.style)serviceRoof(b,lines,ring,skin.wall,p,holes)
   for(const {h,ring,walls} of layers){
     if(h>=p.height-.12&&!occupied.has(h)&&!openDeck(park,h,ring))serviceRoof(b,walls,ring,low+h,p)

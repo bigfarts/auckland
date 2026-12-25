@@ -56,6 +56,85 @@ The replay counts source observations. The walking model can subdivide one obser
 
 New Zealand Building Outlines © LINZ, 2024 elevation © Regional Software Holdings Limited, and Auckland Council orthophotography supplied the geometric controls. Source years, attributions and licences are in [the viewer credits](../../public/credits.txt).
 
+## Same-day Selwyn Road return and inferred companion
+
+The right upper window on 4075722 edge 3 measures about 88 by 87 cm.
+Frames 116 and 117 of [3644289](https://kartaview.org/details/3644289/116)
+show its four edges and pale weatherboards on 23 May 2021. The board
+repeat is about 14 cm. The 2024 Auckland laser returns confirm a high
+eave along this sloping site. The sampling plane sits 87 cm outside the
+archived edge to align both cameras. It does not move the wall model.
+This leaves appreciable uncertainty in the absolute wall position.
+
+The optional `twin` pair gives one shared frame index and a signed
+horizontal offset in metres. The second window is visible in frame
+116 alone. The replay checks the same four transitions and a width
+and height matching the paired window, 3.39 m to its left. Both units
+must show at least 14 levels of signed contrast at each edge, within
+4 cm of one another after translation. The estimated companion stays
+out of the inspector count. A single photograph cannot verify its depth.
+Frame 115 supplies a separate colour check on the same pass.
+
+## Same-day photo pairs for upper windows
+
+These ten intervals add 16 complete upper openings to eight buildings.
+The pair in each row comes from a single pass. Shared camera, shutter
+or wall-plane error can affect both photographs. The dates describe
+when the joinery was visible, without confirming later changes.
+
+| Building and directed edge | Sequence | Date | Frame indices | Openings |
+| --- | --- | --- | --- | ---: |
+| 3746505.30 | [3595337](https://kartaview.org/details/3595337/55) | 17 May 2020 | 55, 57 | 1 |
+| 3746514.4 | [3595337](https://kartaview.org/details/3595337/63) | 17 May 2020 | 62, 63 | 1 |
+| 3746514.5 | [3595337](https://kartaview.org/details/3595337/64) | 17 May 2020 | 62, 64 | 1 |
+| 3747001.6 | [3595337](https://kartaview.org/details/3595337/66) | 17 May 2020 | 65, 66 | 1 |
+| 4100141.3 | [3587601](https://kartaview.org/details/3587601/81) | 6 October 2020 | 80, 81 | 4 |
+| 4100425.5 | [3587601](https://kartaview.org/details/3587601/17) | 6 October 2020 | 16, 17 | 1 |
+| 4102683.7 | [3587601](https://kartaview.org/details/3587601/86) | 6 October 2020 | 85, 86 | 1 |
+| 4102684.11 | [3587601](https://kartaview.org/details/3587601/80) | 6 October 2020 | 80, 81 | 1 |
+| 4102684.12 | [3587601](https://kartaview.org/details/3587601/84) | 6 October 2020 | 83, 84 | 2 |
+| 4075714.2 | [3644289](https://kartaview.org/details/3644289/100) | 23 May 2021 | 99, 100 | 3 |
+
+In each `windowIntervals` row the building ID and edge select the
+calibrated wall and its two frames. The next pair gives the limits of
+the visible upper run in metres from the first endpoint. The final
+array records the jambs, sill, head, posts and rails in the same units
+as `windows`. The interval limits keep guessed openings away from the
+visible run. They are layout constraints, not additional surveyed edges.
+
+Matched changes in brightness propose candidate rectangles. Individual
+panes, siding courses and fence posts also make rectangles. Each run
+was reviewed on both rectified views and every accepted edge must
+repeat with the same polarity on replay. Only openings with the
+entire frame visible count. A taller stair window may span the
+estimated first-floor level. Its bay must be clear of a lower entry.
+Elsewhere the estimated joinery may continue below and beside a run.
+
+The roof, estimated overhangs and floor levels can differ from the
+photo plane. The glass head sits below the eave with at least 18 cm
+clearance. This shortens the two stair lights and the three Howick
+side lights by up to 15 cm. Distances in the source record keep the
+original head measurements. The walking checks locate each pane,
+divider and rail at both detail levels.
+
+An optional final object describes fittings. An opaque `shutter`
+selects a window, left or right end pane and blade pitch in millimetres.
+Both photographs of 3746514.4 resolve an 81 mm repeat in the left
+40 cm of the frame. On the 31 cm return at 3746514.5, only frame 64
+resolves the blades. The `repeat` pair links the estimate to edge 4
+of the same house and names the one corroborating frame. Blade angles
+and paint are estimates. The opaque screens persist when individual
+blades become too small for the middle detail level.
+
+An array of `slats` gives the interior blind pitch on each verified
+window. At 3747001.6 the high glass is only 46 cm tall. The same
+[paired blind test](veranda-surveys.md#stepped-gables-and-side-garage)
+uses the full clear height for such short panes. Require a strong
+shared signal with at least seven repeats in both photographs, with
+pitches agreeing within 2 mm. Frames 65 and 66 give a median of 41 mm.
+The two weaker candidates on 4102684.12 do not retain the signal near
+the head in both views. They keep the estimated furnishings.
+
 ## Recording another survey
 
 1. Register adjacent views against ground surveyed in the same coordinate frame as the viewer. The first run used frames 10–94, matched features in pairs up to three frames apart, triangulation, vertical lines and road paint located on the aerial survey. West of the bridge the extra controls include the ends of the centre dashes and the deck height from the surface survey. The second run used frames 195–221, the same image constraints and the marked give-way triangle and junction markings at the end of the run. The third run used frames 8–43, the Peihana Road and Wallace Road junction markings and repeated kerb and lamp positions. The Wallace Road segment uses frames 51–73, matching the tree pits, kerb islands and paint at the junction to the overhead survey. The fourth run uses frames 30–58, 63–81 and 85–121, with traffic islands, road markings and kerb ties. In addition to matching pairs, use features visible in three successive images. Triangulate the outer two rays and check that their reconstructed point projects back to the middle image. This constrains changes in camera speed that two-image matching alone misses. The calibrated poses are inputs to the replay. It does not solve camera positions again.

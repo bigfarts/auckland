@@ -869,6 +869,153 @@ def local_cameras(sequence, fid, stamp):
     return {**sequence, 'frames': frames}
 
 
+def slat_pitch(images, box, scale=160):
+    """Estimate the vertical repeat of a fully lowered horizontal blind."""
+    left, right, low, high, bars = box[:5]
+    short = high-low < .75
+    if len(images) < 2 or (short and (bars or high-low < .42 or right-left < 2.5*(high-low))):
+        return None
+    spectrum = np.fft.rfftfreq(2048, 1/scale)
+    search = np.flatnonzero((spectrum >= 1000/64) & (spectrum <= 1000/24))
+    pitch, scores = [], []
+    for x, end in zip([left]+bars, bars+[right]):
+        # Sample the central glass between the two glazing stops. Reject
+        # drapes, tree branches and leadlight, which lose phase across it.
+        margin = min(.13, .21*(end-x))
+        start, stop = np.rint((np.array([x+margin, end-margin])-left)*scale).astype(int)
+        if stop-start < .17*scale:
+            return None
+        for image in images:
+            tones = image[:, start:stop] @ [.299, .587, .114]
+            stripes = np.stack([np.median(q, axis=1) for q in np.array_split(tones, 3, axis=1)], axis=1)
+            # A repeating pattern must survive in both the top and bottom
+            # of every pane. Short clerestories have only one span. Require
+            # a strong signal across all its glass and at least seven cycles.
+            if short:
+                trim = round(.056*scale)
+                tests = [stripes[trim:-trim]]
+            else:
+                tests = [edge[round(.094*scale):round(.546*scale)] for edge in (stripes, stripes[::-1])]
+            for sample in tests:
+                signal = sample - cv2.GaussianBlur(sample, (1,35), 4.2, borderType=cv2.BORDER_REFLECT)
+                weight = np.hanning(len(signal))[:, None]
+                modes = np.fft.rfft(weight*signal, n=2048, axis=0)[search]
+                strength = np.abs(np.mean(modes, axis=1))
+                peak = np.argmax(strength)
+                amp = strength[peak] * 2/weight.sum()
+                energy = np.mean(np.sqrt(2*np.sum(weight*signal**2, axis=0)/weight.sum()))
+                score = amp/max(energy, 1e-6)
+                if amp < 2 or score < .50:
+                    return None
+                if short and (amp < 5 or score < .83 or len(sample)*spectrum[search[peak]] < 7*scale):
+                    return None
+                scores.append(score)
+                pitch.append(1000/spectrum[search[peak]])
+    if np.median(scores) < .8 or np.ptp(pitch) > (2 if short else 4):
+        return None
+    return round(float(np.median(pitch)))
+
+
+def shutter_pitch(image, box, right, scale=160):
+    # The narrow opaque screen occupies one end light. Omit the rails
+    # and both stiles when measuring the spacing of the blade shadows.
+    left, end, a, b, posts = box[:5]
+    low, high = (posts[-1], end) if right else (left, posts[0])
+    x = round((low-left+.05)*scale)
+    u = round((high-left-.05)*scale)
+    trim = round(.07*scale)
+    if u-x < .15*scale or b-a < 1.15:
+        return None
+    level = np.median(image[trim:-trim, x:u] @ [.299,.587,.114], axis=1)
+    v = level-cv2.GaussianBlur(level[:, None], (1,49), 6.25, borderType=cv2.BORDER_REFLECT)[:, 0]
+    weight = np.hanning(len(v))
+    spectrum = np.abs(np.fft.rfft(weight*v, n=4096))*2/weight.sum()
+    freq = np.fft.rfftfreq(4096, 1/scale)
+    peak = np.argmax(np.where((freq >= 8) & (freq <= 20), spectrum, 0))
+    amp = spectrum[peak]
+    if amp < 3 or amp < np.std(v)*.66:
+        return None
+    return 1000/freq[peak]
+
+
+def repeated_opening(row, source, photos, limits, boxes, repeat):
+    """Check a single-view companion against the paired opening beside it."""
+    frame, shift = repeat
+    if len(boxes) != 1 or frame not in row[12]:
+        raise ValueError('Missing shared view of repeated light')
+    l, r, a, b, posts, rails = boxes[0]
+    if (posts or rails or abs(shift) < r-l+.28 or l+shift < limits[0] or r+shift > limits[1]
+            or min(r-l, b-a) < .48):
+        raise ValueError('Invalid repeated light')
+    # Read both rectangular silhouettes in their common photograph. The
+    # first opening must already have passed the independent paired check.
+    points = np.vstack([plane(row, [l+x-.1, r+x+.1, a-.1, b+.1], 100)
+                        for x in (0, shift)])
+    grey = view(source['frames'][str(frame)], points, photos) @ [.299, .587, .114]
+    images = np.stack(np.vsplit(grey, 2))
+    for axis in [images, images.transpose(0, 2, 1)]:
+        for strips in (axis, axis[:, :, ::-1]):
+            scores = np.median(strips[:, 20:-20, 4:13] - strips[:, 20:-20, 8:17], axis=1)
+            pos = np.arange(-4, 5)
+            peaks = np.argmax(scores * np.exp(-.5*(pos/4)**2), axis=1)
+            if np.ptp(peaks) > 4 or scores[np.arange(2), peaks].min() < 14:
+                raise ValueError('Unconfirmed repeated light')
+    return [round(100*v) for v in (l+shift, r+shift, a, b)] + [[], []]
+
+
+def window_interval(row, source, photos, limits, boxes, fittings=None):
+    # Both street cameras must see the complete opening. This establishes
+    # no evidence about adjoining rooms or the floor below.
+    left, right = limits
+    width = math.dist(row[6:8], row[8:10])*.1
+    if not (0 <= left < right <= width and .16 <= boxes[0][0] < boxes[-1][1] <= width-.16
+            and left <= boxes[0][0] and right >= boxes[-1][1]):
+        raise ValueError('Invalid visible window interval')
+    slots = verify_windows(row, source, photos, row[12], boxes, registered=True, visible=True)
+    result = {'upper': slots, 'interval': [round(100*t) for t in limits]}
+    if not fittings:
+        return result
+    if set(fittings) == {'twin'}:
+        result['companion'] = repeated_opening(row, source, photos, limits, boxes, fittings['twin'])
+        return result
+    if set(fittings) - {'slats', 'shutter', 'repeat'} or ('repeat' in fittings and 'shutter' not in fittings):
+        raise ValueError('Unexpected window fitting')
+
+    def images(index, frames):
+        points = plane(row, boxes[index][:4], 160)
+        return [view(source['frames'][str(f)], points, photos) for f in frames]
+
+    if 'slats' in fittings:
+        observed = fittings['slats']
+        if len(observed) != len(boxes):
+            raise ValueError('Missing blind reference')
+        for i, mm in enumerate(observed):
+            if mm is None:
+                continue
+            if not 24 <= mm <= 63 or slat_pitch(images(i, row[12]), boxes[i]) != mm:
+                raise ValueError('Unconfirmed blind repeat')
+        result['slats'] = observed
+    if 'shutter' in fittings:
+        i, side, mm = fittings['shutter']
+        if not 0 <= i < len(boxes) or side not in (0,1) or not boxes[i][4] or not 60 <= mm <= 105:
+            raise ValueError('Invalid shutter position')
+        repeat = fittings.get('repeat')
+        frames = [repeat[1]] if repeat else row[12]
+        if repeat:
+            # One view of the detail may only corroborate a complete
+            # measurement on another elevation of this same building.
+            anchor = next((o for fid, e, _, _, *o in source['windowIntervals']
+                           if fid == row[0] and e == repeat[0]), [])
+            if (repeat[1] not in row[12] or not anchor or 'repeat' in anchor[0]
+                    or anchor[0].get('shutter', [None])[-1] != mm):
+                raise ValueError('Missing measured shutter')
+        pitches = [shutter_pitch(q, boxes[i], side) for q in images(i, frames)]
+        if not all(pitches) or np.ptp(pitches) > 4 or abs(np.median(pitches)-mm) > (3 if repeat else .5):
+            raise ValueError('Unconfirmed shutter pitch')
+        result['shutter'] = [i, side, mm]
+    return result
+
+
 def compile_walls(data, photos):
     entries = {}
     for source in data['sequences'].values():
@@ -898,6 +1045,10 @@ def compile_walls(data, photos):
             raise ValueError('Duplicate entries')
         if len(traced) != len(source.get('windows', [])) or len(ground) != len(measured):
             raise ValueError('Duplicate window measurements')
+        limits = source.get('windowIntervals', [])
+        intervals = {(fid, k): rest for fid, k, *rest in limits}
+        if len(intervals) != len(limits):
+            raise ValueError('Duplicate upper window interval')
         sequence = source
         for row in sequence['walls']:
             source = local_cameras(sequence, *row[:2])
@@ -978,8 +1129,13 @@ def compile_walls(data, photos):
                 if slots or len(marks) != 1:
                     raise ValueError('Conflicting display controls')
                 slots = {'entry': verify_display(row, source, photos, *display)}
+            interval = intervals.pop((row[0], row[5]), None)
+            if interval:
+                if slots or marks[0][1] == 'g':
+                    raise ValueError('Window interval overlaps other observations')
+                slots = window_interval(row, source, photos, *interval)
             entries.setdefault(key, []).append((row[6:10], marks, slots))
-        if paired or traced or ground or doors or colours or sides or fronts or setbacks:
+        if paired or traced or ground or doors or colours or sides or fronts or setbacks or intervals:
             raise ValueError('Opening without a measured wall')
     return entries
 

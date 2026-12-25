@@ -1,3 +1,4 @@
+import {bankPaint} from './architecture-landing-office.js'
 import {priorityLanes} from './priority.js'
 import {shoulderPaint} from './streetscape-shoulder.js'
 import {surveyedDivider} from './streetscape-centre-gaps.js'
@@ -11,6 +12,7 @@ import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
 import {unpackSheet} from './archive.js'
 import {cutoutCover} from './parking-cutouts.js'
 import {loadingPaint} from './streetscape-loading.js'
+import {ridgePaving} from './architecture-ridge-gardens.js'
 import {courtPaint} from './architecture-party-court.js'
 import {deckWalk} from './architecture-lower-deck-plan.js'
 import {siloYards} from './architecture-silo-yards.js'
@@ -20,6 +22,7 @@ import {awateaAprons} from './architecture-awatea-plan.js'
 import {landingAprons} from './architecture-te-tiki-plan.js'
 import {depotAprons} from './architecture-depot-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
+import {kawana,kawanaCrossing} from './architecture-kawana-plan.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
 import {hardstandTypes} from './streetscape-hardstand.js'
 import {pakurangaApron} from './outlook-pakuranga.js'
@@ -33,7 +36,8 @@ export function roadPage(raw,n,integrated=false){
   const s=unpackSheet(raw,integrated)
   const {areas,aisles,sites:lots,cuts}=parkingSurface(s)
   const yards=landingAprons(s,tankYards(s,siloYards(s,lots)))
-  const sites=depotAprons(mahunga,s,awateaAprons(s,nathanAprons(s,yards)))
+  const depots=depotAprons(mahunga,s,awateaAprons(s,nathanAprons(s,yards)))
+  const sites=depotAprons(kawana,s,depots)
   if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null
   const canvas=new OffscreenCanvas(n,n)
   const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
@@ -94,11 +98,13 @@ export function roadPage(raw,n,integrated=false){
     bayDividers(g,bays,'#ffed00',.128)
   }
   courtPaint(g,s,true)
+  ridgePaving(g,s,true)
   const roads=[],pavedPaths=[]
   for(let i=0;i<s.r.length;i++){
     const r=s.r[i]
-    const [id,k,size,lanes,flags,speed,name,path]=r
+    const [id,k,size,lanes,flags,speed,name,trace]=r
     if(flags&6||k===17)continue
+    const path=k===21?kawanaCrossing(s,r)??trace:trace
     const w=size*.01
     if(k<=9||k===16){
       const side=footwaySides(flags)
@@ -121,6 +127,7 @@ export function roadPage(raw,n,integrated=false){
   // Match the surface precedence of the full- and medium-detail blocks.
   for(const r of pavedPaths)line(r[7],.05,r[2]*.01,'#d70000')
   if(s.j===5&&(s.i===8||s.i===9))pakurangaApron(g,s)
+  if(s.i===1&&s.j===12)bankPaint(g,{roadWhite:'#ffed00',roadAmber:'#ffda00',tar:'#d70000'},null,0,s)
   if(s.i===14&&s.j===23&&areas[34]){
     // This lot postdates the aerial. Its asphalt is already in area
     // 34. Share the stripe positions and the source geometry checks

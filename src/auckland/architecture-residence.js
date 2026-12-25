@@ -40,9 +40,9 @@ import {displayWall} from './architecture-display.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,boardOffset,battenWidth,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
-import {measuredSides,sampledTones,panelPaint,sideFinish,setbackFinish,measuredWindows,windowBlocksEntry} from './architecture-street-cladding.js'
+import {measuredSides,sampledTones,panelPaint,sideFinish,setbackFinish,measuredWindows,intervalWindows,windowBlocksEntry} from './architecture-street-cladding.js'
 import {cornerRows,cornerFace} from './architecture-corner-rows.js'
-import {cornerOpenings,cornerDetails,cornerCoping,copingDepth} from './architecture-corner-lights.js'
+import {cornerOpenings,cornerDetails,cornerCoping,copingDepth,ventScreen} from './architecture-corner-lights.js'
 import {composition,surround} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
@@ -500,6 +500,16 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   let openings,partial
   const seen=p.observedWindows
   const clearWall=seen&&party==null&&!occupied&&!result.steps?.gallery
+  if(clearWall&&seen.interval&&rows===2){
+    const run=intervalWindows(p,e,bottom,high,grade,detail)
+    if(run&&(run.upperOnly||!door&&!garage)){
+      partial=run
+      for(const win of run.windows){
+        windows.push(win)
+        cuts.push(win.fold??win)
+      }
+    }
+  }
   if(clearWall&&seen.panel&&rows===2&&!garage)
     partial=cornerOpenings(result,p,e,bottom,high,grade,detail)
   // A confirmed interval down the return of the house can have a
@@ -521,7 +531,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   for(let j=0;j<rows;j++){
     const y=bottom+j*storey
     if(party!=null&&y+.376<party)continue
-    if(clearWall&&!seen.visible&&!seen.panel){
+    if(clearWall&&!seen.visible&&!seen.panel&&!seen.interval){
       const {ground,entry}=p.observedWindows
       const lower=j===0&&(entry?.repeat||entry?.shaded?entry===door?.observed:ground)
       const conflict=lower&&((door&&windowBlocksEntry([p.observedWindows],e,door.t,Math.max(door.w,1.628)))||
@@ -587,7 +597,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
           u=q.t
           span=Math.min(3.49,q.step-.596,q.step*(.648+.102*seed))
         }
-        if(partial&&u+span*.5>partial.l-.14&&u-span*.5<partial.r+.14)continue
+        if(partial&&(!partial.upperOnly||j===1)&&u+span*.5>partial.l-.14&&u-span*.5<partial.r+.14)continue
         // Keep the lower sash on its sill. Use a little of a tall
         // single-storey wall for the upper sash, never a guessed floor.
         const lift=old&&exposed&&rows===1&&!short&&storey>3.496?
@@ -727,6 +737,10 @@ function openings(b,e,p,layout,plan,grade,high,street){
       else windowFrame(b,p,x,y,w,h,!b.level&&(street||e.w>2.52&&win.seed<.352),street?win:null)
     })
     roomCoordinates(b,from,p,win)
+    if(win.screen){
+      const {right,width,mm,tone}=win.screen
+      ventScreen(b,win,right,width,shade(tone,.54),h-.062,mm,shade(tone,.83))
+    }
   }
   if(plan.panel)cornerDetails(b,p,e,plan)
 }

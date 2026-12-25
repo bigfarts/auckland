@@ -404,7 +404,8 @@ whole opening once, regardless of the number of panes.
 In these same frame pairs the eight lights show lowered Venetian
 blinds. The upper front and return repeat about every 46 mm. The
 lower front gives 47 mm. To replay these values, `house-frontages.py`
-rectifies the glass on each registered wall at 160 pixels per metre.
+uses the blind test in `street-cladding.py`. It rectifies the glass
+on each registered wall at 160 pixels per metre.
 It splits each light into three vertical strips, subtracts slow changes
 in brightness and checks for a shared vertical repeat between 24 and
 64 mm. The peak must remain visible in both the top and bottom

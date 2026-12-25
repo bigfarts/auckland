@@ -6,6 +6,7 @@ import {baySpans} from './architecture-open-bays-data.js'
 import {renewOutlook,passageOutlook} from './architecture-renewed.js'
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
 import {inferenceRanges} from './architecture-inferred-data.js'
+import {ridgeSpans} from './architecture-ridge-plan.js'
 import {inferredGroups} from './architecture-inferred-groups-data.js'
 import {tankRanges} from './architecture-tank-plan.js'
 import {facetPages} from './architecture-facet-data.js'
@@ -27,6 +28,7 @@ import {grahamSpan} from './architecture-party-plan.js'
 import {nathanSpans} from './architecture-nathan-plan.js'
 import {slabOutlook} from './architecture-slab-additions.js'
 import {mahunga} from './architecture-mahunga-plan.js'
+import {kawana} from './architecture-kawana-plan.js'
 import {storageRanges} from './coastal-storage-data.js'
 import {shedSpans} from './coastal-boatshed-plan.js'
 import {groundRanges} from './architecture-ground-data.js'
@@ -130,7 +132,9 @@ export function registeredBuildings(i,j,p,n,size,prior){
     const slabs=slabOutlook(i,j,p,n,size,front)
     const reviewed=applyRanges(inferenceRanges[i+'_'+j],i,j,p,n,size,slabs,true)
     const groups=applyRanges(inferredGroups[i+'_'+j],i,j,p,n,size,reviewed,true)
+    if(i===-2&&j===0)return applyRanges(ridgeSpans,i,j,p,n,size,groups,true)
     if(i===3&&j===8)return applyRanges(mahunga.spans,i,j,p,n,size,groups,true,true)
+    if(i===-1&&j===-5)return applyRanges(kawana.spans,i,j,p,n,size,groups,true,true)
     return groups
   }
   const full=applyRanges(nathanSpans,i,j,p,n,size,rest,true)

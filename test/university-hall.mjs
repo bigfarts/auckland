@@ -8,6 +8,7 @@ import {universityBuilding} from '../src/auckland/university.js'
 import {hallParking} from '../src/auckland/university-hall-forecourt.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {corners,edges} from '../src/auckland/roofs.js'
+import {displayFloors,openDisplays} from '../src/auckland/architecture-showroom-floors.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
 
 const {world,area}=district()
@@ -54,6 +55,27 @@ assert(triangles[0]<17500&&triangles[3]<4000)
 const portal=halls.find(m=>m.id===-1167684912)
 const e=edges(corners(portal.r[1],portal.s))[11]
 const walk=new District(world,1440,120,60,0,1)
+// Reproject the terrain cut into the coordinates of the actual slab.
+// It must cover both ends of the reception and stop inside each wall.
+const cuts=displayFloors(walk,2)
+assert.equal(cuts.length,1)
+let basis,cornersChecked=0
+openDisplays({
+  save(){},restore(){},
+  transform(...args){basis=args},
+  fillRect(l,f,w,d){
+    const [a,b,c,g,x,z]=basis
+    for(const u of [l,l+w])for(const v of [f,f+d]){
+      const dx=x+u*a+v*c-e.x,dz=z+u*b+v*g-e.z
+      const along=dx*e.nz-dz*e.nx,depth=-dx*e.nx-dz*e.nz
+      const offset=u===l?along:e.w-along
+      cornersChecked++
+      assert(offset>.05&&offset<.25)
+      assert(v===f?depth>8&&depth<8.57:depth>0&&depth<.2)
+    }
+  }
+},cuts)
+assert.equal(cornersChecked,4)
 let riser=0
 for(let j=-16;j<=16;j++){
  const u=e.w-4.045+j*.1,v=.674

@@ -1,5 +1,6 @@
 // Signed historical roof pages. A mismatched or already-claimed range
 // must retain its own envelope, without adding a second one above it.
+import {pergola} from './architecture-pergola-plan.js'
 import {frame} from './architecture-frame.js'
 import {shapeHash} from './architecture-clearance.js'
 import {domain,zoo,cornwall,stage,portals,fanPoint,stageHeight,bandRing} from './architecture-bandstands-plan.js'
@@ -19,7 +20,33 @@ export function oldStages(i,j,p,n,len,rows){
   return [...(rows??[]),{first,end,platform}].sort((a,b)=>a.first-b.first)
 }
 
-export function stageShell(b,s){
+// The original signed Cornwall page has no vertices for the glass
+// shelter. Append its compact canopy once, along with the other verified
+// structure on the same page. Fresh builds use the individual plan.
+function vineTunnel(b){
+  const [x,z]=pergola.axis
+  b.cell(x,z)
+  const {face}=frame(b,pergola.axis,0)
+  const arch=[[-4.3,1.12],[-3.96,2.66],[-2.77,3.16],[0,3.089],
+    [3.18,2.76],[4.02,2.16],[4.09,.88],[2.98,.68],[2.69,2.15],
+    [0,2.43],[-2.97,2.17],[-3.12,.62]]
+  const pt=(u,[v,y])=>[u,88.568-.0203*u+y+(y>2.76&&u===-6?.33:0),v]
+  for(const [l,r] of [[-9.6,-6],[-6,10.41]]){
+    for(let i=0;i<arch.length;i++){
+      const a=arch[i],c=arch[(i+1)%arch.length]
+      face(i<6?0x43552f:0x28361d,pt(l,a),pt(l,c),pt(r,c),pt(r,a))
+    }
+  }
+  for(const u of [-9.6,10.41])for(let i=0;i<5;i++){
+    const q=[arch[i],arch[11-i],arch[10-i],arch[i+1]].map(p=>pt(u,p))
+    if(u>0)q.reverse()
+    face(0x354225,...q)
+  }
+}
+
+export function stageShell(b,s,packed=false){
+  if(s===pergola)return vineTunnel(b)
+  if(s===cornwall&&packed)vineTunnel(b)
   const [x,z]=s.axis
   b.cell(x,z)
   const {face,line,box}=frame(b,s.axis,0)

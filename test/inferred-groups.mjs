@@ -55,6 +55,20 @@ function access(x,z){
     }
   }
 }
+// Where every new house can be checked against the street index, require
+// unique address ownership and preserve every previously covered address.
+// A terrace or duplex can legitimately contain several street numbers.
+const dense=new Map([
+  [-175290273515,31],[-148241506935,24],[-148241373604,20],[-148241718244,21],
+  [-148241295201,7],[-148240909036,11],[-175290339347,11],[-175290211835,14],
+  [-178290859987,18],[-178290701774,10],[-178290582697,9],[-178290871325,8],
+  [-178290990264,8],[-178290615169,7],[-178290624769,7],[-178290693566,9],
+  [-178290631906,8],[-177291543058,34],[-177291676138,29],
+  [-148241400527,19],[-148240799838,10],[-148240580371,7],
+  [-175279140032,12],[-175279160780,8],[-175281563981,10],[-176280569978,10],
+  [-176280536408,10],[-176279345576,6],[-176279557014,6],[-177276737418,6],
+  [-177279103994,20],[-178296923776,11],[-176291674931,10]
+])
 const stats={pages:0,former:0,homes:0,crossings:0,open:0,packed:0,probes:0}
 for(const [key,page] of Object.entries(inferredGroups)){
   const [i,j]=key.split('_').map(Number)
@@ -81,6 +95,22 @@ for(const [key,page] of Object.entries(inferredGroups)){
     assert.equal(s.b[slot][0],id)
     assert.notDeepEqual(s.b[slot][1],r[1])
     stats.former++
+    if(dense.has(id)){
+      const visited=new Set()
+      let addresses=0
+      for(const [x,z] of s.d){
+        const match=rows.filter(q=>within(q[1],x,z,.1))
+        assert(match.length<=1)
+        if(within(r[1],x,z,.1))assert.equal(match.length,1)
+        if(match.length){
+          addresses++
+          visited.add(match[0][0])
+        }
+      }
+      assert.equal(addresses,dense.get(id))
+      assert.equal(visited.size,rows.length)
+      dense.delete(id)
+    }
     for(const change of [
       q=>q[1][0]++,q=>q[2]++,q=>q[3]++,q=>q[4]++,q=>q[5]++,q=>q[6]++,
       q=>q[9]='Changed',q=>q[12]=[30,40,20,0,85,80],q=>q[13]=[0,15,15,12,15,2]
@@ -169,12 +199,13 @@ for(const [key,page] of Object.entries(inferredGroups)){
     }
   }
 }
-assert.equal(stats.former,35)
-assert.equal(stats.homes,116)
-assert(stats.open>3000&&stats.crossings>15000&&stats.probes>6500)
+assert.equal(dense.size,0)
+assert.equal(stats.former,68)
+assert.equal(stats.homes,490)
+assert(stats.open>18000&&stats.crossings>37000&&stats.probes>33000)
 console.log(stats)
 if(samples){
   const {shared,all,current,old,sum}=errors
   console.log({shared,all,before:old/shared,after:current/shared,total:sum/all})
-  assert(shared>2500&&current<.6*old&&sum/all<.30)
+  assert(shared>12800&&current<.6*old&&sum/all<.30)
 }

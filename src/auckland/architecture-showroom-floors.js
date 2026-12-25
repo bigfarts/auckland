@@ -15,7 +15,9 @@ export function displayFloors(b,pad){
   for(const m of b.region.houses(cx,cz,r+113,true)){
     if(campus&&m.id===-1167684912){
       const e=edges(corners(m.r[1],m.s))[11]
-      if(e&&Math.abs(e.w-16.971)<.03)rows.push([e,{left:.044,right:e.w-.081,depth:8.276}])
+      // hallReception starts at the first facade vertex. Display cuts
+      // are centred on the edge, as are the retail units below.
+      if(e&&Math.abs(e.w-16.971)<.03)rows.push([e,{left:.044-e.w*.5,right:e.w*.5-.081,depth:8.276}])
     }
     if(m.r[6]!==3||!hallSites[m.id]||m.r[15]===false)continue
     const layout=hallLayout(b,m,{seed:hash(m.x,m.z,m.id)})

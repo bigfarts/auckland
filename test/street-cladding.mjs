@@ -12,7 +12,7 @@ import {finishes,residence} from '../src/auckland/architecture-residence.js'
 import {attachedHomes} from '../src/auckland/architecture-attached-shell.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {frontage} from '../src/auckland/architecture-front.js'
-import {measuredSides,sideFinish,measuredShell,measuredWindows,windowBlocksEntry,photoSegment} from '../src/auckland/architecture-street-cladding.js'
+import {measuredSides,sideFinish,measuredShell,measuredWindows,intervalWindows,windowBlocksEntry,photoSegment} from '../src/auckland/architecture-street-cladding.js'
 import {wingRoof} from '../src/auckland/architecture-wing-roof.js'
 import {storeySurvey} from '../src/auckland/architecture-stepped-plan.js'
 import {observedFaces as streetCladding} from '../src/auckland/architecture-band-plan.js'
@@ -208,7 +208,28 @@ for(const [id,,i,j,,raw] of streetCladding){
       }
       if(layout?.garage)assert(!windowBlocksEntry(walls,layout.front,layout.garage.t,layout.garage.w))
     }
-    if(p.observedWindows?.windows){
+    if(p.observedWindows?.interval){
+      const q=p.observedWindows,slots=q.windows
+      const units=q.companion?[...slots,q.companion]:slots
+      const head=Math.max(...slots.map(s=>s[3]))*.01
+      const verify=(wall=p,line=e,top=head+.34)=>intervalWindows(wall,line,.18,top,()=>0,true)
+      assert.equal(verify()?.windows.length,units.length)
+      if(q.companion){
+        const line=raw.find(([x,z])=>x===Math.round(10*e.x)&&z===Math.round(10*e.z))
+        assert.deepEqual(photoSegment(line)[4],slots)
+        const change=(i,t)=>verify({...p,observedWindows:{...q,
+          companion:q.companion.map((x,j)=>j===i?t:x)}})
+        assert.equal(change(0,q.companion[0]+1),undefined)
+        assert.equal(change(2,q.companion[2]+3),undefined)
+      }
+      assert.equal(verify({...p,roomSalt:127}),undefined)
+      assert.equal(verify(p,{...e,x:e.x+.05}),undefined)
+      assert.equal(verify(p,e,head-.28),undefined)
+      assert.equal(verify(p,e,head+1.65),undefined)
+      const invalid={...q,interval:[q.interval[0],slots.at(-1)[1]-1]}
+      assert.equal(verify({...p,observedWindows:invalid}),undefined)
+      records.push([e,units,q.companion])
+    }else if(p.observedWindows?.windows){
       const {windows,companion}=p.observedWindows
       const units=companion?[...windows,companion]:windows
       records.push([e,units,companion])
@@ -307,6 +328,15 @@ for(const [id,,i,j,,raw] of streetCladding){
   for(const level of [0,1,2]){
     const batch=new District(world,m.x-30,m.z-30,60,level,1)
     const remaining=level<2&&trackWalls(batch,planes)
+    const fins=[],screens=[]
+    if(m.id===3746514&&level<2){
+      const box=batch.box.bind(batch)
+      batch.box=(x,y,z,w,h,d,...args)=>{
+        if(d===.064&&h>1.7&&h<2.1)screens.push(Math.round(100*w))
+        if(h===.016&&d===.063)fins.push(batch.worldPoint(x,y,z).y)
+        return box(x,y,z,w,h,d,...args)
+      }
+    }
     withSeed(seed,()=>{
       const lines=edges(outline)
       if(!attachedHomes(batch,m,outline,lines,swatch))
@@ -315,6 +345,21 @@ for(const [id,,i,j,,raw] of streetCladding){
     if(remaining)assert.equal(remaining.size,0,`Measured cladding on ${m.id} at level ${level}`)
     if(level<2)checkLights(batch,m,records)
     const {parts}=batch.finish()
+    if(m.id===3746514&&level<2){
+      assert.deepEqual(screens.sort(),[31,40])
+      assert.equal(fins.length,level?0:45)
+      for(let i=1;i<fins.length;i++)if(i!==22)
+        assert(Math.abs(fins[i-1]-fins[i]-.081)<.003)
+    }
+    if(m.id===3747001&&level<2){
+      const {u}=parts.find(p=>p.id==='housePane')
+      const pitch=[]
+      for(let i=0;i<u.length;i+=8){
+        const code=Math.floor((u[i]/2-1)/32768)
+        if(code>33)pitch.push(code-10)
+      }
+      assert.deepEqual(pitch,[41])
+    }
     assert(parts.length)
     for(const part of parts){
       assert(part.p.every(Number.isFinite)&&part.u.every(Number.isFinite))

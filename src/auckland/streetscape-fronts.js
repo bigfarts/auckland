@@ -1,6 +1,7 @@
 // Frontage details are local reconstructions. Building outlines set the
 // scale and period, roads and paths set the edge and gate openings. Never
 // fence over a mapped drive, footpath, entrance or an adjoining street.
+import {bankWall,bankEdge} from './architecture-landing-bank.js'
 import {previousCentre} from './architecture-placement.js'
 import {puhiRail} from './maungawhau-puhi.js'
 import {tauraFence,bayRail} from './terrain-taurarua-rails.js'
@@ -1010,6 +1011,7 @@ function mapped(b,all,paths){
     if(k<4||k>10||k===7||k===9||k===6&&spec==='Bluestone Wall')continue
     const n=Math.max(1,Math.ceil(length/10.57))
     const kind=fenceKind(k,spec,line.record)
+    const bank=k===5&&bankEdge(b,line)
     const stock=kind==='stock'||kind==='electric'||kind==='barbed_wire'||
       kind==='split_rail'||kind==='post_and_rail'||kind==='knee_rail'
     let previous=-Infinity
@@ -1067,6 +1069,7 @@ function mapped(b,all,paths){
         for(const [a,c] of gap.result()){
           const l=e.ground(a),m=e.ground((a+c)*.5),r=e.ground(c)
           if(Math.max(Math.abs(l-m),Math.abs(r-m))>.289*(c-a)+.23)continue
+          if(bank){bankWall(b,e,a,c);continue}
           if(taura)bayRail(b,e,a,c,taura==='guard')
           else if(mesh)meshSpan(b,e,a,c,height,mesh.sport)
           else if(stock){

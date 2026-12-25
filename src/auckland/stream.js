@@ -441,7 +441,7 @@ export class Stream{
     for(const part of data.parts){
       const mesh=meshFrom(part,this.mat,data)
       if(part.id==='plantBed')bindBeds(mesh,data,this.mat)
-      if(part===data.parts[0]&&data.gardenSteps)bindSteps(mesh,data,this.mat)
+      if(part===data.parts[0]&&(data.gardenSteps||data.slabs))bindSteps(mesh,data,this.mat)
       group.add(mesh)
     }
     if(data.labels.length)lettering(group,this.mat,data.labels,data.level,this.quality)

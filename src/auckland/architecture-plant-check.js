@@ -1,3 +1,4 @@
+import {priorOccupancy} from './architecture-occupied-data.js'
 import {plantChecks,packedPlant} from './architecture-plant-check-data.js'
 import {plateStamp} from './architecture-plate-plan.js'
 import {shapeHash} from './architecture-clearance.js'
@@ -7,7 +8,7 @@ import {shapeHash} from './architecture-clearance.js'
 // behaviour. An explicit zero means the deck is the measured surface.
 export function checkedPlant(r){
   const row=plantChecks[r[0]]
-  if(row&&plateStamp(r)===row[0])return row
+  if(row&&plateStamp(priorOccupancy(r)??r)===row[0])return row
 }
 
 // An AKV2 page already contains each large cabinet. Match its five

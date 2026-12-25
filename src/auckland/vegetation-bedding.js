@@ -14,7 +14,7 @@ const side=a=>polar(a+Math.PI*.5,1)
 
 
 function rosette(g,level,rnd){
-  const n=[24,13,8][level]
+  const n=[14,13,8][level]
   for(let i=0;i<n;i++){
     const a=i*turn
     const p=polar(a,rnd(.09,1.182),-.419)
@@ -24,24 +24,30 @@ function rosette(g,level,rnd){
   }
 }
 
-// Tubular flowers emerge from the red calyx in staggered whorls. A
-// small turned lip at the end casts a narrow shadow across each tube.
-function floret(g,origin,angle,length,width,colour){
-  const edge=side(angle),dir=polar(angle,.836,.698).normalize()
+// The lower lip projects past the mouth of each narrow tube. Keep a
+// darker red calyx and a light rolled edge below the opening.
+function floret(g,origin,angle,length,width,colour,rnd){
+  const edge=side(angle),dir=polar(angle,.836,rnd(.518,1.073)).normalize()
   const normal=cross(edge,dir)
-  const o=g.vertex(origin,normal,colour,-1,0,.493)
-  const tube=move(origin,dir,.671*length)
-  const tip=move(origin,dir,length).addScaledVector(normal,.097)
-  g.vertex(move(tube,edge,-width),move(normal,edge,-.478).normalize(),colour,-1,.67,.929)
-  g.vertex(move(tube,edge,width),move(normal,edge,.478).normalize(),colour,-1,.67,.847)
-  g.vertex(tip,normal,colour,-1,1,1.017)
-  g.vertex(move(tube,normal,-.465*width),normal,colour,-1,.826,.658)
-  g.i.push(o,o+2,o+1,o+1,o+2,o+3,o,o+4,o+1,o+2,o+3,o+4)
+  const o=g.vertex(origin,normal,colour,-1,0,.344)
+  const point=(reach,across,lift,light)=>{
+    const p=move(origin,dir,reach*length).addScaledVector(edge,across*width).addScaledVector(normal,lift*width)
+    const n=move(normal,edge,.72*across).addScaledVector(dir,reach-.652).normalize()
+    g.vertex(p,n,colour,-1,Math.min(1,reach),light)
+  }
+  point(.406,-.57,.21,.862)
+  point(.396,.589,.25,.682)
+  point(.846,-.728,.56,1.143)
+  point(.827,.683,.49,.868)
+  point(1.089,.139,.237,.995)
+  const lip=move(origin,dir,.967*length).addScaledVector(normal,-.517*width)
+  g.vertex(lip,move(dir,normal,-.736).normalize(),colour,-1,.941,.694)
+  g.i.push(o,o+2,o+1,o+1,o+2,o+4,o+1,o+4,o+3,o+3,o+4,o+5,o+1,o+3,o+6,o+4,o+2,o+6)
 }
 
 function salvia(g,level){
   const rnd=jitterSeed(663819),petal=jitterSeed(74817)
-  rosette(g,level,rnd)
+  rosette(g,level,jitterSeed(663819))
   for(let i=0;i<[6,5,3][level];i++){
     const a=i*turn,dir=polar(a,i?rnd(1.216,2.851):.13,i?rnd(7.483,10.202):10.141)
     const base=polar(a,.343,-.38)
@@ -57,15 +63,15 @@ function salvia(g,level){
         blade(g,o,polar(th,spread,1.04),side(th),.627*spread,vec(0,-.416,0),colour,3,.216,.409)
       }
     }else blade(g,foot,dir.clone().multiplyScalar(.634),side(a),1.496+.417*level,vec(0,0,0),red,2,0)
-    const pairs=[15,9,4][level]
+    const pairs=[11,9,4][level]
     for(let j=0;j<pairs;j++){
       const f=(j+.5)/pairs
       const o=move(base,dir,.582+.396*f)
       const size=1.477-1.081*f,th=a+j*turn
       const colour=tint(j%4?0xb82223:0xd74e39,petal(.811,1.097))
       if(!level){
-        floret(g,o,th,size*petal(.707,1.054),.226*size,colour)
-        floret(g,o,th+Math.PI,size*petal(.481,.948),.194*size,colour)
+        floret(g,o,th,size*petal(.691,1.061),.198*size,colour,petal)
+        floret(g,o,th+Math.PI,size*petal(.521,.966),.184*size,colour,petal)
       }else{
         const tube=polar(th,petal(.617,1.026)*size,.709)
         blade(g,o,tube,side(th),(.691+.513*level)*size,vec(0,.17,0),colour,2,0)
@@ -75,50 +81,105 @@ function salvia(g,level){
   }
 }
 
+// Lobelia faces outwards. Its two small upper lobes sit above the
+// broader three-lobed fan. Alyssum carries clusters of tiny crosses.
+// The two reduced outlines stand for a spray seen across the path.
+const lower=[
+  [-.816,-.172],[-.985,-.571],[-.616,-.892],[-.292,-.563],[-.215,-1.16],[.208,-1.172],[.334,-.562],
+  [.666,-.908],[.987,-.541],[.819,-.113],[.195,.008],[.49,.544],[.218,.619],[0,.123],
+  [-.285,.618],[-.467,.503],[-.194,.021]
+]
+const cruciform=[
+  [-.223,-.211],[-.372,-.724],[.052,-1],[.358,-.786],
+  [.198,-.182],[.681,-.386],[.954,-.058],[.832,.317],
+  [.208,.237],[.338,.692],[-.049,.986],[-.394,.746],
+  [-.218,.196],[-.752,.393],[-.935,.059],[-.733,-.376]
+]
+const middleLip=[[-.932,-.52],[-.611,-.931],[-.263,-.641],[.167,-1.16],[.347,-.609],
+  [.861,-.679],[.876,-.146],[.289,.555],[0,.103],[-.339,.513]]
+const middleCross=[[-.31,-.376],[.162,-.961],[.359,-.327],[.916,.118],
+  [.356,.381],[-.188,.939],[-.409,.361],[-.952,-.231]]
+const tuft=[[-.949,-.291],[.132,-.993],[.928,-.101],[-.089,.697]]
+
+function corolla(g,centre,th,r,white,rnd,level){
+  const front=polar(th,white?rnd(.126,.774):rnd(.468,1.241),rnd(.585,1.013)).normalize()
+  const x=polar(th-1.571,1).applyAxisAngle(front,white?rnd(0,1.57):rnd(-.31,.382))
+  const y=cross(front,x)
+  const colour=white?0xefeade:rnd()<.246?0x865eb0:rnd()<.412?0x4545a9:0x4d50b2
+  const edge=tint(colour,rnd(.69,1.12)),eye=tint(white?0xb98b44:0xcbd1d7)
+  const k=g.vertex(centre,front,eye,-1,.21,white?.588:.459)
+  const points=level===2?tuft:level?white?middleCross:middleLip:white?cruciform:lower
+  const twist=rnd(-.228,.319)
+  for(let j=0;j<points.length;j++){
+    const [u,v]=points[j],scale=r*rnd(.916,1.074)
+    const l=u*u+v*v
+    const cup=.269*l+twist*u*v+.094*Math.sin(j*2.9)
+    const p=move(centre,x,u*scale).addScaledVector(y,v*scale).addScaledVector(front,cup*r)
+    const n=move(front,x,-.481*u-twist*v).addScaledVector(y,-.491*v-twist*u).normalize()
+    g.vertex(p,n,edge,-1,.94,.74+.136*l+.117*u+.143*v)
+    g.i.push(k,k+j+1,k+1+(j+1)%points.length)
+  }
+}
+
 function bedding(g,level,white){
-  const rnd=jitterSeed(white?738:931)
-  rosette(g,level,rnd)
-  for(let i=0;i<[38,17,8][level];i++){
-    const angle=i*turn
+  const seed=white?738:931
+  const rnd=jitterSeed(seed)
+  // Basal growth remains after the flowering shoots die back. Its
+  // age and droop change the silhouette without moving the roots.
+  if(level)rosette(g,level,rnd)
+  else{
+    const leaves=jitterSeed(seed+251)
+    for(let i=0;i<(white?18:21);i++){
+      const age=leaves(.07,1),a=i*turn+leaves(-.256,.227)
+      const run=(1.06+1.934*age)*leaves(.835,1.19)
+      const tone=tint(white?0x607442:0x4b6836,leaves(.71,1.184))
+      const axis=polar(a,run,leaves(5.243,7.122)-1.036*age)
+      const fall=vec(0,-.631-2.258*age,0)
+      blade(g,polar(a,.326,-.361),axis,side(a),leaves(.761,1.218),fall,tone,3,0,leaves(-.613,.713),t=>.38+.761*t)
+    }
+  }
+  const count=level===2?8:level?white?11:12:white?11:18
+  for(let i=0;i<count;i++){
+    const sprig=jitterSeed(seed+217*i)
+    const a=i*turn+sprig(-.168,.158)
     const reach=Math.sqrt((i%5+.2)/5)
-    const origin=polar(angle,rnd(2.5,3.662)*reach,9.371-3.524*reach*reach+rnd(-.565,.547))
-    const from=g.uv.length
-    const stem=polar(angle,.377,.856)
-    const colour=white?0xe4dcc4:i%4?0x494bc4:0x7561d1
-    const shade=tint(colour,rnd(.68,1.053)),green=tint(i%3?0x4c6727:0x597737)
+    const base=polar(a,.213+reach*.428,-.213)
+    const stem=polar(a,reach*sprig(2.632,3.367),8.546-2.338*reach*reach+sprig(-.547,.436))
+    const dir=stem.clone().sub(base)
+    const green=tint(white?0x607541:0x3f5b2a,sprig(.643,1.019))
+    const start=g.uv.length
     if(!level){
-      const direction=origin.clone().sub(stem)
-      blade(g,stem,direction,side(angle),.167,vec(0,0,0),green,2,0)
-      const node=move(stem,direction,.598),a=angle+1.36
-      blade(g,node,polar(a,1.311,.978),side(a),.914,vec(0,-.278,0),green,3,.134)
-    }
-    const n=level===2?3:white?4:5
-    const up=polar(angle,rnd(.216,.91)*reach,1).normalize()
-    const ax=side(angle),by=cross(up,ax)
-    for(let j=0;j<n;j++){
-      const a=j*6.28319/n+angle,ext=rnd(.616,.976)*[1,1.377,1.83][level]
-      const dir=move(ax.clone().multiplyScalar(Math.cos(a)),by,Math.sin(a))
-      const tip=move(origin,dir,ext).addScaledVector(up,rnd(.219,.498))
-      const w=cross(up,dir).multiplyScalar(ext*(level?.754:.541))
-      const norm=move(up,dir,-.339).normalize()
-      const middle=move(origin,dir,ext*.701).addScaledVector(up,.263)
-      const k=g.vertex(origin,norm,shade,-1,0,.54)
-      g.vertex(move(middle,w,-1),norm,shade,-1,.73,.946)
-      g.vertex(move(middle,w),norm,shade,-1,.73,1.017)
-      g.vertex(tip,up,shade,-1,1,1.132)
-      g.i.push(k,k+1,k+2,k+1,k+3,k+2)
-    }
-    if(!level){
-      const centre=tint(white?0xd39132:0xe1b979)
-      const k=g.vertex(move(origin,up,.096),up,centre,-1,.1,.62)
-      for(let j=0;j<5;j++){
-        const a=j*1.25664
-        const q=move(origin,ax,.196*Math.cos(a)).addScaledVector(by,.196*Math.sin(a)).addScaledVector(up,.141)
-        g.vertex(q,up,centre,-1,.31)
-        g.i.push(k,k+1+j,k+1+(j+1)%5)
+      blade(g,base,dir,side(a),.113,vec(),green,2,0)
+      for(let j=0;j<3;j++){
+        const u=a+(j%2?1:-1)*rnd(.74,1.841)
+        const p=move(base,dir,.436+j*.21)
+        const spread=rnd(1.108,1.921)
+        blade(g,p,polar(u,spread,.958),side(u),rnd(.579,.947),vec(0,-.473,0),green,3,0,sprig(-.49,.53),t=>.617+.407*t)
       }
+    }else{
+      blade(g,base,dir,side(a),level===2?2.11:1.114,vec(),green,2,0)
+      if(level===1)blade(g,move(base,dir,.617),polar(a,1.52,1.28),side(a),1.351,vec(),green,2,0)
     }
-    seasonalPart(g,from,habit.scarlet,stem)
+    const n=level?1:white?4:i%3===0?3:2
+    for(let j=0;j<n;j++){
+      const th=a+(white?j*2.0944:j?j===1?1.27:-1.329:0)+rnd(-.28,.293)
+      const r=level===2?1.04:level?.708:(white?.195:.349)*rnd(.792,1.174)
+      let centre=stem
+      if(!level){
+        // The short stems of the white flowers mature together in
+        // compact clusters, with a younger pair of buds above them.
+        const offset=white?polar(th,j?rnd(.243,.334):.03,j?rnd(.705,.872):.935):
+          polar(th,j?rnd(.386,.763):.135,j?rnd(.216,.799):rnd(.793,1.298))
+        centre=move(stem,offset)
+        blade(g,stem,offset,side(th),.056,vec(),green,2,0)
+        if(white&&!j)for(const sign of [-1,1]){
+          const t=a+sign*1.186
+          blade(g,centre,polar(t,.097,.172),side(t),.179,vec(),tint(0xbfc28d),2,0)
+        }
+      }
+      corolla(g,centre,th,r,white,rnd,level)
+    }
+    seasonalPart(g,start,habit.scarlet,base)
   }
 }
 

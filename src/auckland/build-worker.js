@@ -7,6 +7,7 @@ import {unpackSheet,keyOf} from './archive.js'
 import {boundaryContact,boundaryShelter} from './boundary-light.js'
 import {rootContact} from './root-contact.js'
 import {paving,raster} from './paving.js'
+import {groundSlabs} from './vegetation-slabs.js'
 import {treesIn} from './forest.js'
 import {Freeways} from './freeways.js'
 import {motorwayMeshes} from './viaduct.js'
@@ -50,7 +51,7 @@ self.onmessage=({data})=>{
       self.postMessage({id,obj},[mask.buffer])
       return
     }
-    let base,ridge
+    let base,ridge,slabs
     if(task==='ridge')ridge=buildRidge(b)
     else if(task==='ground'){
       base=paving(b)
@@ -61,6 +62,7 @@ self.onmessage=({data})=>{
       streetscape(b)
       stationMeshes(b)
       airportObjects(b)
+      slabs=groundSlabs(b)
       trafficLights(b)
       streetParking(b)
       bridgeMeshes(b)
@@ -69,6 +71,7 @@ self.onmessage=({data})=>{
       treesIn(b,true)
     }
     const obj=b.finish(),transfer=[]
+    if(slabs){obj.slabs=slabs;transfer.push(slabs.buffer)}
     for(const cohort of obj.trees)transfer.push(cohort.data.buffer)
     for(const part of obj.parts)for(const array of Object.values(part))if(array?.buffer)transfer.push(array.buffer)
     if(ridge){

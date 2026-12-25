@@ -88,9 +88,11 @@ import {achillesHouse} from './architecture-achilles.js'
 import {daldyOffice} from './architecture-daldy.js'
 import {partyFront} from './architecture-party.js'
 import {nathanResidences} from './architecture-nathan.js'
+import {ridgeHouse} from './architecture-ridge-sections.js'
 import {koAwatea} from './architecture-awatea.js'
 import {landingWarehouse} from './architecture-te-tiki.js'
 import {mahungaWarehouse} from './architecture-mahunga.js'
+import {kawanaSheds} from './architecture-kawana.js'
 import {wellesleyPlan} from './architecture-lower-wings.js'
 import {wellesleyCentre} from './architecture-wellesley.js'
 import {wingFront} from './architecture-wing-front.js'
@@ -261,8 +263,10 @@ function building(b,s,r){
   if(daldyOffice(b,r))return
   if(nathanResidences(b,r))return
   if(koAwatea(b,r))return
+  if(ridgeHouse(b,r))return
   if(landingWarehouse(b,r))return
   if(mahungaWarehouse(b,r))return
+  if(kawanaSheds(b,r))return
   if(wellesleyPlan(r))return wellesleyCentre(b,m)
   if(k===11&&grandstand(b,m))return
   if(k===11&&airlinkShell(b,r,corners(path,s)))return
@@ -476,7 +480,7 @@ function unpack(i,j,b){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
     if(roofs)for(const q of roofs){
-      if(q.platform)stageShell(delta,q.platform)
+      if(q.platform)stageShell(delta,q.platform,true)
       if(q.r)building(delta,sheet,q.r)
       if(q.parts)for(const part of q.parts)building(delta,sheet,part)
     }

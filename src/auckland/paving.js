@@ -1,3 +1,6 @@
+import {bankPaint} from './architecture-landing-office.js'
+import {oxideApproach} from './architecture-pergola.js'
+import {laneStamp} from './architecture-plan-stamp.js'
 import {savagePaving,savagePath} from './savage-plan.js'
 import {shoulderPaint} from './streetscape-shoulder.js'
 import {surveyedDivider} from './streetscape-centre-gaps.js'
@@ -51,6 +54,7 @@ import {atkinPaving} from './architecture-atkin-plan.js'
 import {dividerDash,dividerWidth,laneSeam,offsetPath} from './streetscape-lane-seams.js'
 import {princeLane,princesPaint} from './streetscape-princes.js'
 import {driveFinish} from './streetscape-drive-finish.js'
+import {kawanaCrossing} from './architecture-kawana-plan.js'
 import {pocketSurface} from './streetscape-pockets.js'
 import {pathMargins,accessFinish,mappedAccess,trackInfill,terraceLinks} from './access-surface.js'
 import {ngaohoAisle} from './streetscape-lanes.js'
@@ -58,6 +62,7 @@ import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
 import {parkingBeds,parkingOutline} from './vegetation-parking-beds.js'
 import {loadingPaint} from './streetscape-loading.js'
+import {ridgePaving} from './architecture-ridge-gardens.js'
 import {courtPaint,courtNear} from './architecture-party-court.js'
 import {deckPaving} from './architecture-lower-deck-plan.js'
 import {siloYards} from './architecture-silo-yards.js'
@@ -208,6 +213,11 @@ export function roadLayers(b,pad=2){
       const index=at??items.length
       ids.set(tag,index)
       items[index]={x,z,p,k,w:w*.01,lanes,flags,speed,name,id,road:isRoad(r),aisle:k===21&&!!aisles[j]}
+      if(id===12263863&&laneStamp(r)===880530726)items[index].oxide=true
+      if(k===21&&(b.level<2||b.quality>0)){
+        const crossing=kawanaCrossing(tile,r)
+        if(crossing)items[index].crossing=crossing
+      }
     }
     for(const rings of puhiRings(tile)){
       if(close(rings[0],.02,x,z,radius+pad))kerbs.push({x,z,rings})
@@ -305,6 +315,7 @@ export function raster(b,size,groundHeight=null){
   parkingStripes(g,b,bays,pad)
   const court=courtNear(b,pad)
   if(court)courtPaint(g,court)
+  ridgePaving(g,b)
   sportPaving(g,b,pad)
   if(b.level<2)stationBed(g,b,PATH)
   trackMask(g,b)
@@ -326,7 +337,8 @@ export function raster(b,size,groundHeight=null){
   const paths=b.level<2?accessPaths(b,pad+1.76):[]
   if(paths.length)terraceLinks(g,b,paths)
   for(const path of paths)accessFinish(g,path,detail)
-  for(const item of items)if(item.k===21){
+  for(const road of items)if(road.k===21){
+    const item=road.crossing?{...road,p:road.crossing}:road
     const gravel=(item.flags>>10&3)===2
     const finish=driveFinish(item.id,item.k,item.flags,item.aisle)
     if(gravel)stroke(g,item,item.w,finish?.grass?PASTURE:GRIT)
@@ -356,6 +368,10 @@ export function raster(b,size,groundHeight=null){
         if(ngaohoAisle(item.id))mappedAccess(g,item,true)
         else stroke(g,item,w,(port&&yardAisle(item.id))||STONE)
       }
+    }else if(item.oxide){
+      // Oxide aggregate from the crossing walk to the Belvedere.
+      stroke(g,item,w,STONE)
+      stroke(g,item,w-.45,'#00e81c')
     }else if(k!==17&&k!==21&&item.id!==971777364){
       const gravel=(flags>>10&3)===2
       if(sealedPath(item.id,k,flags))pavedPaths.push(item)
@@ -373,6 +389,7 @@ export function raster(b,size,groundHeight=null){
   gardenCourts(g,b,pad)
   ngaohoPaint(g,b)
   druryMarkings(g,b,pad,deck)
+  bankPaint(g,deck,b,pad)
   campusPaving(g,b,pad)
   glennPaving(g,b,pad)
   hallApron(g,b)
@@ -614,6 +631,7 @@ export function paving(b){
   if(level===0)crossingEdges(b,height)
   if(level===0)raisedTables(b,height)
   if(level===0)terraceDetails(b,height)
+  if(level<2&&b.ox<=3492&&b.ox+size>3360&&b.oz<=4438&&b.oz+size>4415)oxideApproach(b,height)
   if(level<2)ngaohoBays(b,(q,col,h)=>streetPanel(b,height,step,q,col,h))
   if(level<2)parkingRows(b,height)
   if(level<2)schoolStairs(b)

@@ -1,5 +1,7 @@
 // © OpenStreetMap contributors (ODbL 1.0), LINZ, Auckland 2024 LiDAR
 // (CC BY 4.0). Evidence and limits in scripts/auckland/counted-floors.md.
+import {smallHomePages} from './architecture-small-homes.js'
+
 export const countedPages={
   '-6_4':{size:[200357,265401],sites:[
     {"source":[-1364969204,[1133,10316,1188,10312,1194,10390,1139,10394],251,52,80,7897474,9,1,2,"",[],[],[343,56,28,4,69,-26]],"kind":1,"levels":2,"wall":64,"period":"modern","tone":6316641,"facade":[6316641,83,12],"span":[194711,61,365337857,7173751]},
@@ -21,6 +23,9 @@ export const countedPages={
 export function countedPlan(site,tone){
   const {source,wall,peak=source[4],roof=source[8],kind=2,levels=2,tiers,facade,fitted}=site
   const r=source.slice()
+  // A measured outline can also retire displaced legacy roof plant.
+  if(site.outline)r[1]=site.outline
+  if(site.plant)r[13]=site.plant
   r[3]=wall
   r[4]=peak
   r[5]=tone??source[5]
@@ -44,7 +49,7 @@ export function countedPlan(site,tone){
 }
 
 const observed=new Map()
-for(const page of Object.values(countedPages))for(const site of page.sites)
+for(const group of [countedPages,smallHomePages])for(const page of Object.values(group))for(const site of page.sites)
   observed.set(site.source[0],site)
 
 // These observations belong only to the exact upgraded home. This must

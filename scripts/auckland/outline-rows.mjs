@@ -18,9 +18,11 @@ import {pavilionSurvey} from '../../src/auckland/architecture-pavilion-plan.js'
 import {shopSection} from '../../src/auckland/architecture-shop-sections.js'
 import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
 import {lowerDeck} from '../../src/auckland/architecture-lower-deck-plan.js'
+import {ridgeSite} from '../../src/auckland/architecture-ridge-plan.js'
 import {siloSurvey} from '../../src/auckland/architecture-silo-plan.js'
 import {tankSurvey} from '../../src/auckland/architecture-tank-plan.js'
 import {landingPlan} from '../../src/auckland/architecture-te-tiki-plan.js'
+import {kawana} from '../../src/auckland/architecture-kawana-plan.js'
 import {mahunga} from '../../src/auckland/architecture-mahunga-plan.js'
 import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {recoverRoof} from '../../src/auckland/architecture-recovery.js'
@@ -54,7 +56,8 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const named=!!(landmark(path[0]?.[0],path[0]?.[1],id)||stand&&raw[9])
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})
     const link=r[6]===11&&airlink(raw)
-    const fitted=cargo||id===-329287762&&mahunga.unit(raw)||bin||tankSurvey(raw)||r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||storagePlan(raw)||link&&!link.partial||
+    const fitted=cargo||ridgeSite(raw)||id===-329287762&&mahunga.unit(raw)||
+      key==='-1_-5'&&kawana.unit(raw)||bin||tankSurvey(raw)||r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||storagePlan(raw)||link&&!link.partial||
       cover?.slope||cover?.vault
     const shape=stepped?2:fitted?1:0
     page.push([id,structureStamp(raw),r[6],r[2],r[3],peak,shape,+named,ring(path),holes])

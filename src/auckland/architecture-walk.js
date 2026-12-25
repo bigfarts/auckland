@@ -1,3 +1,4 @@
+import {ridgeSite,porchPass} from './architecture-ridge-plan.js'
 import {bandSite} from './architecture-bandstands-plan.js'
 import {underBay} from './architecture-open-bays.js'
 import {courtArcade} from './architecture-court-flight.js'
@@ -184,6 +185,8 @@ export function retailWalk(m,world){
   return plans.get(m)
 }
 export function insideArcade(m,x,z,r,world){
+  const covered=ridgeSite(m.r)
+  if(covered)return porchPass(covered,x,z,r)
   // Hopper columns and braces have their own collisions. The bin is
   // above head height. The common loading house is solid at grade.
   const bin=siloSurvey(m.r)

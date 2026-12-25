@@ -24,5 +24,7 @@ export const deckLayouts=[
   {origin:[17504.2,27884.6,.25819288],rect:[-.24,-79.44,140.12,1.83]},
   // Maungawhau road thresholds, mobility spaces and upper approach.
   {origin:[1188,2173,0],rect:[-67,-111,70,111]},
-  {origin:[1184,2345,1.055],rect:[-61,-11,64,20]}
+  {origin:[1184,2345,1.055],rect:[-61,-11,64,20]},
+  // 35 Landing Drive. Two opposed mobility rows and the tactile pads.
+  {origin:[1467.51,14698.917,-.312606985],rect:[-7,-65,7,-24],joint:[4.26,4.43]}
 ]

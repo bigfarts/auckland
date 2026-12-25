@@ -2,13 +2,17 @@
 // KartaView 363639457 / 363639459. The 4 m height samples here contain
 // both mature crowns and lower planting. These estimates are only for
 // the walk. Keep the surveyed root and the distant canopy unchanged.
+import {bankPlants} from './architecture-landing-bank.js'
 import {species} from './vegetation-species.js'
 import {albanGarden,albanPoint} from './streetscape-alban.js'
 import {completedCampbell} from './architecture-campbell-mass.js'
 import {nearCampbell} from './architecture-campbell-plan.js'
 import {pot,albanBox,campbellBoxes,empireBoxes,graftonBeds,ficklingBeds} from './vegetation-entry-boxes.js'
 import {nathanPlants} from './architecture-nathan-grounds.js'
+import {spanPlants} from './architecture-span-plan.js'
 import {awateaPlants} from './architecture-awatea-grounds.js'
+import {ridgeBeds} from './architecture-ridge-gardens.js'
+import {kawanaPlants} from './architecture-kawana-grounds.js'
 import {pembridgeBoxes} from './vegetation-pembridge.js'
 
 const frontage=-1.84545
@@ -58,7 +62,11 @@ export function gardenAccents(site,place){
   graftonBeds(b)
   ficklingBeds(b)
   nathanPlants(b,pot)
+  spanPlants(b,pot)
   awateaPlants(b,pot)
+  kawanaPlants(b,pot)
+  bankPlants(b,pot)
+  ridgeBeds(b,pot)
   pembridgeBoxes(b)
   if(nearCampbell(b.cx,b.cz,b.size*.5))for(const m of b.region.houses(1381,-411,33))if(completedCampbell(m.r)){
     campbellBoxes(b)

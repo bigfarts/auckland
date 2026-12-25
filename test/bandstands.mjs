@@ -13,7 +13,7 @@ import {home,toVilla} from '../src/auckland/archive.js'
 import {homes} from '../src/auckland/homes.js'
 import {dwelling,frontage} from '../src/auckland/architecture-front.js'
 import {insideArcade} from '../src/auckland/architecture-walk.js'
-import {domain,zoo,cornwall,stage,bandSite,platformFloor} from '../src/auckland/architecture-bandstands-plan.js'
+import {domain,zoo,cornwall,stage,bandSite,platformFloor,bandstandApproach} from '../src/auckland/architecture-bandstands-plan.js'
 import {parkStage} from '../src/auckland/architecture-bandstands.js'
 
 for(const {fragment} of finishSources('archSlate')){
@@ -37,6 +37,27 @@ for(const s of [domain,zoo,cornwall,stage]){
   assert.equal(platformFloor(x,z,world),s.deck)
   assert.equal(platformFloor(x,z,{houses:()=>[]}),null)
   const pt=(u,v)=>[x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)]
+  if(s===domain){
+    const approach=m.s.r.find(q=>q[0]===586404604)
+    const step=m.s.r.find(q=>q[0]===586404605)
+    assert.deepEqual(approach[7],[21683,5845,21551,5607,21490,5529])
+    assert.deepEqual(step[7],[21703,5878,...approach[7].slice(0,2)])
+    assert.equal(step[1],14)
+    assert.equal(step[2],275)
+    assert.equal(approach[2],392)
+    const changed={b:[r],r:[[586404604,12,156,2,2048,50,'',[21683,5845,21490,5530]],
+      [586404605,14,163,2,0,50,'',step[7]]]}
+    const snapshot=structuredClone(changed)
+    bandstandApproach(changed)
+    assert.deepEqual(changed,snapshot)
+    // Independent left/right edge samples on the middle of the path.
+    for(const [v,l,h] of [[13.45,-1.95,1.99],[17.3,-2.10,1.91],[20.6,-2.1,1.91],[23.9,-2.06,1.8]]){
+      for(const u of [l,h]){
+        const near=world.roadAt(...pt(u,v),3,q=>q.id===586404604)
+        assert(near&&Math.abs(near.d-near.road.half)<.14)
+      }
+    }
+  }
   let solids,peak,control
   const counts=[]
   for(const level of [0,1,2,0]){
@@ -111,7 +132,7 @@ for(const s of [domain,zoo,cornwall,stage]){
     else if(s===cornwall)for(let j=0;j<8;j++){
       walk([rot(j,d,13.25),rot(j,d,j%2?0:4.984)])
     }
-    else walk([[d,s===domain?15.7:8.2],[d,0],[d,-2.95]])
+    else walk([[d,s===domain?30.54:8.2],[d,0],[d,-2.95]])
   }
   for(const [u,v] of s===stage?[[s.right,0],[s.left,1],[s.ramp.left,1],[0,s.back]]:
     s===cornwall?[[0,s.post],[-s.post,0]]:[[0,-s.post],[s.post,0],[s.stair.half+.13,s.rim+.46]]){

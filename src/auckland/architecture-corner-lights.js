@@ -71,16 +71,21 @@ export function cornerDetails(b,p,e,plan){
     b.box((l+r)*.005-e.w*.5,(a+c)*.005,.038,(r-l)*.01,(c-a)*.01,.091,col)
   }
   for(const [index,right,width,vent] of q.shutters??[]){
-    const win=(index?ground:upper)[0],w=width*.01
-    const x=win.x+(right?1:-1)*(win.w-w)*.5
-    b.box(x,win.y,-.006,w,win.h,.064,trim,'paint',.704)
-    if(!b.level&&vent){
-      const n=Math.round(vent/8),pitch=vent*.01/n
-      for(let i=0;i<n;i++){
-        const y=win.y+win.h*.5-.031-pitch*(i+.5)
-        b.at(x,y,.051,0,()=>b.box(0,0,0,w-.038,.016,.063,0x42403c,'metal'),.51)
-      }
-    }
+    const win=(index?ground:upper)[0]
+    ventScreen(b,win,right,width*.01,trim,vent*.01)
+  }
+}
+
+// A shutter can cover one entire light, or just the head of an
+// entrance screen. Seat the blades inside the two end stops.
+export function ventScreen(b,win,right,w,back,vent,mm=80,blade=0x42403c){
+  const x=win.x+(right?1:-1)*(win.w-w)*.5
+  b.box(x,win.y,-.006,w,win.h,.064,back,'paint',.704)
+  if(b.level||!vent)return
+  const n=Math.max(1,Math.round(vent*1000/mm)),pitch=vent/n
+  for(let i=0;i<n;i++){
+    const y=win.y+win.h*.5-.031-pitch*(i+.5)
+    b.at(x,y,.051,0,()=>b.box(0,0,0,w-.038,.016,.063,blade,'metal'),.51)
   }
 }
 

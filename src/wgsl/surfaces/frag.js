@@ -1072,7 +1072,7 @@ export const urbanGlass=[
   FacadesFunctions.cabinetHit, FacadesFunctions.cabinetEnd,
   FacadesFunctions.fittings, FacadesFunctions.discEnergy, FacadesFunctions.fresnelPower,
   FacadesFunctions.sunnyPane, LightFunctions.paneReflectance, LightFunctions.exteriorSky,
-  LightFunctions.windowView,
+  LightFunctions.elevationView,
   LightFunctions.transformNormalByInverseViewMatrix, ...irradiance, ...lambertLight, ...shadows,
   FacadesFunctions.band, FacadesFunctions.reveal, FacadesFunctions.roomKey, FacadesFrag.urbanGlass
 ]
@@ -2471,7 +2471,7 @@ export const urbanGlassUltra=[
   FacadesFunctions.cabinetHit, FacadesFunctions.cabinetEnd,
   FacadesFunctions.fittings, FacadesFunctions.discEnergy, FacadesFunctions.fresnelPower,
   FacadesFunctions.sunnyPane, LightFunctions.paneReflectance, LightFunctions.exteriorSky,
-  LightFunctions.windowView,
+  LightFunctions.elevationView,
   LightFunctions.transformNormalByInverseViewMatrix, ...irradiance, ...lambertLightUltra, ...shadows,
   FacadesFunctions.band, FacadesFunctions.reveal, FacadesFunctions.roomKey, FacadesFrag.urbanGlass
 ]

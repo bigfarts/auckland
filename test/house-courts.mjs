@@ -8,7 +8,7 @@ import {unpackSheet} from '../src/auckland/archive.js'
 import {roadPage} from '../src/auckland/outlook-routes.js'
 import {raster} from '../src/auckland/paving.js'
 import {within} from '../src/auckland/world-math.js'
-import {houseCourts,courtMargins} from '../src/auckland/streetscape-house-courts.js'
+import {houseCourts,courtMargins,innerCourts} from '../src/auckland/streetscape-house-courts.js'
 import data from '../src/auckland/streetscape-house-court-data.js'
 import walks from '../src/auckland/streetscape-entrance-data.js'
 import lawns from '../src/auckland/streetscape-entrance-lawns.js'
@@ -120,8 +120,11 @@ for(const op of ['putImageData','quadraticCurveTo','bezierCurveTo','strokeRect',
 const saved=globalThis.OffscreenCanvas
 try{
   globalThis.OffscreenCanvas=Probe
-  for(const [key,id] of [['16_20',4184498],['17_2',4102753],['8_5',4150066]]){
-    const s=get(key),q=houseCourts(s).find(t=>t.id===id)
+  for(const [key,id,read=houseCourts] of [
+    ['16_20',4184498],['17_2',4102753],['8_5',4150066],
+    ['12_2',4126306,innerCourts],['6_1',4008715,innerCourts],['13_9',4057100,innerCourts]
+  ]){
+    const s=get(key),q=read(s).find(t=>t.id===id)
     const x=s.x+(q.a+q.c)/2,z=s.z+(q.b+q.d)/2
     area(x,z,224)
     function verify(colour,u,v,joints=false){

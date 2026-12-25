@@ -27,7 +27,13 @@ They do not measure the accuracy of the railings, walkable steps or trim.
   21 mm. A quartic captured the bell profile. The model samples its
   varying slope at intervals down to 25 cm. Deck 65.29 m. Low returns
   across the public approach confirm a second pair of shallow steps
-  beyond the circular court, along OSM way 586404605. The [heritage entry](https://www.heritage.org.nz/list-details/2615/2615)
+  beyond the circular court, along OSM way 586404605. Native 7.5 cm
+  aerial transects at 55 cm intervals along way 586404604 show a red
+  approach about 4 m across between the lower step and the flare onto
+  the transverse footway. Use 3.92 m clear of the grass fringe and
+  2.75 m between the lower cheek walls. A penultimate centre point
+  keeps the surveyed walk from cutting across the western lawn.
+  The [heritage entry](https://www.heritage.org.nz/list-details/2615/2615)
   and [restoration photographs](https://www.resene.com.au/blackwhitemag/10-banding-together.htm)
   inform the moulded plinth, ironwork and roof finish.
 * Auckland Zoo, Western Springs, −658696299. Tile BA31_3845, 720 returns,
@@ -60,4 +66,4 @@ absence of planted shrubs on the courts, access in both directions,
 blocked rails and the height and position of the four packed silhouettes.
 Old skyline ranges must match exactly and yield to existing claims.
 The terrain adjustments are local transitions beneath the two circular
-courts and the bottom of the ramp. The public paths are unchanged.
+courts and the bottom of the ramp. The existing path connections stay in place.

@@ -1,6 +1,7 @@
 // Surveyed surface parking. The costly clearance and occupancy tests
 // run once at data preparation time. Keep the worker on the same 60 m
 // ownership as all other parked vehicles, including at sheet boundaries.
+import {bankParked} from './architecture-landing-cars.js'
 import occupancy from './parking-occupancy.js'
 import {parkingSurface} from './parking-surface.js'
 import {bayPose,bayCar} from './parking-bay.js'
@@ -67,6 +68,10 @@ export function parkingCars(b){
   if(court)for(const [p,code] of courtBays){
     const pose=bayPose(court,p,code)
     if(!b.covers(pose.x,pose.z))continue
+    const car=bayCar(b,pose)
+    if(car)b.cars.push(car)
+  }
+  for(const pose of bankParked(b)){
     const car=bayCar(b,pose)
     if(car)b.cars.push(car)
   }

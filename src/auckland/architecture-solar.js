@@ -3,6 +3,7 @@
 // equipment survey invalidates the previous placement.
 import {structureStamp} from './architecture-plan-stamp.js'
 import {arrays} from './architecture-solar-data.js'
+import {splitArrays} from './architecture-inferred-groups-data.js'
 import {arrayPlan,supportPlane,solarPoint,solarCorners,mount} from './architecture-solar-plan.js'
 import {pathBounds} from './world-math.js'
 
@@ -23,7 +24,7 @@ export function solarPage(x,z,source){
   if(!source&&cache.has(key))return cache.get(key)
   const encoded=source||arrays[key]
   if(!encoded)return
-  const page=new Map(),data=atob(encoded)
+  const page=new Map(),data=atob(encoded),fits=splitArrays[key]
   let k=0,id=0
   const byte=()=>data.charCodeAt(k++)
   const word=()=>byte()|byte()<<8
@@ -34,7 +35,7 @@ export function solarPage(x,z,source){
       id+=(v&127)*f
       f*=128
     }while(v&128)
-    const stamp=(word()|word()<<16)>>>0
+    const start=k,stamp=(word()|word()<<16)>>>0
     const panels=[],count=byte()
     for(let j=0;j<count;j++){
       const u=(word()-1200)*.02+x,v=(word()-1200)*.02+z
@@ -42,7 +43,16 @@ export function solarPage(x,z,source){
       const flags=byte()
       panels.push({...rectangle,cols:flags&127,longU:!!(flags&128),rows:byte(),rise:byte()*.1})
     }
-    page.set(id%2?-(id+1)/2:id/2,{stamp,panels})
+    const owner=id%2?-(id+1)/2:id/2
+    const record={stamp,panels}
+    // A surveyed array may sit on just one house in a formerly merged
+    // contour. Retain the entire old record and its fallback behaviour.
+    // Only the expected roof height changes, never the array's rectangle.
+    const fit=fits?.[owner]
+    if(fit&&data.slice(start,k)===atob(fit[0])&&fit[2].length===count){
+      record.revised={from:stamp,to:fit[1],panels:panels.map((q,j)=>({...q,rise:fit[2][j]*.1}))}
+    }
+    page.set(owner,record)
   }
   if(!source){
     if(cache.size>=24)cache.delete(cache.keys().next().value)
@@ -53,7 +63,11 @@ export function solarPage(x,z,source){
 
 export function roofArrays(page,r){
   const q=page?.get(r[0])
-  if(q&&!r[10]?.length&&!r[11]?.length&&q.stamp===solarStamp(r))return q.panels
+  if(!q||r[10]?.length||r[11]?.length)return
+  const stamp=solarStamp(r)
+  if(q.stamp===stamp)return q.panels
+  const fit=q.revised
+  if(fit&&fit.from===q.stamp&&fit.to===stamp)return fit.panels
 }
 
 // Piggyback on the already-loaded street survey. Each panel follows the

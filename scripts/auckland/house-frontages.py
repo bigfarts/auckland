@@ -213,47 +213,6 @@ def check_peak(samples, wall, sequence, photos, frames, entry, check):
         assert drift <= 5 and not polarity, (wall[0], x, y, observations)
 
 
-def slat_pitch(images, box, scale=160):
-    """Estimate the vertical repeat of a fully lowered horizontal blind."""
-    from scipy.ndimage import gaussian_filter1d
-
-    left, right, low, high, bars = box[:5]
-    if high-low < .75 or len(images) < 2:
-        return None
-    spectrum = np.fft.rfftfreq(2048, 1/scale)
-    search = np.flatnonzero((spectrum >= 1000/64) & (spectrum <= 1000/24))
-    pitch, scores = [], []
-    for x, end in zip([left]+bars, bars+[right]):
-        # Sample the central glass between the two glazing stops. Reject
-        # drapes, tree branches and leadlight, which lose phase across it.
-        margin = min(.13, .21*(end-x))
-        start, stop = np.rint((np.array([x+margin, end-margin])-left)*scale).astype(int)
-        if stop-start < .17*scale:
-            return None
-        for image in images:
-            tones = image[:, start:stop] @ [.299, .587, .114]
-            stripes = np.stack([np.median(q, axis=1) for q in np.array_split(tones, 3, axis=1)], axis=1)
-            # A repeating pattern must survive in both the top and bottom
-            # of every pane. One narrow strip cannot establish closure.
-            for edge in (stripes, stripes[::-1]):
-                sample = edge[round(.094*scale):round(.546*scale)]
-                signal = sample - gaussian_filter1d(sample, 4.2, axis=0)
-                weight = np.hanning(len(signal))[:, None]
-                modes = np.fft.rfft(weight*signal, n=2048, axis=0)[search]
-                strength = np.abs(np.mean(modes, axis=1))
-                peak = np.argmax(strength)
-                amp = strength[peak] * 2/weight.sum()
-                energy = np.mean(np.sqrt(2*np.sum(weight*signal**2, axis=0)/weight.sum()))
-                score = amp/max(energy, 1e-6)
-                if amp < 2 or score < .50:
-                    return None
-                scores.append(score)
-                pitch.append(1000/spectrum[search[peak]])
-    if np.median(scores) < .8 or np.ptp(pitch) > 4:
-        return None
-    return round(float(np.median(pitch)))
-
-
 def check_slats(samples, wall, sequence, photos, frames, boxes, slats):
     assert len(boxes) == len(slats) and len(set(frames)) >= 2
     for light, expected in zip(boxes, slats):
@@ -261,7 +220,7 @@ def check_slats(samples, wall, sequence, photos, frames, boxes, slats):
             continue
         points = samples.plane(wall, light[:4], 160)
         images = [samples.view(sequence['frames'][str(f)], points, [photos]) for f in frames]
-        mm = slat_pitch(images, light)
+        mm = samples.slat_pitch(images, light)
         assert mm == expected, (wall[0], light, mm, expected)
         print(wall[0], 'verified slats', mm, 'mm', len(light[4])+1, 'panes', frames)
 

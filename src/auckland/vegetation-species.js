@@ -93,7 +93,7 @@ export function* candidates(b,pad=0){
     const s=world.at(t.x,t.z)
     const cell=(t.x-s.x-.5)*2048+t.z-s.z-.5
     let form=labelMap(s).cells.get(cell)
-    if(!form&&palmPeak(t))continue
+    if(palmPeak(t,form))continue
     if(!form){
       const island=islandCrown(t)
       if(island){yield island;continue}

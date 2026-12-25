@@ -645,6 +645,18 @@ fn deckBasis(p: vec2f, basis: ptr<function, vec2f>, pitch: ptr<function, vec2f>)
             return true;
         }
     }
+    // 35 Landing Drive. Decode the amber access markings and keep
+    // the crossing slab joints parallel to the actual approach.
+    let delta7 = p - vec2f(1467.51f, 14698.917f);
+    if (dot(delta7, delta7) < 4274f) {
+        let axis7 = vec2f(0.951535f, -0.3075403f);
+        let q7 = vec2f(dot(delta7, axis7), dot(delta7, vec2f(-axis7.y, axis7.x)));
+        if (abs(q7.x) < 7f && q7.y > -65f && q7.y < -24f) {
+            (*basis) = axis7;
+            (*pitch) = vec2f(4.26f, 4.43f);
+            return true;
+        }
+    }
     return false;
 }
 `

@@ -1,5 +1,6 @@
 // One deterministic entrance layout for the house, drive, letterbox and garden.
 // All coordinates returned here are in regional metres, including across sheets.
+import {ridgeSite} from './architecture-ridge-plan.js'
 import {bandSite} from './architecture-bandstands-plan.js'
 import {corners,edges} from './roofs.js'
 import {clamp,noise,within} from './world.js'
@@ -122,7 +123,7 @@ function period(m){
 // the additional survey levels describe a large or named civic building.
 export function dwelling(r){
   if(r[6]!==1&&r[6]!==2)return false
-  if(bandSite(r)||publicShell(r)||commercialUse(r)||boatSurvey(r))return false
+  if(ridgeSite(r)||bandSite(r)||publicShell(r)||commercialUse(r)||boatSurvey(r))return false
   if(!r[10]?.length)return true
   if(typeof r[9]==='string'&&/school|hall|offices?|church|temple|hotel|lodge|gallery|centre|apartments|college|club|museum|health|hospital/i.test(r[9]))return false
   return r[3]<=110&&r[10].every(level=>level[0]<=165)
@@ -180,7 +181,7 @@ function parkingRow(region,m,lines,record){
 
 const layouts=new WeakMap()
 export function frontage(b,m,lines=undefined){
-  if(bandSite(m.r)||boatSurvey(m.r)||storagePlan(m.r))return null
+  if(ridgeSite(m.r)||bandSite(m.r)||boatSurvey(m.r)||storagePlan(m.r))return null
   let cache=layouts.get(b)
   if(!cache)layouts.set(b,cache=new Map())
   if(cache.has(m.id))return cache.get(m.id)

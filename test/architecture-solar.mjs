@@ -6,6 +6,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
+import {raw} from './terrace-rays.mjs'
+import {unpackSheet} from '../src/auckland/archive.js'
+import {inferredGroups,splitArrays} from '../src/auckland/architecture-inferred-groups-data.js'
 import {hash,nearSegment,pathBounds,within} from '../src/auckland/world.js'
 import {District} from '../src/auckland/batch.js'
 import {withSeed} from '../src/mesh.js'
@@ -40,7 +43,7 @@ const everyMesh=process.argv.includes('--mesh')
 const all=everyMesh||process.argv.includes('--all')
 const world=district()
 const keys=Object.keys(arrays)
-const probes=all?keys:keys.filter((k,i)=>!(i%31)||k==='-7_-6'||k==='0_-10'||k==='10_14')
+const probes=all?keys:keys.filter((k,i)=>!(i%31)||k==='-7_-6'||k==='0_-10'||k==='10_14'||splitArrays[k])
 const stats={pages:0,homes:0,works:0,ventChecks:0,arrays:0,oldPlant:0,infill:0,hip:0,eaves:0,triangles:[0,0,0],
   worstBlock:[0,0,0],maxError:0,area:0,assembled:0}
 const ownerBudget=new Map()
@@ -49,7 +52,7 @@ function projected(a,b,c){
   return ((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]))*.5
 }
 
-function verifyRow(q,height,s,r,lines){
+function verifyRow(q,height,s,r,lines,prior=false){
   const h=supportPlane(q,height)
   assert(h&&Math.abs(h.y-r[2]*.1-q.rise)<.092)
   const columns=Math.ceil(q.w/.23),rows=Math.ceil(q.d/.23)
@@ -68,8 +71,7 @@ function verifyRow(q,height,s,r,lines){
     assert(Math.hypot(a,b)>.777,'Clipped flue')
     stats.oldPlant++
   }
-  stats.arrays++
-  stats.area+=q.w*q.d
+  if(!prior){stats.arrays++;stats.area+=q.w*q.d}
   return solarCorners(q,h)
 }
 function walking(m,rows,height){
@@ -175,6 +177,46 @@ function medium(key,s,expected){
   }
   assert.equal(expected.size,0)
 }
+// The same mapped array on a formerly joined structure must retain
+// every horizontal corner and module. Check its original roof and packed
+// owner as well as the replacement surfaces in the normal pass below.
+for(const [key,plans] of Object.entries(splitArrays)){
+  const active=world.get(key)
+  const group=inferredGroups[key]
+  try{
+    delete inferredGroups[key]
+    const old=unpackSheet(raw('sheets',key),false,raw('roofs',key))
+    const page=solarPage(old.x,old.z)
+    const expected=new Map()
+    for(const [name,[packet]] of Object.entries(plans)){
+      const id=Number(name)
+      const r=old.b.find(q=>q[0]===id),next=active.b.find(q=>q[0]===id)
+      assert(r[6]>=3&&next[6]===1)
+      const before=roofArrays(page,r),after=roofArrays(page,next)
+      assert(before&&after&&before!==after)
+      assert.deepEqual(after.map((q,i)=>({...q,rise:before[i].rise})),before)
+      const ring=corners(r[1],old),lines=edges(ring)
+      const m={s:old,r,id,...pathBounds(r[1],.1,old.x,old.z)}
+      const fitted=surveyedEaves(old,recoverRoof(r))
+      const roof=hallRoof(new District(null,0,0,60,2,1),m,ring,[],lines,fitted[3]*.1,fitted[4]*.1,r[8],0xffffff)
+      for(const q of before)expected.set(q,verifyRow(q,(x,z)=>r[2]*.1+roof(x,z),old,r,lines,true))
+      // A revised source stamp or placement cannot cross the handoff.
+      const data=atob(arrays[key]),at=data.indexOf(atob(packet))
+      assert(at>=0)
+      for(const k of [at,at+5]){
+        const changed=data.slice(0,k)+String.fromCharCode(data.charCodeAt(k)^1)+data.slice(k+1)
+        const stale=solarPage(old.x,old.z,btoa(changed))
+        assert(!roofArrays(stale,next))
+      }
+      const altered=next.slice()
+      altered[2]++
+      assert(!roofArrays(page,altered))
+    }
+    medium(key,{...old,b:old.b.filter(r=>plans[r[0]])},expected)
+  }finally{
+    inferredGroups[key]=group
+  }
+}
 for(const key of probes){
   const s=world.get(key),page=solarPage(s.x,s.z)
   const hips=hipEnds(s.x/1200,s.z/1200)
@@ -216,7 +258,7 @@ for(const key of probes){
     if(m.id< -1e11)stats.infill++
     if(hips?.has(m.id))stats.hip++
     if(fitted!==recovered)stats.eaves++
-    if(everyMesh||works||!checked&&stats.pages%9===0||fitted!==recovered||m.id===-157245031578)assembled(m,rows)
+    if(everyMesh||works||!checked&&stats.pages%9===0||fitted!==recovered||splitArrays[key]?.[m.id]||m.id===-157245031578)assembled(m,rows)
     if(works)stats.works++
     else stats.homes++
     checked++

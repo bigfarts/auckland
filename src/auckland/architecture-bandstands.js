@@ -1,5 +1,7 @@
 // Public performance shelters. The sets of risers and the footprints of
 // the central slab and exposed posts are identical at every streamed LOD.
+import {pergola} from './architecture-pergola-plan.js'
+import {coveredWalk} from './architecture-pergola.js'
 import {shade} from '../mesh.js'
 import {turn,oval} from './vegetation-turned.js'
 import {domain,zoo,cornwall,stage,bandSite,courtHeight,flight,rampHeight,stageHeight,portals,fanPoint} from './architecture-bandstands-plan.js'
@@ -427,6 +429,7 @@ export function parkStage(b,r){
   if(!s)return false
   const [x,z,a]=s.axis
   b.at(x,0,z,-a,()=>{
+    if(s===pergola)return coveredWalk(b)
     if(s===stage)return pavilion(b)
     if(s.court)terrace(b,s,s===domain?3.41:8.78)
     for(let j=0;j<8;j++)b.at(0,0,0,oct*j,()=>bay(b,s,j))

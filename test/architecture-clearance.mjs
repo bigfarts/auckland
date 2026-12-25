@@ -10,6 +10,9 @@ import {railDecks,railSamples} from '../scripts/auckland/architecture-rail-decks
 import {unpackSheet} from '../src/auckland/archive.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {reviewed} from '../src/auckland/architecture-clearance-data.js'
+import {mahunga} from '../src/auckland/architecture-mahunga-plan.js'
+import {kawana} from '../src/auckland/architecture-kawana-plan.js'
+import {roofIdentity} from '../src/auckland/roof-levels.js'
 import {formerNathan,nathanID} from '../src/auckland/architecture-nathan-plan.js'
 import {formerSites,originalStamp} from '../src/auckland/architecture-renewed.js'
 import {groundPlans} from '../src/auckland/architecture-ground-data.js'
@@ -108,6 +111,16 @@ for(const [key,ids] of Object.entries(reviewed)){
     ...estatePlans[key]||[],...streetPlans[key]||[],...victoriaPlans[key]||[],...fieldPlans[key]||[],...infieldPlans[key]||[],
     ...commonsPlans[key]||[],...venuePlans[key]||[],...pathCrownPlans[key]||[],...trees,...formerSites(i,j)]
   if(retiredInferences[key])nested.push(retiredInferences[key])
+  // Replacement depots retire each former plan as a group. Check their
+  // exact archived identity and require every replacement on this sheet.
+  for(const site of [mahunga,kawana])if(site.i===i&&site.j===j){
+    for(const u of site.units)assert.equal(live.b.filter(q=>site.unit(q)===u).length,1)
+    for(const [id,digest] of site.former){
+      const source=original.find(q=>q[0]===id)
+      assert.equal(roofIdentity(source),digest,'Different depot source '+id)
+      nested.push([id,structureStamp(source)])
+    }
+  }
   if(key==='2_0'){
     assert(records.has(nathanID))
     for(const [id,stamp] of formerNathan){

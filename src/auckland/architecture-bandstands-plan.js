@@ -1,6 +1,7 @@
 // Measured outdoor stages. The first bay (+v) contains the entrance.
 // All roof and deck levels in metres NZVD2016, all radii to flat sides.
-import {structureStamp} from './architecture-plan-stamp.js'
+import {pergola,pergolaFloor,pergolaVolumes} from './architecture-pergola-plan.js'
+import {laneStamp,structureStamp} from './architecture-plan-stamp.js'
 
 const regular=Math.SQRT2-1
 export const domain={
@@ -36,11 +37,25 @@ export const stage={
 }
 const sites=[domain,zoo,cornwall,stage]
 const plans=new Map(sites.map(s=>[s.id,s]))
-export const stageIDs=sites.map(s=>s.id)
+plans.set(pergola.id,pergola)
+export const stageIDs=[...plans.keys()]
 
 export function bandSite(r){
   const p=plans.get(r[0])
   return p&&p.stamp===structureStamp(r)?p:null
+}
+
+// Native 7.5 cm aerial crossings from the outer stair to the flare
+// at Domain Drive. Keep both public way ends and the running grade.
+// The stair structure covers the upper end of the red aggregate path.
+export function bandstandApproach({b,r}){
+  const walk=r.find(q=>q[0]===586404604),step=r.find(q=>q[0]===586404605)
+  if(!walk||!step||laneStamp(walk)!==1461485960||laneStamp(step)!==1610242455)return
+  if(!b.some(q=>q[0]===domain.id&&bandSite(q)))return
+  walk[2]=392
+  walk[7].splice(2,0,21551,5607)
+  step[2]=275
+  step[4]=walk[4]
 }
 
 export function bandRing(s,r){
@@ -130,7 +145,7 @@ export function platformFloor(x,z,world){
     if(s.court&&Math.hypot(u,v)<=s.court)
       return courtHeight(s,u,v,world.terrain(x,z))
   }
-  return null
+  return pergolaFloor(x,z,world)
 }
 
 // Indirect-light occluders keep open air under each canopy.
@@ -156,6 +171,8 @@ export const stageVolumes=sites.map(s=>{
   }
   return [s.id,s.axis,parts]
 })
+
+stageVolumes.push(pergolaVolumes)
 
 export function stageHeight(u,v){return 27.415+.15725*u-.09748*v}
 

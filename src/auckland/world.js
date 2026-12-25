@@ -1,3 +1,4 @@
+import {pergolaGrade} from './architecture-pergola-plan.js'
 import {platformGrade} from './architecture-bandstands-plan.js'
 import {courtGrade} from './architecture-court-flight.js'
 import {atSavage,savageGrade,savageID,savageBlocked} from './savage-plan.js'
@@ -150,6 +151,7 @@ export class Region{
     const full=s?.ledges?baseHeight+ledgeOffset(s.ledges,x,z):baseHeight
     const h=s?.trackIndex?approachGrade(this,x,z,full):full
     if(s&&x> -490&&x< -479&&z> -19069&&z< -19056)return courtGrade(s,x,z,h)
+    if(s&&x>3486&&x<3553&&z>4396&&z<4431)return pergolaGrade(s,x,z,h)
     if(s&&(x>3437&&x<3466&&z>4355&&z<4384||
       x>16918&&x<16924&&z>23708&&z<23716||
       x>2278&&x<2291&&z>287&&z<298))return platformGrade(s,x,z,h)

@@ -1,5 +1,5 @@
 import {savageBeds} from './savage-gardens.js'
-import {surveyedSpread,scaledCrown,habitWidth} from './vegetation-spread.js'
+import {surveyedSpread,scaledCrown,habitWidth,surveyedLean} from './vegetation-spread.js'
 import {leafFall} from './vegetation-autumn.js'
 import {plantingBed,breathingRoots} from './vegetation-soil.js'
 import {parkingGarden,parkingBorders} from './vegetation-parking-kerbs.js'
@@ -105,7 +105,7 @@ export function fitHabit(site,source,t,code){
 }
 
 export function fittedTree(site,corrected){
-  const t=surveyedSpread(originalTree(site,corrected),treeForm)
+  const t=surveyedSpread(originalTree(site,surveyedLean(corrected,treeForm)),treeForm)
   return t.streetHabit?fitHabit(site,corrected,t,t.streetHabit):t
 }
 

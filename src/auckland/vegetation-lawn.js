@@ -4,7 +4,7 @@ import * as T from '../../vendor/three/three.module.js'
 import {toRegion,home} from './archive.js'
 import {hash,jitterSeed} from './world.js'
 import {plantedWells} from './vegetation-pits.js'
-import {mulchCover,bedsAt,inBed,bedRim} from './vegetation-mulch.js'
+import {mulchCover,bedsAt,bedRim} from './vegetation-mulch.js'
 import {lawnWind} from './vegetation-wind.js'
 import {windTime} from '../materials.js'
 import {fallen,raspFern,threadFern,thatch,clover,plantain,daisy,seedHeads} from './vegetation-duff.js'
@@ -418,7 +418,6 @@ class Sward extends T.LOD{
         const a=i+pattern[idx],b=j+pattern[idx+1]
         const m=(Math.floor((b+pad)*ppm)*width+Math.floor((a+pad)*ppm))*4
         if(!meadow(mask[m+1],mask[m+2])||mask[m]||mask[m+3]<201)continue
-        if(beds&&inBed(beds,x+a,z+b))continue
         const light=(mask[m+1]-39)/14,age=(mask[m+2]-7)/30
         const tuft=pattern[idx+6],roll=pattern[idx+7]
         if(roll>.51+.394*light-.507*age||age>.9)continue
@@ -426,6 +425,7 @@ class Sward extends T.LOD{
         const dx=a-col*step,dz=b-row*step,first=dx+dz<=step
         const y=first?west+sx0*dx+sz0*dz:far-sx1*(step-dx)-sz1*(step-dz)
         if(y<.482||strand&&beach(strand,size,a,b))continue
+        if(beds&&!bedRim(beds,x+a,z+b,y,true))continue
         const span=1.24+tuft*.47
         if((px-a)**2+(pz-b)**2+(py-y-.132)**2>(radius*span+.572)**2)continue
         const sx=first?sx0:sx1,sz=first?sz0:sz1
@@ -540,13 +540,17 @@ class Sward extends T.LOD{
         }else growth=ordinary??=vergeGrowth(x+i,z+j)
         if(blue>94&&!damp||damp&&pattern[idx+7]>.183+.059*(green-16)+.144*growth)continue
         if(strand&&beach(strand,size,a,b))continue
-        const limit=beds?bedRim(beds,x+a,z+b):1
+        const dx=a-col*step,dz=b-row*step,first=dx+dz<=step
+        if(replaced&(first?1:2))continue
+        const y=first?west+sx0*dx+sz0*dz:far-sx1*(step-dx)-sz1*(step-dz)
+        const limit=beds?bedRim(beds,x+a,z+b,y):1
         if(!limit)continue
         const pasture=meadow(green,blue)
         const age=pasture?(blue-7)/30:0,luma=pasture?(green-39)/14:0
         if(age>.81&&pattern[idx+7]<(age-.81)*4.673)continue
         const margin=green>=57&&green<=82&&blue>14
         const stony=margin||green>=83&&green<=87&&blue<13
+        if(y<(stony?.073:.482)||d+(py-y-.127)**2>pattern[idx+3])continue
         if(stony&&pathFringe(mask,m,width))continue
         if(green>35&&!stony&&!pasture||stony&&pattern[idx+7]>(margin?.837:.402))continue
         const forest=!damp&&!stony&&blue>38,roll=pattern[idx+7]
@@ -564,10 +568,6 @@ class Sward extends T.LOD{
         const fern=forest&&!basalt&&roll<.027+.039*growth
         const duff=forest?!fern&&roll<.233-.031*growth:pos>=0&&canopy&&shape<.00069*blue
         const shoots=forest&&!fern&&!duff
-        const dx=a-col*step,dz=b-row*step,first=dx+dz<=step
-        if(replaced&(first?1:2))continue
-        const y=first?west+sx0*dx+sz0*dz:far-sx1*(step-dx)-sz1*(step-dz)
-        if(y<(stony?.073:.482)||d+(py-y-.127)**2>pattern[idx+3])continue
         const sx=first?sx0:sx1,sz=first?sz0:sz1
         if(Math.abs(sx)+Math.abs(sz)>1.83)continue
         const hue=fern||shoots?shape:forest&&duff?roll*4.28:roll
@@ -607,10 +607,13 @@ class Sward extends T.LOD{
         matrix[t+12]=a;matrix[t+13]=y+(duff?.1336:stony?.134:.127);matrix[t+14]=b
         colours[index*3]=stony?.856+.413*shape:(.716+.409*hue-.141*growth)*(shoots?.861:1)
         colours[index*3+1]=(.899+.193*hue+.061*growth)*(shoots?.91:1)
+        if(pasture||damp){
+          // Allow the extra meadow and wetland height everywhere except
+          // within a gust's reach of an actual step or sill.
+          matrix[t+5]*=pasture?Math.max(.44,1.636+.852*growth+.721*shape-1.267*age):1.137+.714*shape+.286*growth
+          if(limit<1)matrix[t+5]=Math.min(matrix[t+5],(2.77+.53*shape)*limit)
+        }
         if(pasture){
-          // Keep the blade tips and the straw at their roots aligned to
-          // the soil map, particularly across a narrow grazing contour.
-          matrix[t+5]*=Math.max(.44,1.636+.852*growth+.721*shape-1.267*age)
           colours[index*3]*=(.437+.842*luma)*(.671+.946*age)
           colours[index*3+1]*=(.482+.889*luma)*(1.047-.191*age)
         }
@@ -618,7 +621,6 @@ class Sward extends T.LOD{
         // The damp margin and the understory already have their own tint.
         colours[index*3+2]=(clipped&&!damp?-1:1)*pattern[idx+2]
         if(damp){
-          matrix[t+5]*=1.137+.714*shape+.286*growth
           colours[index*3]*=.637
           colours[index*3+1]*=.779
         }else if(pos>=0&&!forest&&!stony){

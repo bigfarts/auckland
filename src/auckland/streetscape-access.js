@@ -1,3 +1,4 @@
+import {officeCourt} from './architecture-landing-bays.js'
 import {measuredWalk} from './streetscape-entrance-walks.js'
 import {measuredDrives} from './streetscape-multiple-drives.js'
 import {measuredLawnLink} from './streetscape-lawn-links.js'
@@ -52,6 +53,7 @@ import {awateaApproach} from './architecture-awatea-plan.js'
 import {landingPlan,landingCourt,landingCuts} from './architecture-te-tiki-plan.js'
 import {depotCuts,depotCourt} from './architecture-depot-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
+import {kawana} from './architecture-kawana-plan.js'
 import {commercialUse} from './architecture-retail-use.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {facilityPaths} from './architecture-service-path.js'
@@ -1231,6 +1233,8 @@ function apronPlan(region,m){
   // The Container Cafe sits below the car park, against a retaining
   // wall. The mapped waterside approach already reaches the terrace.
   if(m.id===-1091483656)return
+  // The public entrance is across grass banks and a low crossing.
+  if(m.id===-755813734&&officeCourt(m.s))return
   if(dismantled.has(m.id))return
   if(apronCache.has(m))return apronCache.get(m)
   if(m.s.i===4&&m.s.j===-1){
@@ -1240,10 +1244,11 @@ function apronPlan(region,m){
   const mappedShop=!!commercialUse(m.r)
   const k=mappedShop?4:m.r[6]
   if(k===7)return awateaApproach(m.r)
-  if(k===6&&m.s.i===3&&m.s.j===8){
-    const unit=mahunga.unit(m.r)
+  if(k===6&&(m.s.i===3&&m.s.j===8||m.s.i===-1&&m.s.j===-5)){
+    const site=m.s.i===3?mahunga:kawana
+    const unit=site.unit(m.r)
     if(unit){
-      const item=depotCourt(mahunga,unit,region,clearBay)
+      const item=depotCourt(site,unit,region,clearBay)
       apronCache.set(m,item)
       return item
     }

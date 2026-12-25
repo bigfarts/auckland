@@ -43,7 +43,9 @@ function survey(raw){
   }
   const tone=(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue)
   return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,trim:lights?.trim,visible:lights?.visible,
-    entry:lights?.entry,companion:lights?.companion,inset:lights?.inset,returnCm:lights?.returnCm,gable:spans[0][1]==='g'}
+    interval:lights?.interval,slats:lights?.slats,shutter:lights?.shutter,
+    entry:lights?.entry,companion:lights?.companion,inset:lights?.inset,
+    returnCm:lights?.returnCm,gable:spans[0][1]==='g'}
 }
 
 for(const [id,stamp,i,j,salt,raw] of observedFaces){
@@ -223,6 +225,47 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=nu
     result.push(win)
   }
   return result
+}
+
+// A tree or a corner can hide the rest of the elevation. Replace only
+// the verified upper interval. A low stair light may straddle the
+// estimated floor, in which case reserve the same bay downstairs.
+export function intervalWindows(p,e,bottom,high,grade,detail){
+  const q=p.observedWindows
+  if(!q?.interval||!q.windows?.length)return
+  const [left,right]=q.interval
+  if(left<0||right>e.w*100+.51||q.windows.some(([l,r])=>l<left||r>right))return
+  // A matching light in only one view is an estimate. Preserve the
+  // paired unit's size and check that both rectangles fit the interval.
+  if(q.companion){
+    const [l,r,a,c]=q.windows[0],[u,v,b,d]=q.companion
+    if(q.windows.length!==1||u<left||v>right||v-u!==r-l||a!==b||c!==d||
+       u<r+28&&v>l-28)return
+  }
+  const sill=Math.min(...q.windows.map(s=>s[2]))*.01
+  const head=Math.max(...q.windows.map(s=>s[3]))*.01
+  const split=(bottom+high)*.5
+  // A rake may rise above the projected head. Allow a short band of
+  // solid wall while retaining the full sill and eave guards.
+  const floor=Math.min(split,sill-.27)
+  if(split-floor>.87||floor-bottom<1.57||high-head>1.34)return
+  const windows=measuredWindows(p,e,floor,Math.min(high,head+1.09),grade,detail)
+  if(!windows)return
+  if(q.slats)for(const [i,pitch] of q.slats.entries())if(pitch)windows[i].slats=pitch
+  if(q.shutter){
+    const [index,right,mm]=q.shutter
+    const win=windows[index]
+    if(!win||win.panes.length<3)return
+    const width=win.w*(right?1-win.panes.at(-2):win.panes[1])
+    if(width<.23||width>.75||win.h<1.1)return
+    // The two light-coloured end stops are close to the adjacent
+    // panel. Use that panel as the tone reference for the screen.
+    const band=q.bands.find(b=>b.end*.001>.5+win.x/e.w)
+    const tone=band?.paint.body??q.centre.body
+    win.screen={right,width,mm,tone}
+    win.measuredFrame=tone
+  }
+  return {windows,l:left*.01-e.w*.5,r:right*.01-e.w*.5,upperOnly:sill>=split-.09}
 }
 
 // An upstairs photograph can be registered to the long outside wall

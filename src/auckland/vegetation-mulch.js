@@ -16,11 +16,18 @@ export const bedsAt=(field,i,j)=>field.cells.get(key(i,j))
 // As in lawnRim, leave room for blade deflection. Here there is no
 // mask texel at the edge, so reserve the last centimetre explicitly.
 const clearance=.01,radius=.31
-export function bedRim(items,x,z){
+export function bedRim(items,x,z,y,heads=false){
   let rim=1
   for(const t of items){
     const a=x-t.x,b=z-t.z
-    if(t.half!=null){
+    if(t.edges){
+      const height=t.y+t.sx*a+t.sz*b-y
+      if(height>(heads?.37:.217)||height<-.073)continue
+      const gap=slabGap(t.edges,a,b)-clearance
+      if(heads&&gap<.409)return 0
+      if(gap<=0)return 0
+      if(gap<rim*radius)rim=gap/radius
+    }else if(t.half!=null){
       const gap=Math.max(Math.abs(a*t.tx+b*t.tz)-t.run,Math.abs(a*t.tz-b*t.tx)-t.half)-clearance
       if(gap<=0)return 0
       if(gap<rim*radius)rim=gap/radius
@@ -40,13 +47,40 @@ function add(field,occupied,id,t){
   occupied.push(id,t)
 }
 
+// Age and wind can flatten the tips over an edge. Measure the gap to
+// each supporting half-plane, including bevels at a shop threshold.
+function slabGap(edges,x,z){
+  let d=-Infinity
+  for(let i=0;i<edges.length;i+=3)d=Math.max(d,x*edges[i]+z*edges[i+1]-edges[i+2])
+  return d
+}
+function bindSlabs(chunk,field,occupied){
+  const p=chunk.slabs,pad=.409+clearance
+  for(let n=0;n<p.length;n+=11){
+    const x=p[n],z=p[n+1],edges=[]
+    let l=0,r=0,a=0,b=0
+    for(let k=n,j=n+6;k<n+8;j=k,k+=2){
+      const u=p[k]-x,v=p[k+1]-z
+      l=Math.min(l,u);r=Math.max(r,u);a=Math.min(a,v);b=Math.max(b,v)
+      const dx=p[k]-p[j],dz=p[k+1]-p[j+1],d=Math.hypot(dx,dz)
+      if(d>.001)edges.push(-dz/d,dx/d,(v*dx-u*dz)/d)
+    }
+    if(edges.length<9)continue
+    const t={x:chunk.x+x,z:chunk.z+z,edges,y:p[n+8],sx:p[n+9],sz:p[n+10]}
+    for(let i=Math.floor(l+x-pad);i<=Math.floor(r+x+pad);i++)
+      for(let j=Math.floor(a+z-pad);j<=Math.floor(b+z+pad);j++)
+        if(slabGap(edges,i+.5-x,j+.5-z)<=.708+pad)add(field,occupied,key(chunk.x+i,chunk.z+j),t)
+  }
+}
+
 // The same rectangular profiles that carry footsteps over stairs,
 // garage aprons and entrance landings also displace grass. A flight
 // may span several lawn tiles. Index it once with its owner chunk.
 export function bindSteps(mesh,chunk,mat){
-  if(!mat.plantQuality||chunk.level!==0||!chunk.gardenSteps?.length)return
+  if(!mat.plantQuality||chunk.level!==0||!chunk.gardenSteps?.length&&!chunk.slabs)return
   const field=mulchCover(mat),occupied=[]
-  for(const p of chunk.gardenSteps){
+  if(chunk.slabs)bindSlabs(chunk,field,occupied)
+  for(const p of chunk.gardenSteps||[]){
     const {tx,tz,half}=p,run=p.steps.at(-2)*.5
     if(!(run>0&&half>0))continue
     const x=p.x+tx*run,z=p.z+tz*run

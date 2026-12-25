@@ -6,8 +6,10 @@ with positive v towards the south at zero rotation.
 """
 from pathlib import Path
 from collections import defaultdict
+import base64
 import json
 import math
+import struct
 import sys
 
 import numpy as np
@@ -75,7 +77,7 @@ def tint(site, points):
     return int(r * 65536 + g * 256 + b)
 
 
-def fit(site, poly, levels, xy, dem, heights, learn):
+def fit(site, poly, levels, xy, dem, heights, learn, gables=None):
     # Candidate ridges are controlled by the manually traced eave axes.
     # A short off-axis ridge can rise above a much flatter return.
     # Clip descending planes at the shared wall to keep that apron.
@@ -142,6 +144,100 @@ def fit(site, poly, levels, xy, dem, heights, learn):
                 wall = round(float(np.median(y - np.maximum(0, rise * .1 - slope * .01 * support[learn]))) * 10)
                 pitch = [int(round(4 * angle)), slope, rise, start, end, k]
                 offer(3 if mono else 1 if hip else 2, wall, pitch, support, abs(t))
+    if gables:
+        # A continuous terrace can have several distinct ridge crests.
+        # Keep the whole address group together. The local U offsets
+        # come from the visible ridges, independently of the street IDs.
+        axis = int(round(4 * ((site["angle"] + 90) % 180)))
+        basis = rotation(axis * .25)
+        along = ((ring - corner) @ basis)[:, 0]
+        start, end = round(along.min() * 10) - 2, round(along.max() * 10) + 2
+        peaks = (np.array(site["origin"]) - corner
+                 + np.column_stack([gables, np.zeros(len(gables))]) @ rotation(site["angle"]).T)
+        offsets = np.round(((peaks @ basis)[:, 1]) * 10).astype(int)
+        v = ((xy - corner) @ basis)[:, 1]
+        separation = np.abs(v[:, None] - offsets * .1)
+        support = separation.min(axis=1)
+        assert np.min(np.diff(np.sort(offsets))) >= 35
+        assert np.all((separation[learn] < 1.25).sum(axis=0) >= 8)
+        for slope in range(20, 86, 2):
+            for rise in range(8, 36):
+                # Shared eave height, slope and rise. Same clipped planes
+                # as a single gable with a flat apron on either side.
+                wall = round(float(np.median(h[learn] - np.maximum(0, rise * .1 - slope * .01 * support[learn]))) * 10)
+                pitch = [axis]
+                for k in offsets:
+                    pitch.extend([slope, rise, start, end, int(k)])
+                offer(2, wall, pitch, support)
+
+    return best
+
+
+def fit_arrays(site, polygon, xy, dem, heights, learn):
+    """Recover one straight pitch under all arrays without sliding a module.
+
+    The reference packet holds the original solar stamp, count and rectangles.
+    Estimate the gradient from elevation samples, then search hip lengths and
+    eave levels on the rest of the roof. Only the other three sides can change.
+    """
+    data = base64.b64decode(site["arrays"], validate=True)
+    assert data[4] > 0 and len(data) == 5 + data[4] * 13
+    ring = np.asarray(polygon.exterior.coords[:-1])
+    corner = ring.min(axis=0)
+    axis = int(round(4 * ((site["angle"] + 90) % 180)))
+    basis = rotation(axis * .25)
+    bottom = int(round(np.median(dem[learn]) * 10))
+    h = heights - bottom * .1
+    u, v = ((xy - corner) @ basis).T
+    cover = np.zeros(len(xy), bool)
+    vertices = []
+    for x, z, turn, w, d, *_ in struct.iter_unpack("<5H3B", data[5:]):
+        centre = (np.array([x, z]) - 1200) * .02
+        frame = rotation(turn * 180 / 65536)
+        half = np.array([w, d]) * .005
+        face = (xy - centre) @ frame
+        sample = learn & (np.abs(face) < half + .4).all(axis=1)
+        assert sample.sum() >= 2
+        cover |= sample
+        rectangle = np.array([[1, 1], [1, -1], [-1, -1], [-1, 1]]) * half @ frame.T + centre
+        assert polygon.contains(sh.Polygon(rectangle).buffer(.12))
+        vertices.extend((rectangle - corner) @ basis)
+    # A measured pitch must be close to parallel to the traced eave. No
+    # unconstrained or flat fallback when the evidence is inconsistent.
+    assert cover.sum() >= 10
+    a = np.column_stack([u[cover], v[cover], np.ones(cover.sum())])
+    gradient, _, rank, _ = np.linalg.lstsq(a, h[cover], rcond=None)
+    assert rank == 3 and abs(gradient[0]) < .08 and .1 < abs(gradient[1]) < .85
+    sign = 1 if gradient[1] > 0 else -1
+    v = v * sign
+    slope = round(abs(gradient[1]) * 100)
+    residual = h[cover] - v[cover] * slope * .01
+    intercept = np.median(residual)
+    assert np.mean(np.abs(residual - intercept)) < .1
+
+    pu, pv = np.asarray(vertices).T
+    pv = pv * sign
+    bounds = (ring - corner) @ basis
+    low, high = round(bounds[:, 0].min() * 10), round(bounds[:, 0].max() * 10)
+    best = None
+    for k in range(math.ceil(pv.max() * 10) + 1, round((bounds[:, 1] * sign).max() * 10) - 9):
+        peak = round(10 * (intercept + slope * .01 * k * .1))
+        for start in [low - 2, *range(low + 15, low + 61, 10)]:
+            for end in [high + 2, *range(high - 15, high - 61, -10)]:
+                # All array corners must sit inside the same plane.
+                if end <= start or np.min(np.minimum(pu - start * .1, end * .1 - pu) + k * .1 - pv) < .12:
+                    continue
+                distance = np.maximum(abs(v - k * .1), np.maximum(start * .1 - u, u - end * .1))
+                surface = peak * .1 - slope * .01 * distance
+                for wall in range(max(23, peak - 39), min(40, peak - 3)):
+                    if wall * .1 + .06 > peak * .1 - slope * .01 * (k * .1 - pv.min()):
+                        continue
+                    error = abs(h - np.maximum(wall * .1, surface))
+                    loss = np.minimum(error[learn], 1).mean()
+                    if best is None or loss < best[0]:
+                        pitch = [axis, slope, peak - wall, start, end, k * sign]
+                        form = 1 if start > low or end < high else 2
+                        best = loss, bottom, wall, peak, form, pitch, error
     return best
 
 
@@ -156,7 +252,12 @@ def resolve(site, source, index, controls):
         learn = inner & (bucket < 4)
         checked = inner & (bucket == 4)
         fid = site["id"] - slot * 1_000_000_000_000
-        fit_result = fit(site, poly, levels, xy, dem, h, learn)
+        if slot == 0 and "arrays" in site:
+            assert levels == 1 and kind == 1
+            fit_result = fit_arrays(site, poly, xy, dem, h, learn)
+        else:
+            fit_result = fit(site, poly, levels, xy, dem, h, learn,
+                             site.get("gables", {}).get(str(slot)))
         assert fit_result is not None, fid
         _, bottom, wall, peak, form, pitch, error = fit_result
         photo_points = xy[inner] + np.clip((h - dem)[inner, None], 0, 10) * site["lean"]

@@ -29,6 +29,7 @@ export class Outlook{
     this.queue=[]
     this.pending=new Set()
     this.failed=new Set()
+    this.retryReads=new Map()
     this.quality=quality
     this.n=quality?3:2
     this.vectorSize=opts.get('roadPages')==='0'?0:[948,1504,2200][quality]
@@ -115,6 +116,13 @@ export class Outlook{
         this.available=archive.known
         if(Number.isFinite(this.x))this.plan(this.x,this.z,true)
       }
+    },e=>{
+      // A failed transfer can recover on a later visit. Keep malformed
+      // meshes and worker exceptions out of this retry path.
+      this.retryReads.set(id,performance.now()+15000)
+      this.fail(id,e)
+      this.pending.delete(id)
+      this.run()
     }).catch(e=>{this.fail(id,e);this.pending.delete(id);this.run()})
   }
   fail(id,error){
@@ -238,6 +246,16 @@ export class Outlook{
   plan(x,z,force=false){
     if(!force&&Math.hypot(this.x-x,this.z-z)<118)return
     this.x=x;this.z=z
+    // Only reconsider an exhausted download when movement would trigger
+    // a new view plan. Superseded off-screen tiles stay off the queue.
+    if(this.retryReads?.size){
+      const now=performance.now()
+      for(const [id,at] of this.retryReads)if(now>=at){
+        this.retryReads.delete(id)
+        this.failed.delete(id)
+        if(id==='skyline'&&!this.pending.has(id))this.begin(id)
+      }
+    }
     if(!this.available)return
     for(const [id,tile] of this.tiles){
       const d=gap(x,z,tile.i,tile.j)
