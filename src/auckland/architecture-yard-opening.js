@@ -1,6 +1,9 @@
 // Rectangular garden sheds and single garages. Check the original
 // opening and plan again before changing a purely inferred shutter.
 import doors from './architecture-yard-doors.js'
+import storage from './architecture-storage-data.js'
+import {measuredSides} from './architecture-street-cladding.js'
+import {garageLinks} from './architecture-turnout-data.js'
 import approaches from './architecture-entry-bays.js'
 import drives from './architecture-driveway-data.js'
 import aprons from './architecture-lane-apron-data.js'
@@ -40,19 +43,60 @@ export function obstructed(world,id,g){
   return true
 }
 
+// A pair of storage leaves can admit garden tools without the recessed
+// roller, masonry jambs or concrete vehicle apron. Test the wider sill
+// against both the surveyed terrain and neighbouring walls.
+export function storagePair(world,m,door){
+  const {x,z,nx,nz}=door
+  const w=1.556,base=m.r[2]*.1
+  let high=-Infinity,low=Infinity
+  for(const u of [-.74,0,.74]){
+    const a=x+u*nz,b=z-u*nx
+    if(world.blocked(a+.61*nx,b+.61*nz,.358))return
+    for(const d of [.082,.233]){
+      const i=a+nx*d,j=b+nz*d
+      const v=world.terrain(i,j)
+      const h=(world.motorways?.cut(i,j,v)??v)-base
+      high=Math.max(h,high)
+      low=Math.min(h,low)
+    }
+  }
+  if(high-low>.163||m.r[3]*.1-high<1.972||
+    trunkInPath(x+.23*nx,z+.23*nz,x+1.08*nx,z+1.08*nz,.836,world))return
+  return {...door,w,y:high+.134,paired:true}
+}
+
+// Require a broad overlap with the signed lane. A nearby road behind
+// a corner or beyond the end of the measured apron is insufficient.
+export function laneOverlap(world,g,way,stamp){
+  const {x,z,nx,nz,w}=g
+  const match=r=>r.id===way&&vehicleAccess(r)&&laneStamp(r.r)===stamp
+  const half=Math.min(w*.5-.03,1.06)
+  for(const d of [3.86,3.56,3.26,2.96,2.66]){
+    if([-half,0,half].every(t=>world.roadAt(x+d*nx+t*nz,z+d*nz-t*nx,-.035,match)))return true
+  }
+  return false
+}
+
 const lane=(world,g)=>world.roadAt(g.x+g.nx*1.73,g.z+g.nz*1.73,4.93,vehicleAccess,true)
 export function yardOpening(world,m,f,lines){
-  const record=doors.get(m.id)
+  const previous=doors.get(m.id)
+  const record=previous??storage.get(m.id)
   if(!record||m.id<=0||m.r[6]!==9||m.r[9]||m.r[10]?.length||m.r[11]?.length||m.r[13]?.length||
     f.period!=='shed'||!f.garage||f.service||f.door||f.shutters||f.wing||
     f.approach||hasEntry(m)||serviceRole(m.id)||approaches.has(m.id)||aprons.has(m.id)||
     drives.has(m.id)||yardStamp(m,f)!==record[0]||lane(world,f.garage))return
+  if(!previous&&(measuredSides(m)||garageLinks.has(m.id)))return
   const [,index,way,stamp]=record
   if(index<0){
     if(index===-2&&!obstructed(world,m.id,f.garage))return
     const {service}=entryPositions(world,m,lines,f.front,null,null,'shed',null)
     if(!service||world.blocked(service.x+1.14*service.nx,service.z+1.14*service.nz,.41))return
-    f.service=service
+    if(index===-3){
+      const pair=storagePair(world,m,service)
+      if(!pair||Math.abs(pair.t)+pair.w*.5+.23>f.front.w*.5)return
+      f.service=pair
+    }else f.service=service
     f.garage=null
     return
   }
@@ -63,6 +107,7 @@ export function yardOpening(world,m,f,lines){
   if(!g||g.w<2.28||Math.abs(g.t)>.35)return
   const road=lane(world,g)?.road
   if(road?.id!==way||road&&laneStamp(road.r)!==stamp)return
+  if(!previous&&!laneOverlap(world,g,way,stamp))return
   // The shoulder checks cover the first four metres of private
   // hardstanding. Do not extend an interior pad to the public kerb.
   const {x:ax,z:az,nx,nz}=g

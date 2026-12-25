@@ -83,6 +83,32 @@ def ratio(mask, area):
     return round(float(mask[area].mean()), 3) if n else -1
 
 
+def rear_edge(key, q, surface):
+    """Look for a step down behind the footprint along the old vehicle axis."""
+    origin = np.array(key.split('_'), int) * 1200
+    nx, nz = q['wall'][q['front']][2:4]
+    x, z = np.array(q['garage'][:2]) - origin
+    depth = q['evidence'][0]
+    a, b = int(x), int(z)
+    j, i = np.mgrid[b-8:b+9, a-8:a+9]
+    dx, dz = (i+.5)-x, (j+.5)-z
+    inward = -(dx*nx+dz*nz)
+    strip = abs(dx*nz-dz*nx) < 1.16
+    train = (i+3*j) % 5 != 4
+    core = strip & train & (inward > .31) & (inward < depth-.31)
+    beyond = strip & (inward > depth+.37) & (inward < depth+1.96)
+    high = surface[j, i]
+    if core.sum() < 2 or not ((high[core | beyond] > -30) & np.isfinite(high[core | beyond])).all():
+        return
+    drop = np.median(high[core]) - high
+    rear = drop[beyond & train]
+    held = drop[beyond & ~train]
+    if len(rear) < 2:
+        return
+    return [len(rear), int(np.sum(rear > .81)), round(float(np.median(rear)), 2),
+            len(held), int(np.sum(held > .81))]
+
+
 def sample(key, q, image, surface, ground):
     origin = np.array(key.split('_'), int) * 1200
     ring = np.asarray(q['shape'][0]).reshape(-1, 2) * 0.1
@@ -241,6 +267,8 @@ def main():
                 count['measured'] += 1
                 row['mapped'] = tags.get(row['id'], [])
                 row['evidence'] = probe
+                if 'unfit' in row:
+                    row['rear'] = rear_edge(key, row, surface)
                 rows.append(row)
             if rows:
                 print(json.dumps([key, rows], separators=(',', ':')), file=out)

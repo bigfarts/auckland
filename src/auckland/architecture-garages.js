@@ -113,6 +113,29 @@ export function serviceDoor(b,p,g,base,h,hole){
   bead(b,l-.071,r+.071,c-.019,c+.051,z-.06,.143,tint)
   bead(b,l-.024,r+.024,base-.066,base+.012,z-.08,.137,frame)
   line(b,l,r,base,h,z,stop)
+  if(g.paired){
+    // Pressed metal leaves share an inset stop. Keep the centre gap
+    // visible at block distance as well as under the swinging hasp.
+    for(const sign of [-1,1]){
+      const a=sign<0?l+.046:x+.012,d=sign<0?x-.012:r-.046
+      if(b.level){
+        line(b,a,d,base+.029,h-.076,z+.009,leaf)
+        continue
+      }
+      finishedFace(b,a,d,base+.029,c-.047,z+.008,leaf,ribbed,p.salt,x,base)
+      const hinge=sign<0?l+.067:r-.067
+      for(const y of [base+.253,c-.273]){
+        bead(b,hinge-.036,hinge+.036,y-.046,y+.046,z+.007,z+.044,tint)
+        const u=hinge+sign*.031
+        b.pipe([u,y-.051,z+.042],[u,y+.051,z+.042],.011,0x7f8483,'metal',.011,5)
+      }
+    }
+    if(!b.level){
+      bead(b,x-.116,x+.069,base+.876,base+.938,z+.008,z+.039,tint)
+      b.box(x+.034,base+.858,z+.053,.067,.081,.034,0x9d8861,'metal')
+    }
+    return
+  }
   if(b.level)return line(b,l+.037,r-.037,base+.029,h-.079,z+.009,leaf)
   finishedFace(b,l+.046,r-.046,base+.029,c-.047,z+.008,leaf,alloy,p.salt,x,base)
   const t=l+.119

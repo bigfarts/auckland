@@ -21,8 +21,18 @@ import bays from '../../src/auckland/architecture-driveway-data.js'
 import entries from '../../src/auckland/architecture-entry-bays.js'
 import aprons from '../../src/auckland/architecture-lane-apron-data.js'
 import doors from '../../src/auckland/architecture-yard-doors.js'
+import storage from '../../src/auckland/architecture-storage-data.js'
+import {garageLinks} from '../../src/auckland/architecture-turnout-data.js'
+import {measuredSides} from '../../src/auckland/architecture-street-cladding.js'
+import {landmark} from '../../src/auckland/architecture-landmarks.js'
+import {appearanceFor} from '../../src/auckland/architecture-appearance.js'
+import {registeredFront} from '../../src/auckland/architecture-survey-plan.js'
+import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
 
-doors.clear()
+// The storage pass follows the original survey and keeps its openings.
+const detached=process.argv.includes('--storage')
+storage.clear()
+if(!detached)doors.clear()
 const [root,stride]=process.argv.slice(2)
 const omit=new Set()
 for(const name of ['bad','empty']){
@@ -50,11 +60,13 @@ function proposal(b,m){
     omit.has(id)||r[10]?.length||r[11]?.length||r[13]?.length||serviceRole(id)||garageRow(r)||
     sides.has(id)||bays.has(id)||entries.has(id)||aprons.has(id)||hasEntry(m)||publicShell(r)||
     commercialUse(r)||Math.min(x-s.x,z-s.z,s.x+1200-x,s.z+1200-z)<54)return
+  if(detached&&(doors.has(id)||garageLinks.has(id)||measuredSides(m)||appearanceFor(id)||landmark(x,z,id)||
+    registeredFront(r)||bandSurvey(r)||![0,14,16].includes(world.zone(x,z))))return
   count('rectangle')
   const lines=edges(corners(r[1],s))
   if(lines.length!==4)return
   const widths=lines.map(e=>e.w),span=Math.max(...widths),depth=Math.min(...widths)
-  if(span>8.85||depth>4.03||depth<1.62||span<2.76)return
+  if(span>(detached?9.84:8.85)||depth>(detached?4.11:4.03)||depth<1.62||span<2.76)return
   for(const [k,e]of lines.entries()){
     const c=lines[(k+1)%4]
     if(Math.abs(c.nx*e.nx+c.nz*e.nz)>.114||Math.abs(e.w-lines[(k+2)%4].w)>.31)return
@@ -81,10 +93,11 @@ function proposal(b,m){
     q.lot?.guide?.apron||q.lot?.guide?.trace||crossingObservation(q)))return
   if(!q&&f.near&&directApron(world,m,g,f.near.road))return
   const oldLane=lane(g),p=q?.drive
+  if(detached&&(p||oldLane||f.near&&directApron(world,m,g,f.near.road)))return
   const door=entryPositions(world,m,lines,e,null,null,'shed',null).service
-  const alternatives=[]
+  const alternatives=[],unfit=[]
   for(const [k,a] of lines.entries()){
-    if(k===front||a.w<2.78||a.w>4.07||span<4.31||a.w>span-.36)continue
+    if(k===front||a.w<(detached?2.41:2.78)||a.w>(detached?4.11:4.07)||span<(detached?3.88:4.31)||a.w>span-.36)continue
     const fit=entryPositions(world,m,lines,a,null,opening(a),'shed',null)
     const bay=fit.garage
     if(!bay||bay.w<2.28||Math.abs(bay.t)>.35)continue
@@ -94,13 +107,23 @@ function proposal(b,m){
     alternatives.push([k,measure(bay),lane(bay)])
   }
   if(!door&&!alternatives.length)return
+  if(detached){
+    // A blocked or sloping short wall can still have evidence of a drive.
+    // Sample both ends to veto an ambiguous choice of service opening.
+    for(const [k,a]of lines.entries()){
+      if(k===front||Math.abs(a.nx*e.nx+a.nz*e.nz)>.15||alternatives.some(p=>p[0]===k))continue
+      const end=opening(a)
+      alternatives.push([k,measure(end),lane(end)])
+      unfit.push(k)
+    }
+  }
   const role=compact?'compact':'side'
   count(role)
   if(oldLane)count(role+'Lane')
   if(p)count(role+'Drive')
   if(alternatives.length)count('ends')
   if(alternatives.some(v=>v[2]))count('endsLane')
-  return {id,home,zone:world.zone(x,z),stamp:structureStamp(r),shape:r.slice(1,9),depth,span,compact,
+  return {id,home,unfit:detached?unfit:undefined,zone:world.zone(x,z),stamp:structureStamp(r),shape:r.slice(1,9),depth,span,compact,
     front,wall:lines.map(({cx,cz,nx,nz,w})=>[cx,cz,nx,nz,w]),garage:measure(g),door:measure(door),
     way:f.near&&[f.near.road.id,laneStamp(f.near.road.r),f.near.d,f.near.road.k],oldLane,
     drive:p&&[p.ax,p.az,p.bx,p.bz,p.half],alternatives}
