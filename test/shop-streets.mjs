@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
-import {arcades,inventory} from '../src/auckland/architecture-arcades.js'
+import {arcades,inventory,customers} from '../src/auckland/architecture-arcades.js'
 import {displayGrid} from '../src/auckland/architecture-shop-entry.js'
 import {streetEntrances} from '../src/auckland/architecture-lobby-entry.js'
-import {markedStreet} from '../src/auckland/architecture-shop-street.js'
+import {markedStreet,frontageTenants} from '../src/auckland/architecture-shop-street.js'
 import {points,streets} from '../src/auckland/architecture-shop-street-data.js'
 import {profile} from '../src/auckland/architecture-elevation.js'
 import {retailWalk} from '../src/auckland/architecture-walk.js'
@@ -79,6 +79,27 @@ function survey(id,x,z,expected){
   return assigned
 }
 
+// A room behind a signed venue remains in the source places. The side
+// service lane does not gain a separate public door or fascia for it.
+{
+  const id=3922378
+  const assigned=survey(id,748,145,[['Saloon Bar','Karangahape Road'],['Apero','Karangahape Road'],['Cosmic','Karangahape Road']])
+  assert(!assigned.has('Secret Garden Bar'))
+  const m=world.houses(748,145,60).find(q=>q.id===id)
+  const b=new District(world,700,90,120,0,1)
+  const places=customers(b,m)
+  const room=places.find(q=>q.name==='Secret Garden Bar')
+  assert(room&&frontageTenants(m,places).length===places.length-1)
+  for(const changed of [places.filter(q=>q.name!=='Saloon Bar'),
+    places.map(q=>q===room?{...q,x:q.x+1}:q),
+    places.map(q=>q===room?{...q,name:'Changed'}:q)])assert.equal(frontageTenants(m,changed),changed)
+  const moved=structuredClone(m.r)
+  moved[1][0]++
+  assert.equal(frontageTenants({...m,r:moved},places),places)
+  const lines=retailWalk(m,world).lines||edges(corners(m.r[1],m.s))
+  for(const e of arcades(b,m,lines,profile(m)).keys())assert(e.nz<-.95)
+  assert(customers(b,m).some(q=>q.name===room.name))
+}
 survey(3967027,-318,3434,[
   ['Smart Dumplings','Dominion Road',null,1],
   ['Hey! I am Yogost','Dominion Road',28],

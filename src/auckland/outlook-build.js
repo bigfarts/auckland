@@ -79,6 +79,9 @@ import {pembridgeHouse} from './architecture-pembridge.js'
 import {waikohanga} from './architecture-waikohanga.js'
 import {achillesHouse} from './architecture-achilles.js'
 import {daldyOffice} from './architecture-daldy.js'
+import {wellesleyPlan} from './architecture-lower-wings.js'
+import {wellesleyCentre} from './architecture-wellesley.js'
+import {wingFront} from './architecture-wing-front.js'
 import {stMatthew} from './architecture-matthew.js'
 import {atkinCorner} from './architecture-atkin.js'
 import {fickling,oldFickling} from './architecture-link-fickling.js'
@@ -237,6 +240,7 @@ function building(b,s,r){
   if(stMatthew(b,r))return
   if(achillesHouse(b,m))return
   if(daldyOffice(b,r))return
+  if(wellesleyPlan(r))return wellesleyCentre(b,m)
   if(k===11&&grandstand(b,m))return
   if(k===11&&airlinkShell(b,r,corners(path,s)))return
   if(k>2&&k!==9&&identityShell(b,m))return
@@ -331,6 +335,10 @@ function building(b,s,r){
     const surface=e.tier??height
     const eave=domestic?edgeLevel(e,surface)-base:surface.wallAt?surface.wallAt(e)-base:wall
     const grade=bands?.sections?.grade?.[surface.index]
+    if(p.frontage&&wingFront(b,e,p,base,base-6.86,base+eave,ring.indexOf(e))){
+      if(surface.style)fascia(b,e,base+eave,surface,p.body,p.trim,false)
+      continue
+    }
     const rows=grade!=null?(bands.sections.storeys?.[surface.index]??n):
       domestic&&(bands||tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
     if(e.suspended!=null)b.wall(e,base,e.suspended,eave,p,p.podium,
@@ -378,9 +386,9 @@ export function blocks(items){
 
 // Compact canopy measurements are decoded in a worker so a flight across
 // a city boundary only uploads the visible instance buffers.
-export function forest(i,j,count,view){
+export function forest(i,j,count,view,original=view){
   const extra=missingStems(i,j,count,view)
-  const recovered=missingCanopies(i,j,count,view)
+  const recovered=missingCanopies(i,j,count,view,original)
   const size=(count+(extra?.length??0)+(recovered?.length??0))*4
   if(!size)return null
   const stem=new Float32Array(size)
@@ -516,5 +524,5 @@ export function outlook(raw,all,changes){
   // AKV2 building offsets always refer to the native record count.
   // The worker uses a separate tree view only for a matching revision.
   const page=amendedCanopy(view,changes)
-  return {i,j,city,trees:forest(i,j,page.getUint32(8,true),page)}
+  return {i,j,city,trees:forest(i,j,page.getUint32(8,true),page,view)}
 }

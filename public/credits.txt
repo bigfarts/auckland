@@ -216,10 +216,17 @@ The projecting gable, upper windows, garage, hedge and side rail at building 410
 https://kartaview.org/details/3587601/36
 The brick and board walls, upper lights, curved shelter, roof dish and fence at building 4100585 use frames 17–22 of sequence 3587601, KartaView contributor 40982 and Grab, 6 October 2020. The adapted observations in scripts/auckland/street-cladding.json, veranda-surveys.json, the generated frontage records and streetscape-yard-survey.js are shared under CC BY-SA 4.0. Laser controls from the 2024 BB32_0632 survey and Auckland Council 2024–25 aerial tile BB32_1000_0632 are CC BY 4.0. The same laser and aerial surveys locate the paving, small roof and palm crowns. The entrance, garage, screened glazing, fittings, enclosure walls and plant species are estimates. No photographs are distributed.
 https://kartaview.org/details/3587601/20
+The two rows of four homes at 4100603 and 4100607 use sequence 3587601, frames 10–19, by KartaView contributor 40982 and Grab, 6 October 2020. Adapted measurements in scripts/auckland/street-cladding.json, veranda-surveys.json, their generated records and streetscape-yard-survey.js are CC BY-SA 4.0. The BB32_0632 laser survey from 2024 and Auckland Council 2024–25 aerial tile BB32_1000_0632 are CC BY 4.0. Lower openings, the screened upper bays, entrance fittings and post dimensions are estimates. The two rows of hedges, walls and gate openings combine the 2020 images with the newer overhead surveys. The paving, hinges and gate movement are estimates. No photographs are distributed.
+https://kartaview.org/details/3587601/13
+https://kartaview.org/details/3587601/17
 https://kartaview.org/details/3587601/55
 https://kartaview.org/details/3315569/207
 https://kartaview.org/details/3595337/15
 https://kartaview.org/details/3592545/65
+
+Six additional wall colours on the Flat Bush and Hobsonville passes. KartaView contributor 40982 and Grab, sequence 3587601, frames 23–25, 27–29 and 36–41, 6 October 2020, and sequence 3595337, frames 20–22 and 41–43, 17 May 2020. Adapted observations in scripts/auckland/wall-tints.json and src/auckland/architecture-wall-tints-data.js are shared under CC BY-SA 4.0. The numerical samples estimate the main finish on a single side of each building. No photographs are distributed. Three registered elevations also use adapted window, cladding and garden measurements in scripts/auckland/tint-volumes.json, src/auckland/architecture-tint-volumes-data.js and src/auckland/streetscape-yard-survey.js, shared under CC BY-SA 4.0. Roof heights and plans use the Auckland 2024 laser survey, LINZ building outlines and 2024–25 Auckland Council urban aerials. See scripts/auckland/wall-tints.md for the reference frames, exposure checks and limitations.
+https://kartaview.org/details/3587601/29
+https://kartaview.org/details/3595337/22
 
 Selwyn Road wall finishes, window and entrance layouts, awnings and stepped parapet. KartaView contributor 40982 and Grab, sequence 3644289, frames 82–131, 23 May 2021. The adapted measurements in scripts/auckland/street-cladding.json and src/auckland/architecture-street-cladding-data.js are available under CC BY-SA 4.0. No photographs or business names are included. Building outlines and elevation controls use the LINZ and Regional Software Holdings sources above.
 https://kartaview.org/details/3644289/114
@@ -685,6 +692,15 @@ https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/c
 The Auckland layer reprojects and smooths five 100 m built-up surface grids from 1975 through 2020 to estimate neighbourhood development periods. Individual building ages are unknown.
 The viewer combines those periods with surrounding roof pitches, chimney returns, wall heights and footprint proportions from the LINZ surveys. A second fit of the elevation data estimates gables and hips where trees obscure the eaves.
 
+Circular tanks and covered reservoirs
+NZ Building Outlines © LINZ, Auckland 2024 surface and terrain grids and Auckland Council 2024–25 urban imagery via LINZ, CC BY 4.0. Facility classifications and site outlines © OpenStreetMap contributors. The derived records in src/auckland/architecture-tank-data.js and scripts/auckland/tank-references.json are offered under ODbL 1.0. See scripts/auckland/tank-survey.md for the fitting method and the following exterior references.
+Auckland Libraries, Ōrākei Sites of Significance, St Heliers Water Tower
+https://kura.aucklandlibraries.govt.nz/digital/api/collection/localhistory/id/8970/download#page=1
+Cassidy Construction, Pinehill Reservoir Upgrade
+https://www.cassidy.co.nz/portfolio/pinehill-reservoir-upgrade
+Wiri Oil Services Ltd, Wiri Terminal aerial view
+https://www.wosl.co.nz/wp-content/uploads/2025/01/M-836-Self-Pickup-Customers-v2.0.pdf#page=7
+
 Industrial silos and loading yards at Onehunga Wharf, Māngere and Albany Highway
 Wall rings and roof heights use Auckland 2024 Part 1 and Part 2 laser returns and the mapped NZ Building Outlines cited above. The transfer equipment and paving also use the Auckland Council 2024–25 urban aerial imagery via LINZ. Those surveys are licensed under CC BY 4.0. The site context includes OpenStreetMap contributors' work. The survey records in src/auckland/architecture-silo-data.js are offered under ODbL 1.0. See scripts/auckland/silo-site.md for references, limitations and methods.
 The Onehunga model also uses exterior observations from Ingolfson's public domain photograph and the Ngā Hau Māngere Bridge photo essay. No image files or branding from these references are included.
@@ -1071,6 +1087,16 @@ https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3504
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3604.laz
 https://so-hotels.com/en/auckland/
 https://heartofthecity.co.nz/hotels/so-auckland
+
+Wellesley Centre, 118 Nelson Street, 7 Warimu Place and 9 Gore Street
+The models combine LINZ Building Outlines, the Auckland 2024 DSM and DEM tile BA32_10000_0401 and classified returns in BA32_1000_3604 (survey cited above). © OpenStreetMap contributors for mapped use, shop names, the Wellesley Centre canopy and pavement alignment. Ways 130501842, 1009844598, 1444393597, 1444393598, 291058273, 291058291 and 154089917. The OSM-derived plan data in src/auckland/architecture-lower-wings.js is available under ODbL 1.0. Street photographs and a shop plan informed the contextual interpretation, elevation and canopy design. No images or plans are redistributed. Current occupancy, room layouts and exact heights remain uncertain. See scripts/auckland/lower-wings.md.
+https://www.realestate.co.nz/42222155/commercial/lease/shop-2a-44-52-wellesley-street-west-auckland-central
+https://property.jll.nz/office-lease/auckland-central/suite-12a-44-52-wellesley-street-w-93675
+https://www.bayleys.co.nz/listings/commercial/auckland/auckland/118-nelson-street-auckland-4107347
+https://property.jll.nz/retail-lease/auckland-central/9-gore-street-27775
+https://property.jll.nz/office-lease/auckland-central/ground-9-gore-street-mlnzl0017063
+https://property.jll.nz/office-lease/auckland-central/level-1-2-9-gore-street-mlnzl0002809
+https://property.jll.nz/office-lease/auckland-central/level-2-9-gore-street-31121
 
 Auckland apartment towers
 Precast panel joints and window openings follow examples at 15, 21 and 23 Whitaker Place. The rounded glass bands at Pinnacle, pale concrete balcony fronts at St Martins and cladding at 96 Symonds Street use the following published exterior views as references. Plate dimensions and storey counts come from the city survey. Window positions, joint spacing, loggia depths and illuminated rooms are inferred.

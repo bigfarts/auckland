@@ -2,7 +2,7 @@
 
 Use matching pre-edit mesh-report.py, outline-rows.mjs and
 building_ways.py outputs. --clouds optionally reproduces the fitted
-Customs St roof from two 2024 LAZ tiles. No scene data is modified.
+Customs and Gore St roofs from two 2024 LAZ tiles. No scene data is modified.
 """
 import argparse
 import csv
@@ -74,10 +74,10 @@ def matches(plans, source):
     return out
 
 
-def customs(directory, plan):
+def cloud(directory, plan, suffixes):
     import laspy
     points = []
-    for suffix in ['3504', '3604']:
+    for suffix in suffixes:
         f = directory / f'CL2_BA32_2024_1000_{suffix}.laz'
         if not f.is_file():
             f = directory / f'BA32_{suffix}.laz'
@@ -89,7 +89,11 @@ def customs(directory, plan):
                 m = (np.asarray(q.classification) == 6) & sh.contains_xy(core, x, z)
                 if m.any():
                     points.append(np.c_[x[m], z[m], np.asarray(q.z)[m]])
-    x, z, y = np.vstack(points).T
+    return np.vstack(points).T
+
+
+def customs(directory, plan):
+    x, z, y = cloud(directory, plan, ['3504', '3604'])
     dx, dz = x-1681.6, z+1226.5
     along = -.346014*dx+.938229*dz
     upper = (y > 18) & (y < 20)
@@ -102,6 +106,28 @@ def customs(directory, plan):
         print('along', a, b, 'n', len(ys), 'median', round(float(np.median(ys)), 3))
     print('Upper returns', len(error), 'plane', plane.round(6), 'abs p50/p90',
           np.percentile(error, [50, 90]).round(4))
+
+
+def gore(directory, plan):
+    from scipy.optimize import least_squares
+    x, z, y = cloud(directory, plan, ['3604'])
+    keep = (y > 14) & (y < 19.25)
+    print('Gore class 6', len(y), 'main roof', int(keep.sum()))
+    x = x[keep] - plan.bounds[0]
+    z = z[keep] - plan.bounds[1]
+
+    def error(params):
+        angle, wall, slope, peak, left, right, offset = params
+        theta = angle * np.pi / 720
+        u = x*np.cos(theta) + z*np.sin(theta)
+        v = z*np.cos(theta) - x*np.sin(theta)
+        distance = np.maximum(abs(v-offset), np.maximum(left-u, u-right))
+        return np.maximum(wall, peak - .01*slope*distance) - y[keep]
+
+    model = least_squares(error, [72, 15.28, 60, 19, 10, 23, 5.6],
+                          loss='soft_l1', f_scale=.05)
+    print('Hip', model.x.round(4), 'abs p50/p90',
+          np.percentile(abs(model.fun), [50, 90]).round(4))
 
 
 def main():
@@ -117,8 +143,10 @@ def main():
                      and int(r['wall']) == round(int(r['storeys'])*31.3))
         print(r['key'], fid, 'bias', round(float(r['bias']), 2),
               'floor-derived' if inherited else 'other', json.dumps(overlap[fid]))
-    if args.clouds:
+    if args.clouds and 3972874 in current:
         customs(args.clouds, current[3972874])
+    if args.clouds and 3973177 in current:
+        gore(args.clouds, current[3973177])
 
 
 if __name__ == '__main__':

@@ -37,7 +37,7 @@ export async function openSurvey(opts,quality=1){
         // promise later and reports any error on the normal startup path.
         archive.distant=payload('distant')
         archive.distant.catch(()=>{})
-        if(radius>510)archive.around(x,z,radius).catch(()=>{})
+        if(radius>510)archive.opening=archive.around(x,z,radius).then(()=>true,()=>false)
         return first
       }),
       archive.index('bridges'),payload('freeways'),
@@ -67,12 +67,28 @@ function startPose(opts){
   return here||(local?toRegion(...local):locations[Number(opts.get('at'))-1]||locations[0])
 }
 
-export async function connect(view,catalogue,quality,archive,progress,opts,meshers){
+// Prepare the same worker queue while images are still decoding. An
+// address lookup can change the starting block, so leave it to spawn().
+// A failed outer survey still goes through the normal neighbourhood retry.
+export function startDistrict(archive,quality,opts,meshers,signal){
+  if(!archive||signal.aborted)return null
+  const stream=new Stream(quality,archive,meshers)
+  signal.addEventListener('abort',()=>archive.listeners.delete(stream.insert),{once:true})
+  if(!opts.has('snap')){
+    const [x,z]=startPose(opts)
+    Promise.resolve(archive.opening??true).then(ready=>{
+      if(ready&&!stream.view&&!signal.aborted)stream.prime(x,z,reliefRadius(quality,opts))
+    }).catch(error=>{stream.failure=error})
+  }
+  return stream
+}
+
+export async function connect(view,catalogue,stream,progress,opts){
   progress(40,'Building the first view…')
   const here=cameraFrom(opts,'here')
   let where=startPose(opts)
   const snap=here&&opts.has('snap')&&{x:here[0],z:here[1],number:opts.get('snap')==='address',street:opts.get('road')||''}
-  const stream=new Stream(view,catalogue,quality,archive,catalogue.vehicles,opts,meshers)
+  stream.attach(view,catalogue,opts)
   if(snap)where=stream.world.spawn(snap.x,snap.z,snap.number,snap.street)
   await stream.populate(where[0],where[1],n=>progress(43+55*Math.min(n,1)))
   if(snap)where=stream.landing(where,snap)

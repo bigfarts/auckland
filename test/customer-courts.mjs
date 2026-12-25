@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import {customerSites} from '../scripts/auckland/court_sites.mjs'
 import {onPad} from '../scripts/auckland/shop_sites.mjs'
 import {forecourts,accessPaths} from '../src/auckland/streetscape-access.js'
-import {insideArcade} from '../src/auckland/architecture-walk.js'
+import {edges,corners} from '../src/auckland/roofs.js'
+import {insideArcade,retailWalk} from '../src/auckland/architecture-walk.js'
 import {trunkInPath} from '../src/auckland/vegetation-measured.js'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
@@ -16,20 +17,47 @@ import {courts,shopCrossings} from '../src/auckland/streetscape-shop-courts.js'
 
 const keys=new Map(),issues=[]
 const stats={buildings:0,faces:0,pours:0,probes:0,doors:0,clear:0,crossings:0}
-const done=new Set()
+const done=new Set(),named=new Set()
+// A paved return may be a service passage instead of a customer door.
+// Check these street-facing entries independently of the retained paving.
+const returns=new Map([
+  [-775440810,['Te Oneroa Way',.997,-.072,4]],
+  [3922378,['Karangahape Road',.191,-.982,3]],
+  [3922379,['Karangahape Road',.191,-.982,6]]
+])
+const approaches=new Map()
 for(const [[x,z]] of courts.values()){
   const i=Math.floor(x/1200),j=Math.floor(z/1200)
   keys.set(i*65536+j,[i,j])
 }
 const project=(p,u,v)=>[p.cx+p.nz*u+p.nx*v,p.cz-p.nx*u+p.nz*v]
-for(const {id,world,m,e,missing,covered} of customerSites([...keys.values()].sort(([i,j],[a,c])=>i-a||j-c),courts)){
+for(const {id,world,m,e,doors,missing,covered} of customerSites([...keys.values()].sort(([i,j],[a,c])=>i-a||j-c),courts)){
   const found=courts.get(id).some(([x,z])=>Math.abs(e.cx-x)+Math.abs(e.cz-z)<.002)
-  if(!found)continue
-  stats.faces++
+  if(found){named.add(id);stats.faces++}
+  if(returns.has(id)){
+    const [name,nx,nz]=returns.get(id)
+    assert(e.nx*nx+e.nz*nz>.999)
+    for(const d of doors){
+      approaches.set(id,(approaches.get(id)||0)+1)
+      const r=world.roadAt(d.x,d.z,16,q=>q.k>=3&&q.k<=8&&q.name===name,true)
+      assert(r&&(r.x-d.x)*nx+(r.z-d.z)*nz>8)
+      for(const u of [-.365,0,.365])for(const v of [.28,.57,.84,1.16,1.34,1.85,2.45,3.45,4.65,5.3,6.3,8]){
+        const [x,z]=project(e,d.t+u,v)
+        assert(covered(x,z),d.label.name)
+        assert(!world.blocked(x,z,.22,q=>q.id!==id&&!insideArcade(q,x,z,.22,world)),d.label.name)
+      }
+    }
+  }
   const pads=[...forecourts(world,e.cx,e.cz,5)].filter(p=>p.court&&p.entrance===id)
   if(!done.has(id)){
+    // Validate every measured wall and every pour, including those on
+    // side walls with no surviving street-facing tenancy.
     done.add(id)
     stats.buildings++
+    const lines=retailWalk(m,world).lines||edges(corners(m.r[1],m.s))
+    for(const [x,z,nx,nz] of courts.get(id)){
+      if(!lines.some(t=>Math.hypot(t.cx-x,t.cz-z)<.002&&Math.hypot(t.nx-nx,t.nz-nz)<1e-5))issues.push([id,'moved',x,z])
+    }
     for(const p of pads){
       stats.pours++
       assert(p.points.length>=3&&Math.abs(p.nx*p.nx+p.nz*p.nz-1)<1e-6)
@@ -43,6 +71,7 @@ for(const {id,world,m,e,missing,covered} of customerSites([...keys.values()].sor
       }
     }
   }
+  if(!found)continue
   for(const d of missing){
     if(!pads.some(p=>onPad(p,...project(e,d.t,.61))))continue
     stats.doors++
@@ -59,6 +88,8 @@ for(const {id,world,m,e,missing,covered} of customerSites([...keys.values()].sor
   }
 }
 for(const id of courts.keys())if(!done.has(id))issues.push([id,'missing'])
+assert.deepEqual(new Set([...done].filter(id=>!named.has(id))),new Set(returns.keys()))
+for(const [id,[,,,n]] of returns)assert.equal(approaches.get(id),n)
 for(const id of [3973002,3973006,3978541,3978551,-425029476])assert(!courts.has(id))
 assert(courts.has(4023577)&&courts.has(3730642))
 

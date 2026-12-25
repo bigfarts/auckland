@@ -11,10 +11,21 @@ const concrete=1,aggregate=2,tar=3
 // uprights. The angled white fence has level, pointed pickets.
 const louvres={pitch:.092,open:.257,flush:true}
 const pales={pitch:.117,level:true,head:0}
+// Left and right timber panels in a dark metal perimeter. Head above
+// the registered wall datum, clearance above the sloping walk.
+const framed={top:1.31,jamb:.084,clearance:.089,edge:0x292e2e,
+  col:0x80756e,wall:0x989a99,post:0xbab9b2}
 // The crossing starts at the inner end of the apron. Its second point
 // supplies a heading toward the street, not an inferred kerb location.
 // Additional strips and fence runs share that frame and may turn corners.
 const surveys=new Map([
+  // A clipped, continuous street hedge runs past the low wing up to
+  // the opening at the entry gable. The right end is under a tree.
+  [4100454,{
+    sheet:[12,11],stamp:123356493,road:132604887,gate:[12.28,-1.61],
+    clearance:[12.28,-1.61,12.28,-12,.55],walk:[[12.28,-1.61,.55]],turf:true,
+    garden:[[1.14,-1.54,6.57,-1.54,2.51,1.68],[6.57,-1.54,10.86,-1.69,2.41,1.75]]
+  }],
   // Clipped hedge spans and heights in the registered entry frame.
   // The unpaved continuation reserves the same route to the kerb.
   [4100081,{
@@ -118,6 +129,65 @@ const surveys=new Map([
       [9.636,19.674,13.513,19.605,'timber',1.228,0x998d75],
       [-.765,-9.89,14.249,-10.293,'timber',1.648,0x9f947e,{flush:true}]],
     garden:[[9.86,20.16,13.765,20.024,1.393,.778]]
+  }],
+  // On the paired rows the pale end returns project beyond the
+  // long grey walls. The hedge ends at each break in the paving.
+  [4100603,{
+    sheet:[12,11],stamp:3341494141,road:132604887,gateSpec:framed,gate:[6.66,-2.97],
+    clearance:[5.953,-2.945,5.953,-11,.47],
+    // Door, passage centre, gate W, sidewalk W, clear span, hinge.
+    approaches:[[5.91,5.953,-2.945,-5.64,1.29,1],
+      [7.36,7.296,-2.945,-5.66,1.29,-1],
+      [19.08,19.159,-2.472,-5.78,1.29,1],
+      [20.5,20.502,-2.472,-5.79,1.29,-1]],
+    screens:[
+      [.28,-2.629,5.274,-2.646,1.53],
+      [8.005,-2.646,13.301,-2.679,1.54],
+      [13.301,-2.679,18.448,-2.041,1.56],
+      [21.206,-2.047,26.216,-1.944,1.45],
+      [.28,-3.079,.28,.04,1.64,1],
+      [5.282,-3.12,5.282,-1.785,1.48,1],
+      [6.624,-3.139,6.624,.04,1.66,1],
+      [7.966,-3.135,7.966,-1.849,1.48,1],
+      [13.301,-3.036,13.301,.04,1.61,1],
+      [18.488,-2.745,18.488,-1.465,1.48,1],
+      [19.83,-2.707,19.83,.04,1.68,1],
+      [21.173,-2.694,21.173,-1.47,1.48,1],
+      [26.216,-2.453,26.216,.04,1.61,1]],
+    garden:[[1.054,-3.401,5.237,-3.356,1.529,1.29],
+      [8.042,-3.374,13.36,-3.383,1.518,1.278],
+      [13.36,-3.383,18.422,-3.031,1.483,1.263],
+      [21.269,-2.942,26.417,-2.812,1.432,1.262]]
+  }],
+  [4100607,{
+    sheet:[12,11],stamp:4079205011,road:132604887,gateSpec:framed,gate:[13.186,-2.706],
+    clearance:[.916,-2.706,.916,-11,.47],
+    // The final gate opens to one side of its canopy. Turn on the
+    // paved court before crossing the line of the outer support.
+    approaches:[[.88,.916,-2.706,-5.271,1.29,-1],
+      [12.57,12.54,-2.706,-5.33,1.29,1],
+      [14,13.886,-2.706,-5.36,1.29,-1],
+      [25.41,23.481,-2.435,-5.434,1.29,-1,[[25.38,-.73],[23.481,-.78]]]],
+    screens:[
+      [1.587,-2.085,6.628,-2.082,1.47],
+      [6.628,-2.082,11.869,-2.083,1.46],
+      [14.557,-2.091,19.832,-2.072,1.48],
+      [19.832,-2.072,22.810,-2.061,1.47],
+      [24.152,-2.212,26.243,-2.221,1.071],
+      [.245,-2.926,.245,.02,1.66,1],
+      [1.587,-2.884,1.587,-1.56,1.49,1],
+      [6.628,-2.737,6.628,.02,1.64,1],
+      [11.869,-2.782,11.869,-1.49,1.49,1],
+      [13.213,-2.821,13.213,.02,1.67,1],
+      [14.557,-2.815,14.557,-1.54,1.5,1],
+      [19.832,-2.693,19.832,.02,1.632,1],
+      [22.81,-2.803,22.81,-1.341,1.48,1],
+      [24.152,-2.824,24.152,-1.347,1.481,1],
+      [26.243,-2.869,26.243,.02,1.675,1]],
+    garden:[[1.67,-2.978,6.588,-2.96,1.493,1.37],
+      [6.588,-2.96,11.829,-2.968,1.47,1.382],
+      [14.641,-2.989,19.828,-2.973,1.459,1.45],
+      [19.828,-2.973,22.738,-2.954,1.483,1.369]]
   }],
   [4101327,{
     sheet:[12,11],stamp:877119565,road:318180314,gate:[4.18,-4.67],
@@ -306,14 +376,18 @@ export function surveyedYard(world,m,f){
   if(!base)return
   const [x,z,c,s]=base
   const xy=(u,w)=>[x+u*c+w*s,z+u*s-w*c]
+  const onWall=(p,at)=>{
+    const [u,w]=Array.isArray(at)?at:[at,0]
+    return p&&Math.hypot(p.x-x-c*u-s*w,p.z-z-s*u+c*w)<.091
+  }
   if(q.entry!=null){
-    const onWall=(p,at)=>{
-      const [u,w]=Array.isArray(at)?at:[at,0]
-      return p&&Math.hypot(p.x-x-c*u-s*w,p.z-z-s*u+c*w)<.091
-    }
     if(!f.door.observed||!onWall(f.door,q.entry)||q.bay!=null&&!onWall(f.garage,q.bay))return
   }
   if(q.garden&&f.garage)return
+  if(q.approaches&&(f.units?.length!==q.approaches.length||q.approaches.some(([at],k)=>{
+    const unit=f.units[k]
+    return !unit.opening?.door||!onWall(unit.door,at)
+  })))return
   if(q.clear&&world.blocked(...xy(...q.clear),.52))return
   const segment=(a,h,d,k)=>{
     const [ax,az]=xy(a,h),[bx,bz]=xy(d,k)
@@ -338,9 +412,9 @@ export function surveyedYard(world,m,f){
   // buffers at its ends must not punch another opening in the parcel.
   for(const row of q.patio||[])paths.push({...run(row),drive:false,enclosed:true,slabs:row[6]})
   let foot=q.clearance&&outer
-  if(q.walk){
-    let {x:ax,z:az}=f.door
-    for(const [u,w,half,slabs] of q.walk){
+  function link(door,walk){
+    let {x:ax,z:az}=door
+    for(const [u,w,half,slabs] of walk){
       const [bx,bz]=xy(u,w)
       const path={ax,az,bx,bz,half,driveTone:concrete,observed:true,joined:true}
       if(q.turf)path.maskOnly=true
@@ -350,6 +424,19 @@ export function surveyedYard(world,m,f){
       ax=bx;az=bz
     }
   }
+  if(q.walk)link(f.door,q.walk)
+  const gates=[]
+  if(q.approaches)for(const [i,[,u,w,to,span,hinge,turns=[]]] of q.approaches.entries()){
+    const half=.47
+    link(f.units[i].door,[...turns,[u,w],[u,to]].map(([v,d])=>[v,d,half]))
+    if(i){
+      const opening=run([u,w,u,w-9,half])
+      if(!meetStreet(world,opening))return
+      paths.push({...opening,drive:false,maskOnly:true})
+    }
+    gates.push({...segment(u-span*.5,w,u+span*.5,w),crest:m.r[2]*.1+q.gateSpec.top,kind:'wall',
+      col:q.gateSpec.wall,panel:{...q.gateSpec,hinge}})
+  }
   const [X,Z]=xy(...q.gate)
   const len=Math.hypot(outer.ax-outer.bx,outer.az-outer.bz)
   const nx=(outer.ax-outer.bx)/len,nz=(outer.az-outer.bz)/len
@@ -357,6 +444,10 @@ export function surveyedYard(world,m,f){
   const depth=rim+(f.door.x-X)*nx+(f.door.z-Z)*nz
   for(const p of paths)p.t=(p.bz-Z)*nx-(p.bx-X)*nz
   const walls=(q.walls||[]).map(([a,h,d,k,kind,height,col,boards])=>({...segment(a,h,d,k),kind,height,col,boards}))
+  for(const [a,h,d,k,crest,post] of q.screens??[]){
+    walls.push({...segment(a,h,d,k),kind:'wall',crest:m.r[2]*.1+crest,
+      col:post?q.gateSpec.post:q.gateSpec.wall,boards:{plain:true}})
+  }
   // A later mapped building supersedes the detached garden enclosure.
   let shed=q.shed
   if(shed){
@@ -365,7 +456,7 @@ export function surveyedYard(world,m,f){
   }
   const box=q.box&&[...xy(q.box[0],q.box[1]),...q.box.slice(2)]
   return {m,f,drive:outer.drive?outer:null,foot,paths,road,x:X-nx*rim,z:Z-nz*rim,tx:-nz,tz:nx,nx,nz,
-    path:0,rim,depth,yard:{walls,box,shed,swing:q.swing,base,garden:q.garden}}
+    path:0,rim,depth,yard:{walls,box,shed,gates,swing:q.swing,base,garden:q.garden}}
 }
 
 // Existing parcel centres are in 25 mm units. Recheck both endpoints,

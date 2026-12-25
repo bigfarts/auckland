@@ -92,8 +92,10 @@ export function elevation(b,p,l,r,foot,top,bends,cuts,tint){
 
 function sill(data,x,y){
   const [l,r,a,c,d,bar,rail]=data
+  const rails=Array.isArray(rail)?rail.map(h=>y+h*.01):undefined
   return {l:x+l*.01,r:x+r*.01,a:y+a*.01,c:y+c*.01,d:y+(d??c)*.01,
-    bar:bar==null?null:Array.isArray(bar)?bar.map(b=>x+b*.01):x+bar*.01,rail:rail==null?null:y+rail*.01}
+    bar:bar==null?null:Array.isArray(bar)?bar.map(b=>x+b*.01):x+bar*.01,
+    rails,rail:rail==null?null:rails?.[0]??y+rail*.01}
 }
 
 export function landingBase(b,p,steps,grade){
@@ -247,7 +249,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
       const steps=layout?.units?.find(q=>q.opening===o)?.steps
       if(o.veranda)glazedEntry(b,p,steps,grade,cut,door[3],body)
       else{
-        if(o.reveal)dressedEntry(b,p,door,o.reveal,cut,side&&y+side[1])
+        if(o.reveal)dressedEntry(b,p,door,o.reveal,cut,side&&y+side[1],o.flatLeaf)
         else{
           reveal(b,p,cut.l,cut.r,cut.a,cut.c,cut.c,-.094)
           leaf(b,p,door,-.079,o.slots)

@@ -1,5 +1,6 @@
 import {clamp,hash,noise} from './world.js'
 import {appearanceFor} from './architecture-appearance.js'
+import {wingFinish} from './architecture-lower-wings.js'
 import {institutionUse} from './architecture-institution-use.js'
 import {landmark} from './architecture-landmarks.js'
 import {localCharacter} from './architecture-character.js'
@@ -42,6 +43,9 @@ export function profile(m){
   if(hall)return {form:10,podium:10,hall,body:0xc2c3c0,trim:0x424647,salt:(seed>>>13)&1023,
     height,kind:4,title:hall.title,central,residential:false,seed,storey:5.541}
   const family=localCharacter(x,z)
+  const front=kind===5&&wingFinish(r)
+  if(front)return {...front,podium:front.form,salt:(seed>>>13)&1023,height,kind,title,central,
+    residential:false,seed,family}
   const characterRow=(family===7||family===8)&&height<16.4&&(kind===4||kind===5)
   const use=kind===7?institutionUse(r):''
   const exterior=appearanceFor(id)

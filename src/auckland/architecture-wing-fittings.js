@@ -26,7 +26,7 @@ function sidelight(b,p,l,r,a,h,t,z){
 
 // Estimated details of a solid leaf set into deep masonry. Leave the
 // measured opening, external threshold and approach in the wall plane.
-export function dressedEntry(b,p,door,depth,cut,low){
+export function dressedEntry(b,p,door,depth,cut,low,flat){
   const [l,r,a,h,t,body]=door,x=(cut.l+cut.r)/2,w=cut.r-cut.l,z=-depth
   reveal(b,p,cut.l,cut.r,a,t,t,z-.017)
   leaf(b,p,door,z)
@@ -48,7 +48,7 @@ export function dressedEntry(b,p,door,depth,cut,low){
   b.box(x,a-.015,z*.5+.036,w+.064,.056,depth+.109,0x85847c,'metal')
   // Keep the interrupted shadow of each panel on the inside of
   // the stiles. No guessed glazing or added interior emitter.
-  for(let k=1;k<5;k++){
+  if(!flat)for(let k=1;k<5;k++){
     const v=a+(h-a)*k/5
     rectangle(b,l+.03,r-.03,v-.007,v+.004,z+.016,shade(body,.47))
     if(!b.level)rectangle(b,l+.03,r-.03,v-.011,v-.007,z+.017,shade(body,1.17))
@@ -79,7 +79,76 @@ function garageLintel(b,p,l,r,a,c,z,[rise,pitch]){
   b.box(x,c-.014,.001,r-l+.02,.019,.05,dark,'metal')
 }
 
+// Repeatable street bays measured in the same local frame as their
+// openings. A canopy can span a pair of entries. Emit it once and
+// leave both walks open between its supports.
+function bayPanels(b,p,o,x,w,top,grade){
+  if(o.rake){
+    const [a,d,tint,low]=o.rake,l=-w*.5,r=w*.5
+    const hi=u=>top(u)-.079
+    b.face('paint',tint,[l,a,.021],[r,a,.021],[r,hi(r),d],[l,hi(l),d],
+      [0,0,w,0,w,hi(r)-a,0,hi(l)-a],[.89,.89,.98,.98])
+    b.line(l,hi(l),d,r,hi(r),d,.084,.094,p.trim,'metal')
+    b.box(0,a-.024,.018,w,.048,.058,p.frame)
+    for(const s of [-1,1]){
+      const u=s*r,h=hi(u)
+      // Dark end cheeks close off the sloping soffit. Leave the
+      // lower brick pier exposed beneath the arm.
+      const edge=(v,t)=>[v,t-.012,d]
+      const A=[u,low,.012],B=[u,h,.012],C=edge(u,h)
+      const D=[u-s*.077,low,.012],E=[u-s*.077,h,.012],F=edge(u-s*.077,h)
+      const face=(a,b1,c,e)=>b.face('paint',p.trim,...(s<0?[e,c,b1,a]:[a,b1,c,e]))
+      face(A,B,C,[u,low+.24,.082])
+      face(D,[u-s*.077,low+.24,.082],F,E)
+      face(A,[u,low+.24,.082],[u-s*.077,low+.24,.082],D)
+      face([u,low+.24,.082],C,F,[u-s*.077,low+.24,.082])
+      b.box(u-s*.037,(a+low)*.5,.04,.078,a-low,.109,p.trim)
+    }
+  }
+  if(o.joint){
+    const [at,width,h,tint]=o.joint,u=x+at,lo=grade(u,.065)-.061
+    b.box(u,(lo+h)*.5,.029,width,h-lo,.083,tint,'paint')
+    if(b.level<2)for(const side of [-1,1])
+      b.box(u+side*(width-.011)*.5,(h+lo)*.5,.062,.021,h-lo,.042,p.trim,'metal')
+  }
+  for(const [l,r,a,c,body] of o.spandrels){
+    const mid=x+(l+r)*.5
+    rectangle(b,x+l,x+r,a,c,.025,p.frame)
+    rectangle(b,x+l+.033,x+r-.033,a+.047,c-.034,.034,body)
+    if(b.level<2){
+      for(const u of [l+.014,r-.014])
+        b.box(x+u,(a+c)*.5,.03,.035,c-a,.063,p.frame,'metal')
+      b.box(mid,c-.018,.052,r-l,.041,.094,p.frame,'metal')
+      b.box(mid,a+.02,.036,r-l,.045,.06,p.trim,'metal')
+    }
+  }
+  if(o.canopy){
+    const [l,r,h,d,slab,body,reach,posts]=o.canopy,mid=x+(l+r)*.5
+    b.box(mid,h,d*.5,r-l,slab,d+.024,body,'metal')
+    for(const end of posts){
+      const u=x+end,base=grade(u,reach)-.067
+      b.box(u,(h+base)*.5,reach,.084,h-base,.084,p.frame,'metal')
+      b.hit(u,reach,.084,.084)
+      if(!b.level){
+        b.box(u,h-slab*.5-.042,d*.5,.062,.086,d-.092,p.frame,'metal')
+        b.box(u,base+.068,reach,.159,.042,.166,body,'metal')
+      }
+    }
+    if(b.level<2){
+      b.box(mid,h-slab*.5-.042,reach,r-l-.117,.086,.068,p.frame,'metal')
+      b.box(mid,h+.01,d+.012,r-l+.021,slab+.016,.034,shade(body,1.26),'metal')
+    }
+  }
+  if(o.fixtures&&b.level<2){
+    const [u,h,low]=o.fixtures
+    b.box(x+u,low,.064,.134,.151,.128,p.frame,'metal')
+    b.box(x+u,h,.056,.112,.063,.105,p.frame,'metal')
+    if(!b.level)b.box(x+u,low-.077,.071,.097,.022,.079,0xd4cfb7,'paint')
+  }
+}
+
 export function wingFittings(b,p,o,x,w,cuts,top,grade){
+  if(o.spandrels)bayPanels(b,p,o,x,w,top,grade)
   if(o.clad){
     const [body,material,mm]=o.clad
     Object.assign(p,{body,material,brick:material==='archBrick',lower:null})

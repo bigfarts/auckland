@@ -4,6 +4,15 @@
 import {structureStamp} from './architecture-plan-stamp.js'
 
 const surveys=new Map([
+  // An open grass strip beside the nursery. The enclosing cross
+  // fences return strongly in the same survey and remain in place.
+  ['5_10',[
+    [4102116,1881731792,[
+      [7147.65,12096.75,7165.1,12078.25,3,121,[]],
+      [7165.1,12078.25,7182.55,12059.8,3,121,[]],
+      [7182.55,12059.8,7200,12041.35,3,121,[]]
+    ],11]
+  ]],
   ['12_4',[
     [4134792,2507431436,[
       [14962.2,5334.1,14970.35,5354.6,1,3,[[.08,12.67,2.83,1.76]]]
@@ -38,9 +47,9 @@ export function laserRuns(s){
   if(!groups)return
   const view=new DataView(s.parcels.buffer,s.parcels.byteOffset,s.parcels.byteLength)
   const matches=new Map()
-  for(const [fid,stamp,lines] of groups){
+  for(const [fid,stamp,lines,kindGuard] of groups){
     const home=s.b?.find(row=>row[0]===fid)
-    if(!home||structureStamp(home)!==stamp)continue
+    if(!home||structureStamp(home)!==stamp||kindGuard&&home[6]!==kindGuard)continue
     for(const [a,b,c,d,kind,flags,spans] of lines){
       const length=Math.hypot(c-a,d-b),tx=(c-a)/length,tz=(d-b)/length
       const keys=[a-s.x,b-s.z,c-s.x,d-s.z].map(v=>Math.round(v*20))

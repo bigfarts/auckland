@@ -639,10 +639,11 @@ function settledGarden(b,q,out,fixtures,physical){
     return
   }
   if(q.yard.shed)gardenShed(b,q,out)
-  for(const {ax,az,bx,bz,kind,height,col,boards} of walls){
+  for(const {ax,az,bx,bz,kind,height,col,boards,crest} of walls){
     const length=Math.hypot(bx-ax,bz-az)
     const x=(ax+bx)*.5,z=(az+bz)*.5
-    const h=kind==='skirt'?height-b.ground(x,z)-.132:height
+    const top=kind==='skirt'?height:crest
+    const h=top==null?height:top-b.ground(x,z)-.132
     if(out){
       out.push({ax,az,bx,bz,x,z,length,kind:kind==='skirt'?'slat':kind,height:h})
       continue
@@ -655,16 +656,29 @@ function settledGarden(b,q,out,fixtures,physical){
       else fence(b,e,0,length,{kind,h,col,key,boards})
     })
   }
-  if(swing&&!physical){
-    const {bx:ax,bz:az,kind,col,height}=walls[swing[0]],{ax:bx,az:bz}=walls[swing[1]]
+  function gateway({ax,az,bx,bz,kind,col,height,crest,panel}){
     const length=Math.hypot(bx-ax,bz-az),half=length*.5,x=(ax+bx)*.5,z=(az+bz)*.5
+    // A gate head can be tied to the wall survey instead of rising
+    // with the generic gate height on a sloped path.
+    if(crest!=null)height=crest-b.ground(x,z)-.132
     if(out)out.push({ax,az,bx,bz,x,z,length,kind,height})
     else if(!b.level){
       const e=localEdge(b,x,z,(bx-ax)/length,(bz-az)/length)
-      const style={kind,col,h:height,key:hash(x,z,q.m.id)}
+      const style={kind,col,h:height,key:hash(x,z,q.m.id),panel}
       b.at(x,0,z,e.yaw,()=>yardGate(b,q,e,0,[-length,-half],[half,length],style,sawnTie))
+    }else if(crest!=null&&panel?.edge){
+      const bottom=crest-height+panel.clearance,h=crest-bottom
+      b.at(x,bottom+h*.5,z,Math.atan2(az-bz,bx-ax),()=>{
+        b.box(0,0,0,length-.137,h,.078,panel.edge,'metal')
+        b.box(0,0,0,length-.313,h-.113,.096,panel.col,'paint')
+      })
     }
   }
+  if(swing&&!physical){
+    const {bx:ax,bz:az,kind,col,height}=walls[swing[0]],{ax:bx,az:bz}=walls[swing[1]]
+    gateway({ax,az,bx,bz,kind,col,height})
+  }
+  if(!physical)for(const gate of q.yard.gates??[])gateway(gate)
   if(!out&&box&&!b.level){
     const [x,z,col,observedSlot,h,pose]=box,{tx,tz}=pose??q
     const e=localEdge(b,x,z,tx,tz)

@@ -169,6 +169,26 @@ def check_windows(row, photos, wings):
                  for (_, l, r, low, high, x, y), half in zip(lights, check['posts'])]
         samples.verify_windows(wall, sequence, [photos], frames, boxes, registered=True)
         print(row['id'], 'verified return', index, 'windows', len(lights), 'frames', frames)
+    for frames, box, expected in row.get('paletteChecks', []):
+        wall = segment(row['path'][0], row['path'][1], 0, frames)
+        tint, _ = samples.measure(wall, sequence, [photos], 'p', box)
+        assert tint == expected, (tint, expected)
+    # A camera can see one bay of a long elevation but not its neighbour.
+    # Test each complete upper sash only in its own unobstructed pair.
+    for panel in row['faces']:
+        checks = panel.get('viewPairs')
+        if checks is None:
+            continue
+        assert len(checks) == len(panel['windows']) and not panel.get('reverse')
+        f, start = panel['face'], panel.get('start', 0)
+        a, b = row['path'][f], row['path'][(f+1) % len(row['path'])]
+        for box, (frames, channels) in zip(panel['windows'], checks):
+            wall = segment(a, b, f, frames)
+            l, r, low, high, bars, rails = box
+            light = [l-start, r-start, low, high, [x-start for x in bars], rails]
+            samples.verify_windows(wall, sequence, [photos], frames, [light],
+                                   registered=True, visible=True, jamb_channels=channels)
+            print(row['id'], 'verified bay', round(l-start, 2), 'frames', frames)
     for face, edge, half in row['windowChecks']:
         panel, = (o for o in row['faces'] if o['face'] == face)
         wall, = (q for q in sequence['walls'] if q[0] == row['id'] and q[5] == edge)
@@ -203,7 +223,8 @@ def main():
             fronts = json.loads(args.wings.with_name('oblique-fronts.json').read_text())
             contours = {(v['id'],v['stamp']): v['walls'] for v in fronts}
         for row in rows:
-            if args.photos and row.get('windowChecks'):
+            if args.photos and (row.get('windowChecks') or row.get('paletteChecks') or
+                                any(o.get('viewPairs') for o in row.get('faces', []))):
                 check_windows(row, args.photos, args.wings)
             if args.photos and row.get('boardSamples'):
                 import cv2

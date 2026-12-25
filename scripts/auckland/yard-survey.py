@@ -234,6 +234,23 @@ def hedges(control, files):
             print('  hedge', int(tips.sum()), 'elevated returns, 80th percentile height',
                   round(crest, 3), 'target', h)
             assert abs(crest-h) < .18
+        if row.get('gates'):
+            # Timber gates can be closed in the survey. The gaps in the
+            # clipped hedge beyond them should all show bare ground.
+            assert len(row['gates']) > 1
+            y = q.y - row['datum']
+            for centre, edge in row['gates']:
+                lane = ((abs(q.u-centre) < .36) & (q.w < min(-3.28, edge-.47))
+                        & (q.w > -4.96))
+                ground = int(q.ground[lane].sum())
+                raised = lane & (q.category < 6) & (q.height > .4) & (q.height < 2.25)
+                # Returns on the two short side screens flank the gate.
+                posts = ((abs(abs(q.u-centre)-.668) < .195) & (abs(q.w-edge) < 1.18)
+                         & (y > 1.35) & (y < 1.91))
+                print('  gate', round(centre, 3), ground, 'ground,',
+                      int(raised.sum()), 'elevated,', int(posts.sum()), 'on screens')
+                assert ground >= 8 and not raised.any() and posts.sum() >= 5
+            continue
         route = (abs(q.u-row['u']) < .365) & (q.w > -3.4) & (q.w < -.61)
         ground = q.ground[route].sum()
         raised = (route & (q.height > .42) & (q.height < 2.23)).sum()

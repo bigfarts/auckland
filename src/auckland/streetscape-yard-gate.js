@@ -35,7 +35,7 @@ function finish(s,kind){
 // of masonry coping, as well as the latch and hinge pin, consume part
 // of the nominal opening. A steeply raked gate needs no floating post.
 export function fitWalkGate(b,q,e,t,left,right,s){
-  const jamb=margins[s.kind]
+  const jamb=s.panel?.jamb??margins[s.kind]
   if(!jamb)return
   const L=Math.max(left[1]+jamb+.048,t-.604)
   const R=Math.min(right[0]-jamb-.048,t+.604)
@@ -44,7 +44,7 @@ export function fitWalkGate(b,q,e,t,left,right,s){
   const at=.5*(L+R),x=e.x+e.tx*at,z=e.z+e.tz*at
   const profile=gardenTerrain(b)
   const ground=(u,v=0)=>groundAt(profile,x+u*e.tx-v*e.tz,z+u*e.tz+v*e.tx)+.132
-  const panel=q.yard?.swing?.[2]
+  const panel=s.panel??q.yard?.swing?.[2]
   const kind=panel?'timber':styleOf(s),colour=panel?.col??finish(s,kind)
   const gradeA=ground(-half),gradeB=ground(half)
   const deviation=gradeB-gradeA
@@ -56,9 +56,10 @@ export function fitWalkGate(b,q,e,t,left,right,s){
     const h=ground(u)-slope*u
     sill=Math.max(sill,h)
   }
-  const height=clamp(s.h-(kind==='steel'?.056:.041),.774,kind==='steel'?1.358:1.927)
-  const hinge=s.key%2?-1:1
-  return {at,x,z,half,slope,sill:sill+.052,colour,height,kind,hinge,panel,
+  const cut=panel?.edge?(panel.clearance??.052)+.012:kind==='steel'?.056:.041
+  const height=clamp(s.h-cut,.774,kind==='steel'?1.358:1.927)
+  const hinge=panel?.hinge??(s.key%2?-1:1)
+  return {at,x,z,half,slope,sill:sill+(panel?.clearance??.052),colour,height,kind,hinge,panel,
     l:left[1]+jamb-at,r:right[0]-jamb-at,ground}
 }
 
@@ -129,7 +130,10 @@ function panels(b,p,s,tie){
     else picketBoard(b,x,base,base+height,blade,colour,s.key,i)
     for(const y of [low,high])screw(b,x,y+base,.0124,.00489,picket?shade(col,.37):galv)
   }
-  if(open){
+  if(panel?.edge){
+    for(const x of [-a0,a0])b.box(x,h*.5+k*x,.017,post,h,.044,panel.edge,'metal')
+    for(const y of [.024,h-.024])bar(-a0,a0,-k*a0,k*a0,y,.019,panel.edge,'metal')
+  }else if(open){
     const at=x=>h-.043+k*x+panel.curve*Math.cos(Math.PI*x/(2*a0))
     bar(-a0,a0,k*-a0,k*a0,high,0,col)
     for(let j=0;j<=open;j++){
@@ -170,7 +174,7 @@ function approach(b,q,e,g){
     if(Math.hypot(row.x-x,row.z-z)<width+.823)return
   if(stemNear(b,x,z,e.tx,e.tz,half))return
   const a=sweepRoom(b,e,g,g.hinge)
-  if(a&&a.rise<.044)return a
+  if(g.panel?.hinge||a&&a.rise<.044)return a
   const c=sweepRoom(b,e,g,-g.hinge)
   return !c||a&&a.rise<c.rise+.014?a:c
 }

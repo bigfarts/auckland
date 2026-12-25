@@ -1,6 +1,7 @@
 // Keep the original plan, cell, owner and vertical datum. A neighbouring
 // tower's levels, title or upper contours do not belong to this plan.
-import {identityPages} from './architecture-identity-data.js'
+import {identityPages as signedPages} from './architecture-identity-data.js'
+import {openFramePages} from './architecture-open-frame-data.js'
 import {registerPodium} from './architecture-podium-additions.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {inventory} from './architecture-renewed.js'
@@ -20,6 +21,9 @@ function steppedDeck(id,path,stamp,i,j){
   return {...q,nx,nz,distance:(a,c)=>(a-x)*nz-(c-z)*nx-q.along}
 }
 
+// Open frames carry the same complete survey, stamp and signed AKV2
+// ownership as the enclosed buildings. Defer to a future page revision.
+const identityPages={...openFramePages,...signedPages}
 const buildings=new Map(),fronts=new Map(),hosts=new Map()
 for(const [key,page] of Object.entries(identityPages)){
   const [i,j]=key.split('_').map(Number)

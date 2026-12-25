@@ -57,7 +57,9 @@ import {ngaohoAisle} from './streetscape-lanes.js'
 import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
 import {parkingBeds,parkingOutline} from './vegetation-parking-beds.js'
+import {loadingPaint} from './streetscape-loading.js'
 import {siloYards} from './architecture-silo-yards.js'
+import {tankYards} from './architecture-tank-yards.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
 import {druryMarkings} from './station-drury-markings.js'
 import {terracePaint} from './terrain-parking-paint.js'
@@ -177,7 +179,7 @@ export function roadLayers(b,pad=2){
     const {x,z}=tile
     const types=hardstandTypes(tile)
     const {areas:parking,aisles,sites,cuts}=parkingSurface(tile)
-    for(const [,finish,p,holes] of siloYards(tile,sites)){
+    for(const [,finish,p,holes] of tankYards(tile,siloYards(tile,sites))){
       if(close(p,.1,x,z,radius+pad))areas.push({x,z,p,k:7,finish,holes,parking:1})
     }
     for(let index=0;index<tile.a.length;index++){
@@ -261,6 +263,7 @@ export function raster(b,size,groundHeight=null){
   const g=canvas.getContext('2d',{alpha:port||cuts,willReadFrequently:true})
   g.fillStyle=PASTURE;g.fillRect(0,0,size,size)
   g.setTransform(ppm,0,0,ppm,(pad-ox)*ppm,(pad-oz)*ppm)
+  for(const tile of region.near(cx,cz,radius+pad))loadingPaint(g,tile,sealedAsphalt,STONE,b,pad)
   naturalCover(g,b,pad)
   if(b.level<2)padPaving(g,b,pad)
   if(port)paintApron(g)

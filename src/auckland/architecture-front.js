@@ -23,7 +23,7 @@ import {commercialUse} from './architecture-retail-use.js'
 import {publicShell} from './architecture-public-data.js'
 import {storagePlan} from './coastal-storage-plan.js'
 import {boatSurvey} from './coastal-boatshed-plan.js'
-import {registeredElevation} from './architecture-band-plan.js'
+import {registeredElevation,screenedPanel} from './architecture-band-plan.js'
 import {tracedEntries} from './architecture-band-entries.js'
 import {addressRow} from './architecture-rowhouses.js'
 
@@ -244,6 +244,8 @@ export function frontage(b,m,lines=undefined){
   if(result.garage&&m.r[6]===9)yardOpening(region,m,result,lines)
   else if(result.garage)gardenEntry(region,m,result,lines)
   if(result.garage||m.r[6]===1)padOpening(region,m,result,lines)
+  if(result.garage?.inferred&&!result.court&&!result.slab&&screenedPanel(m,result.front))
+    result.garage=null
   cache.set(m.id,result)
   return result
 }

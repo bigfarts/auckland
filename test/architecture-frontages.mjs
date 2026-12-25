@@ -63,7 +63,8 @@ for(const [key,page] of Object.entries(bandPages)){
     for(const level of [0,1,2]){
       const b=new District(world,m.x-.01,m.z-.01,.02,level,1)
       const f=frontage(b,m)
-      assert(!f.garage&&f.units?.length===1,'Spurious garage or lost entrance '+p.id)
+      const doors=p.trace.flatMap(([,row])=>row.filter(o=>o.door))
+      assert(doors.length&&!f.garage&&f.units?.length===doors.length,'Spurious garage or lost entrance '+p.id)
       homes(b)
       const data=b.finish()
       for(const part of data.parts){
@@ -89,7 +90,7 @@ for(const [key,page] of Object.entries(bandPages)){
           }
           if(o.door){
             const [l,r]=o.door,t=(o.x+(l+r)/2)*.01
-            const {door}=f.units[0]
+            const {door}=f.units.find(q=>q.opening===o)
             assert(Math.hypot(e.cx+e.nz*t-door.x,e.cz-e.nx*t-door.z)<.001)
           }
           for(const [l,r,a,bottom] of o.windows){
@@ -164,11 +165,11 @@ for(const [key,page] of Object.entries(bandPages)){
   }
 }
 assert.deepEqual(new Set(example.map(q=>q.id)),address)
-assert.equal(metrics.walls,20)
-assert.equal(metrics.windows,32)
-assert.equal(metrics.doors,11)
-assert.equal(metrics.estimatedDoors,11)
-console.log('Detached houses',metrics)
+assert.equal(metrics.walls,24)
+assert.equal(metrics.windows,42)
+assert.equal(metrics.doors,19)
+assert.equal(metrics.estimatedDoors,19)
+console.log('Surveyed house groups',metrics)
 for(const [source,v] of Object.entries(errors))if(v.length){
   const hits=v.filter(Number.isFinite).sort((a,b)=>a-b),at=f=>hits[Math.floor(hits.length*f)]
   console.log(source,{count:v.length,hits:hits.length,median:at(.5),

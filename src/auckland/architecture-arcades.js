@@ -1,5 +1,6 @@
 import {clamp,hash,within} from './world.js'
 import {shade} from '../mesh.js'
+import {frontageTenants} from './architecture-shop-street.js'
 import {shopBays,shopNumbers} from './architecture-tenancies.js'
 import {pairShopNumbers} from './architecture-shop-numbers.js'
 import {parkingFront,courtDoors} from './architecture-shop-aisle.js'
@@ -88,7 +89,7 @@ function publicFace(b,m,e,p,retail,labels){
 export function arcades(b,m,lines,p,reserved=[]){
   const result=new Map()
   if(b.level===2&&!p.distributed||![3,4,5,6,7,10].includes(p.kind))return result
-  const labels=customers(b,m)
+  const points=customers(b,m),labels=frontageTenants(m,points)
   const retail=p.kind===4||labels.length>0
   const court=!labels.length&&!p.suite&&!p.special&&!p.distributed&&parkingFront(b.region,m,lines)
   for(const e of lines){
@@ -139,6 +140,8 @@ export function arcades(b,m,lines,p,reserved=[]){
   for(const [e,a] of result){
     const signed=a.units.some(u=>u.label||u.above)
     if(strip&&!signed&&!laneShop(b.region,e,a)){result.delete(e);continue}
+    // Do not replace an interior venue with anonymous shop windows on the service side.
+    if(points!==labels&&!signed&&!a.street&&!a.court){result.delete(e);continue}
     // A low path passing an otherwise blank foundation is not a
     // retail approach at street level. Preserve any surveyed tenant.
     if(!signed&&!a.court&&!(a.street&&a.streetName)&&(p.kind===4||p.kind===5)&&

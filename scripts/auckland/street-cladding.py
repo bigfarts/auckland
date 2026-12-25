@@ -172,10 +172,13 @@ def warm_jamb(reference, source, photos, frames, x, sill, head):
         raise ValueError('Inconsistent warm return')
 
 
-def verify_windows(row, source, photos, frames, boxes, registered=False, visible=False, jamb=None):
+def verify_windows(row, source, photos, frames, boxes, registered=False, visible=False, jamb=None, jamb_channels=None):
     """Check both views of the traced frame and each internal bar."""
     if len(set(frames)) < 2 or not boxes:
         raise ValueError('Incomplete window observations')
+    if jamb_channels is not None and (not registered or not visible or len(boxes) != 1
+                                          or len(jamb_channels) != 2 or jamb is not None):
+        raise ValueError('Invalid coloured jamb controls')
     result = []
     last = -.12
     for box in boxes:
@@ -216,7 +219,8 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
             inset, along = row[11] if isinstance(row[11], list) else (row[11], 0)
             reference = [*row[:11], [inset + shift, along]]
         points = plane(reference, [left-.1, right+.1, sill-.1, head+.1], 100)
-        grey = np.stack([view(source['frames'][str(f)], points, photos) for f in frames]) @ [.299, .587, .114]
+        colour = np.stack([view(source['frames'][str(f)], points, photos) for f in frames])
+        grey = colour @ [.299, .587, .114]
 
         def edge(strip, x):
             # Compare 4 cm apart, omitting corners. Prefer the nearest
@@ -239,7 +243,13 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
             if warm and x == right:
                 warm_jamb(reference, source, photos, frames, right, sill, head)
             else:
-                edge(grey, x-left)
+                # A brick jamb can have the same luminance as the glass.
+                # A preselected colour channel must clear the same edge
+                # threshold with matching contrast direction in both views.
+                band = jamb_channels[int(x == right)] if jamb_channels else None
+                if band not in (None, 0, 1, 2):
+                    raise ValueError('Invalid jamb channel')
+                edge(grey if band is None else colour[..., band].astype(float), x-left)
         for x in posts:
             if not half:
                 edge(grey, x-left)

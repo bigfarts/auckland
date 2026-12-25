@@ -1,5 +1,7 @@
 // LiDAR canopy peaks missed in the initial extraction because a roof
 // mask covered them. Keep one shared placement for street and skyline.
+import {pathCrownPlans} from './architecture-path-crown-data.js'
+import {pathCrownSpan} from './architecture-path-crowns.js'
 import {canopyRows} from './architecture-crown-data.js'
 import {crowns} from './architecture-crowns.js'
 import {surveyCrowns} from './vegetation-classified.js'
@@ -45,7 +47,8 @@ for(const t of parkFans){
 
 // Additional inferred cores carry the checked root coordinates only if
 // the crown centre lies over a path. Retain the measured tip in both LODs.
-for(const rows of [crowns,canopyRows,surveyCrowns,forked])for(const [u,v,h,rx,rz,y,bx,bz] of rows){
+const alongPaths=Object.values(pathCrownPlans).flatMap(page=>page.map(q=>[...q[7],q[0]]))
+for(const rows of [crowns,canopyRows,surveyCrowns,forked,alongPaths])for(const [u,v,h,rx,rz,y,bx,bz,pathID] of rows){
   const [x,z,g]=bases.get(u+','+v)??[bx??u,bz??v,y]
   const index=page(Math.floor(x/1200),Math.floor(z/1200))
   if(!pages.has(index))pages.set(index,[])
@@ -56,7 +59,7 @@ for(const rows of [crowns,canopyRows,surveyCrowns,forked])for(const [u,v,h,rx,rz
   const scale=Math.min(1,1.08*h/Math.max(rx,rz))
   const tilt=bx!==undefined?1:Math.min(1,h*.101/Math.max(.01,Math.hypot(x-u,z-v)))
   pages.get(index).push({x,z,y:g,h,rx:rx*scale,rz:rz*scale,form,kind:rows===forked?2:1,
-    dx:(u-x)*tilt,dz:(v-z)*tilt,key,light:8+key%4,recovered:true,classified:rows===surveyCrowns})
+    dx:(u-x)*tilt,dz:(v-z)*tilt,key,light:8+key%4,pathID,recovered:true,classified:rows===surveyCrowns})
 }
 
 export function recoverStems(b,pad,trees){
@@ -64,13 +67,14 @@ export function recoverStems(b,pad,trees){
   for(const tile of b.region.near(b.cx,b.cz,r)){
     const entries=pages.get(page(tile.x/1200,tile.z/1200))
     if(!entries)continue
-    for(const t of entries)if(t.x>=b.cx-r&&t.x<b.cx+r&&t.z>=b.cz-r&&t.z<b.cz+r)trees.push(t)
+    for(const t of entries)if(t.x>=b.cx-r&&t.x<b.cx+r&&t.z>=b.cz-r&&t.z<b.cz+r&&
+      (!t.pathID||tile.pathCrowns?.includes(t.pathID)))trees.push(t)
   }
 }
 
 // An AKV2 sheet rebuilt from the current survey will contain the new
 // trees already. Compare against its original two-centimetre grid.
-export function missingCanopies(i,j,count,view){
+export function missingCanopies(i,j,count,view,original=view){
   const entries=pages.get(page(i,j))
   const secondary=absentSummits(i,j,count,view)
   if(!entries)return secondary
@@ -82,7 +86,7 @@ export function missingCanopies(i,j,count,view){
       // broadleaf it replaces. A rebaked sheet will carry kind 7.
       if(t.kind!==4||view.getUint8(o+11)===7)return false
     }
-    return true
+    return !t.pathID||pathCrownSpan(i,j,t.pathID,original.getUint32(8,true),original)
   })
   if(secondary?.length)recovered.push(...secondary)
   return recovered

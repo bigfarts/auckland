@@ -53,18 +53,18 @@ export function bandLight(b,p,q){
   const bars=bar==null?[]:Array.isArray(bar)?bar:[bar]
   const win={...q,x,y,w:r-l-.093,h:c-a-.087,compact:b.level>0,
     panes:[0,...bars.map(u=>(u-l-.0465)/(r-l-.093)),1],
-    rails:q.rail!=null?[q.rail]:undefined,
+    rails:q.rails??(q.rail!=null?[q.rail]:undefined),
     seed:noise(x,y,p.roomSalt)}
   const from=b.batches.get('housePane')?.u.length||0
   if(b.level===2){
     b.face('housePane',0x4b5859,[l,a,.012],[r,a,.012],[r,d,.012],[l,c,.012],[0,0,1,0,1,1,0,1])
     const half=q.postHalf??.034
     for(const t of bars)rectangle(b,t-half,t+half,a,(c+d)*.5,.024,p.frame)
-    if(q.rail!=null){
+    for(const at of win.rails??[]){
       const cuts=[l,...bars,r]
       if(q.railPanes)for(const k of q.railPanes)
-        rectangle(b,cuts[k],cuts[k+1],q.rail-.027,q.rail+.027,.026,p.frame)
-      else rectangle(b,l,r,q.rail-.027,q.rail+.027,.026,p.frame)
+        rectangle(b,cuts[k],cuts[k+1],at-.027,at+.027,.026,p.frame)
+      else rectangle(b,l,r,at-.027,at+.027,.026,p.frame)
     }
   }else if(Math.abs(c-d)>.001)sloping(b,p,win)
   else recessedWindow(b,p,win)

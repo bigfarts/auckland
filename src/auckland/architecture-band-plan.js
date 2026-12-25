@@ -5,6 +5,8 @@ import {sectionData} from './architecture-section-data.js'
 import {bandPages} from './architecture-band-index.js'
 import {streetCladding} from './architecture-street-cladding-data.js'
 import {ringPages} from './architecture-ring-data.js'
+import {fittedPages} from './architecture-tint-volumes-data.js'
+import {wallTints} from './architecture-wall-tints-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 
 const rows=new Map()
@@ -14,8 +16,14 @@ for(const data of Object.values(bandPages))for(const q of data.plans)rows.set(q.
 // doors, windows, collision and walking tiers. Each site stands alone.
 const outlines=new Map()
 for(const page of Object.values(ringPages))for(const q of page.plans)outlines.set(q.id,q)
+const fitted=new Map()
+for(const {plans} of Object.values(fittedPages))for(const q of plans)fitted.set(q.id,q)
 export function applyPerimeters(i,j,list){
-  const page=ringPages[i+'_'+j]
+  const key=i+'_'+j
+  applyRings(ringPages[key],list)
+  applyRings(fittedPages[key],list)
+}
+function applyRings(page,list){
   if(!page)return
   for(const q of page.plans){
     const k=list.findIndex(r=>r[0]===q.id)
@@ -24,6 +32,13 @@ export function applyPerimeters(i,j,list){
     if(fields!==JSON.stringify(q.original)&&fields!==JSON.stringify(q.coarse))continue
     list[k]=q.r.map(v=>Array.isArray(v)?v.slice():v)
   }
+}
+// A continuous measured hedge can rule out a randomly proposed
+// street-facing shutter. Preserve any mapped or later measured approach.
+export function screenedPanel(m,e){
+  const q=fitted.get(m.id)
+  return q?.sections.capture?.screened&&q.panel.every((x,i)=>Math.abs(x*.1-[e.x,e.z,e.u,e.v][i])<.002)&&
+    volumeSurvey(m.r)
 }
 export function surveyedProjection(r){
   const q=outlines.get(r[0])
@@ -37,7 +52,14 @@ export function surveyedProjection(r){
 const volumes=new Map(sectionData.map(q=>[q.id,q]))
 export function volumeSurvey(r){
   const q=volumes.get(r[0])
-  if(!q)return storeySurvey(r)
+  if(!q){
+    const house=fitted.get(r[0])
+    if(!house)return storeySurvey(r)
+    if(house.r[3]===r[3]&&house.r[4]===r[4]&&r[6]===1&&r[7]===2&&house.r[8]===r[8]&&
+       !r[10]?.length&&!r[11]?.length&&!r[12]?.length&&!r[13]?.length&&!r[14]?.length&&
+       structureStamp(r)===house.stamp)return {...house,r,volumes:true}
+    return
+  }
   const [floor,eaves,peak,type,count,style,planes]=q.source
   if(r[2]===floor&&r[3]===eaves&&r[4]===peak&&r[6]===type&&r[7]===count&&r[8]===style&&
      !r[10]?.length&&!r[11]?.length&&!r[13]?.length&&!r[14]?.length&&r[12]?.length===planes.length&&
@@ -94,7 +116,15 @@ function registeredWalls(raw){
   return [q.id,q.stamp,...q.owner,q.links.map(([i,...edge])=>edge.concat(raw[5][i].slice(4)))]
 }
 
-// The original rectified swatch observations remain immutable. Additional
-// observations made after a plan re-fit refer to its new wall endpoints.
+// A colour sample has no opening or address information. Reattach its
+// measured direction and salt only after both ends have been registered.
+export const fittedTints=wallTints.map(raw=>{
+  const q=fitted.get(raw[0])
+  if(!q||q.before!==raw[1])return raw
+  return [q.id,q.stamp,...q.owner,q.r[6],q.r[3],...q.panel,q.coating??raw[11]]
+})
+
+// Additional observations made after a plan re-fit refer to its new
+// wall endpoints. The original rectification remains unchanged.
 export const observedFaces=streetCladding.map(registeredWalls)
 for(const q of rows.values())if(q.observed)observedFaces.push([q.id,q.stamp,...q.owner,q.observed])

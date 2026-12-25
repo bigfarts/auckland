@@ -21,7 +21,10 @@ import {whitakerTowers,columbiaMart} from './architecture-whitaker.js'
 import {campus,schoolWings} from './architecture-campus.js'
 import {parkingDeck} from './architecture-decks.js'
 import {workshop,serviceFacade} from './architecture-works.js'
-import {arcades,storeys} from './architecture-arcades.js'
+import {arcades,storeys,customers} from './architecture-arcades.js'
+import {wellesleyPlan} from './architecture-lower-wings.js'
+import {wellesleyCentre} from './architecture-wellesley.js'
+import {wingFront} from './architecture-wing-front.js'
 import {characterFacade} from './architecture-shop-cornice.js'
 import {surveyedShop} from './architecture-awning.js'
 import {fitShopCanopies} from './architecture-shop-canopy.js'
@@ -211,6 +214,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const walk=retailWalk(m,b.region)
   if(walk.cover)return
   const p=apartmentProfile(m,profile(m))
+  if(wellesleyPlan(r))return wellesleyCentre(b,m,{p,storeys,labels:customers(b,m)})
   if(under==null&&surveyShell(b,m,outline,lines,low,p))return
   if(p.hall)return hallShell(b,m,low,p,colour)
   if(kind===1||kind===2||kind===9){
@@ -278,6 +282,10 @@ export function commercial(b,m,outline,lines,low,under,colour){
       continue
     }
     let screen=false
+    if(p.frontage&&wingFront(b,e,p,low,low+foot,low+wall,i)){
+      if(!crown)fascia(b,e,low+wall,height,p.body,p.trim,false)
+      continue
+    }
     if(shifted){
       b.at(e.cx,low,e.cz,e.yaw,()=>{
         if(a&&e.w>2.6)storeys(b,e,p,a,low,foot,storey)

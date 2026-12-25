@@ -4,11 +4,13 @@
 // sources changed. Never discover a building from its new centre.
 import {renewOutlook,passageOutlook} from './architecture-renewed.js'
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
+import {tankRanges} from './architecture-tank-plan.js'
 import {fallRanges} from './architecture-fall-data.js'
 import {bayRanges} from './architecture-bay-data.js'
 import {warehouseRanges} from './architecture-warehouse-data.js'
 import {shopSpans} from './architecture-shop-sections.js'
 import {rowRanges} from './architecture-row-pitch-data.js'
+import {fittedSpans} from './architecture-tint-volumes-data.js'
 import {ringSpans} from './architecture-ring-data.js'
 import {bandSpans} from './architecture-band-index.js'
 import {pavilionRanges} from './architecture-pavilion-plan.js'
@@ -31,6 +33,8 @@ import {streetRanges} from './architecture-street-openings.js'
 import {pavingRanges} from './architecture-paving-data.js'
 import {garageRanges} from './architecture-garage-row-data.js'
 import {laneRanges} from './architecture-lane-data.js'
+import {pathCrownRanges} from './architecture-path-crown-data.js'
+import {restorePathCrowns} from './architecture-path-crowns.js'
 import {crownRanges} from './architecture-crown-data.js'
 import {overheadRanges} from './architecture-overhead-data.js'
 import {accessRanges} from './architecture-access-data.js'
@@ -49,6 +53,7 @@ export function surveyBuildings(i,j,rows){
     r[10]??=[]
     r[11]??=[]
   }
+  restorePathCrowns(i+'_'+j,rows)
   applyInstitution(i,j,rows)
   applyReconciliation(i,j,rows,true)
   applyIdentities(i,j,rows,true)
@@ -68,7 +73,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const clear=applyRanges(accessRanges[i+'_'+j],i,j,p,n,size,active)
   const overhead=applyRanges(overheadRanges[i+'_'+j],i,j,p,n,size,clear)
   const crowns=applyRanges(crownRanges[i+'_'+j],i,j,p,n,size,overhead)
-  const lanes=applyRanges(laneRanges[i+'_'+j],i,j,p,n,size,crowns)
+  const paths=applyRanges(pathCrownRanges[i+'_'+j],i,j,p,n,size,crowns,true)
+  const lanes=applyRanges(laneRanges[i+'_'+j],i,j,p,n,size,paths)
   const garages=applyRanges(garageRanges[i+'_'+j],i,j,p,n,size,lanes)
   const paving=applyRanges(pavingRanges[i+'_'+j],i,j,p,n,size,garages)
   const sites=renewOutlook(i,j,p,n,size,paving)
@@ -85,7 +91,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const commons=applyRanges(commonsRanges[i+'_'+j],i,j,p,n,size,complete,true)
   const venues=applyRanges(venueRanges[i+'_'+j],i,j,p,n,size,commons,true)
   const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,venues,true)
-  const measured=applyRanges(ringSpans[i+'_'+j],i,j,p,n,size,bands,true)
+  const rings=applyRanges(ringSpans[i+'_'+j],i,j,p,n,size,bands,true)
+  const measured=applyRanges(fittedSpans[i+'_'+j],i,j,p,n,size,rings,true)
   const pavilions=applyRanges(pavilionRanges(i,j,measured),i,j,p,n,size,measured)
   const sheds=applyRanges(shedSpans(i,j,pavilions),i,j,p,n,size,pavilions)
   const storage=applyRanges(storageRanges[i+'_'+j],i,j,p,n,size,sheds,true)
@@ -100,7 +107,7 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const bays=applyRanges(bayRanges[i+'_'+j],i,j,p,n,size,passages,true)
   const shallow=applyRanges(fallRanges[i+'_'+j],i,j,p,n,size,bays,true)
   const silos=siloRanges(i,j,p,n,size,shallow)
-  return i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):silos
+  return i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):tankRanges(i,j,p,n,size,silos)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){
@@ -114,7 +121,7 @@ function applyRanges(page,i,j,p,n,size,prior,preserve=false){
     // A measured wing may replace an earlier coarse roof correction.
     // Require that exact single volume in addition to the byte range,
     // shape checksum and source ID. Keep all unrelated spans reserved.
-    const envelope=page[k][4]&&page===bandSpans[i+'_'+j]&&page[k][4]
+    const envelope=page[k][4]&&(page===bandSpans[i+'_'+j]||page===fittedSpans[i+'_'+j])&&page[k][4]
     if(envelope&&(!old||old.parts||JSON.stringify(old.r)!==JSON.stringify(envelope)))continue
     if(old&&(preserve&&!envelope||old.first!==first||old.end!==end||source&&old.r?.[0]!==source[0]))continue
     rows??=prior?.slice()||[]

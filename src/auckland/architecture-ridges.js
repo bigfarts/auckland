@@ -1,8 +1,9 @@
 import {nativeProjection} from './architecture-native.js'
+import {eaveLimit} from './architecture-roof-limit.js'
 import {patches,replacementPitches,joinPatches} from './architecture-patches.js'
 import {fold,flashing,hipEnds} from './architecture-crimp.js'
 
-// A wing is the lower envelope of up to four pitches from its ridge.
+// A wing is the lower envelope of its ridge pitches and any steeper apron.
 // Cross-gables, returns and differing hip heights are the upper envelope of
 // the wings. Keep the actual outline as a hard clip, even on a concave site.
 const angleStep=Math.PI/720
@@ -32,6 +33,7 @@ function envelope(data,outline,drop){
   for(const [x,z] of outline){x0=Math.min(x,x0);z0=Math.min(z,z0)}
   const wings=[]
   const bank=[[0,0,-drop,0]]
+  const apron=eaveLimit(data,outline)
   let peak=0
   for(let i=1;i<data.length;i+=5){
     const slope=Math.abs(data[i])*.01,h=data[i+1]*.1
@@ -58,6 +60,10 @@ function envelope(data,outline,drop){
     add(-vx*slope,-vz*slope,h+(v0+k)*slope)
     if(a>low+.052)add(ux*slope,uz*slope,h-(u0+a)*slope)
     if(d<high-.052)add(-ux*slope,-uz*slope,h+(u0+d)*slope)
+    if(apron){
+      add(...apron)
+      wings.apron=wing[wing.length-1]
+    }
     wings.push(wing)
     peak=Math.max(peak,h)
   }
@@ -182,6 +188,9 @@ function seam(b,f,a,d,skin,wings,tone,h){
   const left=plane(wings,x-dz*step,z+dx*step)
   const right=plane(wings,x+dz*step,z-dx*step)
   if(left===right||Math.min(left[3],right[3])!==f[3])return
+  // The coarse ridge cap would stand proud of the steep lower pitch.
+  // Retain the close-range folded flashing and a plain crease at distance.
+  if(b.level===2&&(left===wings.apron||right===wings.apron))return
   fold(b,a,d,skin==='panTiles',tone,h)
 }
 

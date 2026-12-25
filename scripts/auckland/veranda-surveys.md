@@ -238,6 +238,41 @@ returns near its projected centre support the location. Its mount,
 tilt and feed arm are estimates. The roof replay excludes these
 fittings and the separate open shelter.
 
+## Two rows of homes behind the boundary walls
+
+The [first four homes](https://bigfarts.github.io/auckland/?here=15022.741,13401.375,-0.173,0.212) at
+4100603 have two pairs of entrances. At
+[4100607](https://bigfarts.github.io/auckland/?here=14990.139,13394.802,-0.222,0.186)
+the two outer doors move to the ends. A continuous roof slopes away
+from the road over each group. The inside of the overhang slopes
+towards the heads of the tall upper windows. Both return walls carry
+dark vertical sheeting above lighter brick.
+
+[Frames 10–15](https://kartaview.org/details/3587601/13) and
+[14–19](https://kartaview.org/details/3587601/17) are dated 6 October
+2020. Roof corners and the three dividers between homes constrain the
+camera poses against the 2024 survey. Each upper window included in
+the atlas has a pair of images that resolve its jambs, sill, head and
+divisions. The checks use one colour channel at a few shaded jambs
+where the glass and brick have similar brightness. The ten windows
+show five inner uprights and twenty horizontal rails. The other six
+upper windows use the spacing and proportions of their visible
+neighbours. The two end lights, lower windows, door dimensions,
+thresholds, canopy supports, hardware and garden faces are estimates.
+The entrance layout and alternating yellow and red panels follow the
+photos. Six paired patch medians record the two panels and sloping
+soffit on each building. Paint changes since 2020 are unknown.
+
+A face can contain several entries on the same backing wall. Their
+signed offsets use the centre of each bay. `viewPairs` lists the two
+frames and any colour channel choices per verified opening.
+`paletteChecks` records frames, bounding box and estimated surface
+colour. Pass `--photos` to check both against local images.
+Unverified lights stay in `inferred` and never add an atlas opening.
+The projected top assemblies and flat shelter roofs are derived from
+the street views and 2024–25 aerial image. Their small sections do
+not have separate survey heights.
+
 ## Coordinates and checks
 
 [Detached house registration](house-frontages.md) describes the local metre
@@ -323,6 +358,7 @@ node scripts/auckland/survey-photos.mjs --check
 node test/architecture-frontages.mjs "$WORK/frontage-checks.json" "$PRIOR"
 node test/architecture-veranda.mjs
 node test/architecture-flat-bush.mjs
+node test/architecture-row-houses.mjs
 node test/yard-survey.mjs
 ```
 
@@ -373,6 +409,15 @@ The walking and packed versions cover all 251. The old median and
 points. Across the full set, the walking roof gives 2.7 and 8.3 cm
 and the packed roof gives 2.6 and 8.5 cm. Four walking errors exceed
 15 cm. All comparisons use the same flight as the reconstruction.
+
+Across 4100603 and 4100607, the former skyline covers 868 of 885
+reserved roof returns. On these shared points median absolute height
+error falls from 13.0 to 2.8 cm and the 90th percentile from 18.6
+to 6.9 cm. The walking roof and both skyline variants cover all 885.
+The packed skyline has a median of 2.8 cm and 90th percentile of
+7.0 cm. Lower returns remain in the sample. These checks apply to
+the measured roof planes, with no corresponding claim for the
+entrances or glass.
 
 ## Sources
 

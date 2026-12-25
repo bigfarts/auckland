@@ -143,7 +143,8 @@ function boardColour(tone,samples,frames){
 }
 
 function trace(row,walls,paint){
-  return row.faces.map(({face,windows,inferred,door,garage,start=0,reverse,estimated, ...extra})=>{
+  const groups=new Map()
+  for(const {face,windows,inferred,door,garage,start=0,reverse,estimated,viewPairs,...extra} of row.faces){
     const e=walls[face],s=reverse?-1:1
     const p=row.path[face],q=row.path[(face+1)%walls.length]
     const length=Math.hypot(p[0]-q[0],p[1]-q[1])
@@ -153,7 +154,7 @@ function trace(row,walls,paint){
     const x=cm(mid-start*s)
     const horizontal=f=>s>0?[cm(f[0]),cm(f[1])]:[-cm(f[1]),-cm(f[0])]
     const light=f=>[...horizontal(f),cm(f[2]),cm(f[3]),cm(f[3]),
-      f[4]?.map(z=>cm(s*z)).sort((a,b)=>a-b)??[],f[5]?.length?cm(f[5][0]):null]
+      f[4]?.map(z=>cm(s*z)).sort((a,b)=>a-b)??[],f[5]?.length>1?f[5].map(cm):f[5]?.length?cm(f[5][0]):null]
     const o={x,y:cm(row.datum),windows:windows.map(light),...extra}
     assert(Math.abs(length-e.w)<.14)
     if(o.railPanes)for(const [i,panes] of o.railPanes.entries()){
@@ -183,6 +184,23 @@ function trace(row,walls,paint){
       assert(width>.24&&width<.94)
     }
     if(o.reveal!=null)assert(estimated&&door&&!o.veranda&&o.reveal>.115&&o.reveal<.37)
+    if(o.flatLeaf)assert(o.reveal&&door[4]===door[3])
+    if(o.spandrels){
+      assert(!reverse&&o.sidelight&&row.paletteChecks)
+      for(const [l,r,a,c,tint] of o.spandrels){
+        assert(c-a>.18&&a===door[4]&&row.paletteChecks.some(q=>q[2]===tint))
+        assert(windows.concat(inferred??[]).some(([u,v,low])=>l===u&&r===v&&low===c))
+      }
+      if(o.rake){
+        const [a,d,tint,l]=o.rake
+        assert(a>l&&a<row.wall&&d>.1&&d<.9&&row.paletteChecks.some(q=>q[2]===tint))
+      }
+      if(o.canopy){
+        const [l,r,h,d,t,,z,posts]=o.canopy
+        assert(h-t/2>door[4]+.11&&d>z&&z>1&&posts.length)
+        assert(posts.every(v=>v>l+.04&&v<r-.04))
+      }
+    }
     if(o.brickReturn){
       // Continue adjacent masonry into the recessed entry. A return
       // does not establish a new sample or a surveyed exterior wall.
@@ -204,8 +222,15 @@ function trace(row,walls,paint){
       assert(sample&&paint[5][sample[1]][4].every(([,kind])=>kind==='b'))
     }
     if(garage)o.garage=[...horizontal(garage),cm(garage[2]),cm(garage[3]),garage[4]]
-    return [face,[o]]
-  })
+    // Several homes can share a long measured wall and roof. Keep the
+    // traces in street order so each landing has its own clear interval.
+    const group=groups.get(face)??[]
+    if(group.length)assert(o.door&&group.at(-1).door&&o.x>group.at(-1).x)
+    if(viewPairs)assert(viewPairs.length===windows.length)
+    group.push(o)
+    groups.set(face,group)
+  }
+  return [...groups]
 }
 
 for(const [key,ids] of Object.entries(keys)){

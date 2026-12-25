@@ -37,7 +37,7 @@ import {displayWall} from './architecture-display.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,boardOffset,battenWidth,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
-import {measuredSides,sideFinish,setbackFinish,measuredWindows,windowBlocksEntry} from './architecture-street-cladding.js'
+import {measuredSides,sampledTones,panelPaint,sideFinish,setbackFinish,measuredWindows,windowBlocksEntry} from './architecture-street-cladding.js'
 import {composition,surround} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
@@ -836,6 +836,7 @@ function steppedReturn(b,p,low,returns,a,d,left,right,width,trim,index,offset){
 function surveyedResidence(b,m,group,layout,p,lines,low){
   const full=b.level<2,front=layout?.front,survey=group.sections.elevation
   if(survey)p={...p,...survey.finish,skin:group.sections.material,roomSalt:m.id}
+  const capture=group.sections.capture
   const roof=wingRoof(b,group,lines,p.roof,group.sections.material??(p.skin==='roof'?'archIron':p.skin))
   if(!group.stepped)roof.join(b,p.body,(...args)=>steppedReturn(b,p,low,survey?.returns,...args))
   else if(m.r[13]?.length){
@@ -846,18 +847,19 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     chimney(b,m,lines,roof,p)
   }
   rooftopSolar(b,m,roof)
-  const steps=(full||survey)&&layout?stepPlan(b.region,m,layout):null
+  const steps=(full||survey||capture)&&layout?stepPlan(b.region,m,layout):null
   const g=front?b.ground(front.cx,front.cz)-low:0
   const floor=steps?.y??clamp(.327,g+.199,g+.782)
   // The upper returns between adjoining homes and the low links are
   // party walls. Do not infer street windows in them.
   if(group.stepped)steppedWalls(b,p,low,roof,group.sections.storeys?null:front,floor,layout?.near?.road)
-  const house=p,observed=group.stepped&&measuredSides(m)
+  const house=p,observed=group.stepped&&measuredSides(m),samples=sampledTones(m)
   const course=full&&p.material==='siding'?gableCourse(p):null
   const gradeAt=e=>(x,z)=>b.ground(e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z)-low
   for(let index=0;index<lines.length;index++){
     const e=lines[index]
     const p=observed&&sideFinish(observed,e,house)?.wall||house
+    const coat=samples?panelPaint(samples,e,p):p
     const {w,cx,cz,nx,nz,pieces}=e
     const heights=pieces.map(d=>edgeLevel(d,d.tier)-low)
     const eave=Math.min(...heights)
@@ -877,17 +879,17 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     const bottom=Math.min(level-.209,high-.546)
     const rows=!steppedRow&&group.sections.levels===2&&high-level>4.5?2:1
     const party=main?null:partyLevel(e,p.neighbours)
-    const face=survey?.faces[index]
+    const face=capture?.index===index?capture:survey?.faces[index]
     let fitted
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{
       if(face&&party==null){
-        fitted=observedWall(b,p,e,face,layout,main,main?steps:null,band,grade,bottom,high,low,roof)
+        fitted=observedWall(b,coat,e,face,layout,main,main?steps:null,band,grade,bottom,high,low,roof)
         if(fitted)return
       }
       const run=main&&layout.door&&!steps?{...layout,door:null}:layout
       const plan=full?openingPlan(b,e,p,run,grade,level,high,rows,main,street,main?steps:null,party,true):null
       foundation(b,p,band,-w*.5,w*.5,bottom,grade,plan,party==null?high:null)
-      wall(b,e,p,-w*.5,w*.5,bottom,high,street,false,plan?.cuts)
+      wall(b,e,coat,-w*.5,w*.5,bottom,high,street,false,plan?.cuts)
       if(!plan)return
       composition(b,e,p,plan,level,high,rows,street)
       openings(b,e,p,run,plan,grade,high,street)
@@ -900,7 +902,7 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
         const a=d.w*.5
         if(top-high<.41){
           if(group.stepped)cutWall(b,d,p,-a,a,high,top,!b.level,false,[],!!b.level)
-          else b.face(p.material,p.body,[-a,high,0],[a,high,0],[a,top,0],[-a,top,0])
+          else b.face(coat.material,coat.body,[-a,high,0],[a,high,0],[a,top,0],[-a,top,0])
           return
         }
         const grade=gradeAt(d)
@@ -911,7 +913,7 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
         const upstairs=steppedRow?Math.max(high,(top+group.sections.grade[d.tier.index]+.327)*.5):high
         const plan=full&&top-upstairs>(room||steppedRow?1.61:2)&&d.w>=1.35?
           openingPlan(b,d,p,null,grade,upstairs,top,1,false,street,null,party,true):null
-        wall(b,d,p,-a,a,high,top,street,false,plan?.cuts)
+        wall(b,d,coat,-a,a,high,top,street,false,plan?.cuts)
         if(plan){
           openings(b,d,p,null,plan,grade,top,street)
           if(room&&p.modern&&!p.mappedWall&&(!p.eraStyle||p.eraStyle==='recent'))
@@ -919,7 +921,7 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
               surround(b,p,[win],1,-a,top,win.seed)
         }
       }))
-      fascia(b,d,low+top,d.tier,p.body,p.trim,false,false,p.material,null,street?p:null,null,course)
+      fascia(b,d,low+top,d.tier,coat.body,p.trim,false,false,p.material,null,street?coat:null,null,course)
     }
   }
 }
@@ -1001,11 +1003,14 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   if(overhang)soffit(b,p,overhang,roofline.wall)
   let shortEaves
   const water=spoutPlan(p,b.level)
-  const house=p,observed=measuredSides(m)
+  const house=p,observed=measuredSides(m),samples=!p.mappedWall&&sampledTones(m)
   for(let j=0;j<sides.length;j++){
     const rim=sides[j],skin=rim.tier??roofline
     const local=observed&&sideFinish(observed,rim,house)
     const p=local?.wall??house
+    // A colour observation applies only to the outer wall skin. Keep
+    // the original trim, details, openings and inferred cladding type.
+    const coat=samples?panelPaint(samples,rim,p):p
     const over=rim.coverDepth??(p.pavilion?.576:!skin.style?.088:projection)
     const inset=overhang?.parts.has(j)
     const combined=rim===joined?.lower,upper=rim===joined?.upper
@@ -1084,9 +1089,9 @@ export function residence(b,m,outline,lines,low,under,roofColour){
           visible=true
           service=end
           if(drive)foundation(b,p,band,l,r,bottom,grade,end)
-          cutWall(b,e,p,l,r,bottom,height,false,accent,end.cuts,true)
+          cutWall(b,e,coat,l,r,bottom,height,false,accent,end.cuts,true)
           openings(b,e,p,layout,end,grade,height,false)
-        }else reducedWall(b,p,l,r,bottom,height,rows,accent)
+        }else reducedWall(b,coat,l,r,bottom,height,rows,accent)
         return
       }
       const exposed=facade&&!street&&party==null&&!inset&&visibleReturn(b,e,p,layout)
@@ -1103,7 +1108,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       const raked=!b.level&&p.brick&&!accent&&!p.shed&&!local&&!inset&&!combined&&skin.style&&
         (eaves?.cuts??pitchStations(rim,skin,header)).some(t=>
           skin(rim.x+t*(rim.u-rim.x),rim.z+t*(rim.v-rim.z))>low+height+.246)
-      wall(b,e,p,l,r,bottom,height,street,accent,plan?.cuts,raked)
+      wall(b,e,coat,l,r,bottom,height,street,accent,plan?.cuts,raked)
       if(!combined)shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade,
         raked&&finish.material==='archBrick')
       if(!facade)return

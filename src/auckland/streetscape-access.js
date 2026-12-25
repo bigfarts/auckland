@@ -32,6 +32,7 @@ import {frontage} from './architecture-front.js'
 import {stepPlan} from './architecture-steps.js'
 import {survey} from './streetscape-survey.js'
 import {garageAccess} from './architecture-access.js'
+import {identitySite} from './architecture-identity.js'
 import {retailWalk} from './architecture-walk.js'
 import {parkingFront} from './architecture-shop-aisle.js'
 import {courtApron} from './architecture-shop-rows.js'
@@ -1230,6 +1231,9 @@ function apronPlan(region,m){
     if(upper){apronCache.set(m,upper);return upper}
   }
   if(k!==3&&k!==4&&k!==5&&k!==6&&k!==10&&k!==11)return
+  // A remnant nursery frame has exposed soil and volunteer growth,
+  // with no evidence of the continuous floor of a covered shopfront.
+  if(k===11&&identitySite(m.r)?.frame)return
   if(k===3&&attachedCandidate(m.r)&&attachedPlan(region,m))return
   const walk=retailWalk(m,region)
   // The apartment podium at 428 Dominion Road fronts continuous

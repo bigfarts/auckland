@@ -4,6 +4,7 @@
 import {readFileSync,existsSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
+import {fittedTints as wallTints} from '../src/auckland/architecture-band-plan.js'
 import {photographs,additionalWalls} from '../src/survey/photos.js'
 import {decodeEvidence,recordedWalls} from '../src/survey/evidence.js'
 import {unpackSheet} from '../src/auckland/archive.js'
@@ -31,6 +32,12 @@ const observed=new Map([[3728302,1],[3957460,10],[-156254832326,9],[-15625476513
 const references=new Set(photographs.map(q=>q[0]))
 assert.equal(references.size,photographs.length)
 for(const {id,pages} of additionalWalls)if(pages)references.add(id)
+for(const [id,stamp,,,,,,x,z,u,v] of wallTints){
+  const direct=recordedWalls({id,stamp,evidence:{stamp}})
+  assert.deepEqual(direct.lines,[[x/10,z/10,u/10,v/10]])
+  assert.equal(direct.glass.length,({4100454:3,4100423:2,[-157243307433]:3})[id]??0)
+  assert.equal(direct.photo.frames.length,2)
+}
 const visited=new Set()
 for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
   const s=unpackSheet(read('sheets/'+key),false,read('roofs/'+key))

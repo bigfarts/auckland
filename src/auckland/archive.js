@@ -39,6 +39,7 @@ import {civicWing,stationRoof} from './station-plans.js'
 import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
 import {applySilos} from './architecture-silo-plan.js'
+import {applyTanks} from './architecture-tank-plan.js'
 import {reviewed} from './architecture-clearance-data.js'
 import {applyGarageRows} from './architecture-garage-rows.js'
 import {applyReconciliation} from './architecture-reconcile.js'
@@ -249,12 +250,13 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   applyPavilions(i,j,objects)
   applyAirlinks(i,j,objects.b)
   applyIdentities(i,j,objects.b)
-  lowerWings(i,j,objects.b)
+  lowerWings(i,j,objects.b,false,objects.r)
   compactTerraces(i,j,objects.b,!roofData)
   privateSlips(i,j,objects)
   installPassages(i,j,objects)
   openFields(i,j,objects)
   applySilos(i,j,objects.b)
+  applyTanks(i,j,objects.b)
   if(i===1&&j===-2)applyAchilles(objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null

@@ -119,11 +119,46 @@ function support(b,p,o,steps,post){
   if(!b.level)b.box(x,steps.y+.027,d,w+.013,.054,w+.013,shade(p.trim,.61),'metal')
 }
 
+// Vertical infill and trim connect the sashes on adjacent floors.
+// The course pitch is zero for a single flat panel. The upper return
+// of a recessed entry sits behind the public threshold and lintel.
+function connections(b,p,face,o,windows){
+  for(const [l,r,a,c,tone,pitch] of face.links||[]){
+    const L=l+o,R=r+o
+    rectangle(b,L,R,a,c,.019,tone)
+    if(!b.level&&pitch)for(let y=a+pitch;y+pitch<=c+.01;y+=pitch){
+      b.face('paint',tone,[L,y,.048],[R,y,.048],[R,y+pitch,.019],[L,y+pitch,.019])
+      b.box((L+R)*.5,y,.034,R-L,.014,.031,shade(tone,.53))
+    }
+    if(b.level<2)for(const x of [L,R])b.box(x,(a+c)*.5,.046,.059,c-a+.09,.067,p.frame)
+  }
+  for(const [index,height] of face.bars||[]){
+    const {l,r}=windows[index]
+    b.box((l+r)*.5,height,b.level===2?.024:-.062,r-l,.058,.092,p.frame)
+  }
+  if(face.hood){
+    const [l,r,h,depth]=face.hood,x=o+(l+r)*.5,w=r-l
+    const z=depth*.58
+    // Two adjoining shallow slopes meet at the gutter.
+    b.face('paint',p.frame,[o+l,h,.004],[o+r,h,.004],[o+r,h-.065,z],[o+l,h-.065,z])
+    b.face('paint',p.frame,[o+l,h-.065,z],[o+r,h-.065,z],[o+r,h-.031,depth],[o+l,h-.031,depth])
+    b.box(x,h-.049,depth,w+.031,.046,.032,p.frame)
+    for(const t of [o+l+.044,o+r-.044])b.line(t,h-.216,.005,t,h-.07,z,.023,.05,p.frame)
+  }
+  if(face.recess){
+    const [x,w,c,d]=face.recess,a=face.door.head,l=o+x-w*.5,r=l+w
+    reveal(b,p,l,r,a,c,c,-d)
+    b.at(0,0,-d,0,()=>elevation(b,p,l,r,a,()=>c,[],[],p.body))
+    b.box((l+r)*.5,a-.012,.025,w+.063,.069,.13,p.trim)
+  }
+}
+
 // Eaves can change abruptly over one span of wall. Intersect each
 // aperture with all affected pieces, then fit a single continuous frame.
 export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high,low,roof){
-  const o=-e.w*.5,windows=lights(face.lights,o)
+  const o=-e.w*.5,windows=lights(face.estimated?face.lights.concat(face.estimated):face.lights,o)
   const paint={...p,...face.finish}
+  if(face.estimated)paint.roomSalt=p.id
   const entrance=main&&steps&&face.door
   const wing=layout?.wing
   const bay=main?layout.garage:wing?.front.x===e.x&&wing.front.z===e.z?wing.garage:null
@@ -144,6 +179,11 @@ export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high
     leaf={l:steps.x-width*.5,r:steps.x+width*.5,a:steps.y,c:head,d:head}
     cuts.push(leaf)
   }
+  if(face.recess){
+    const [x,w,c]=face.recess,l=o+x-w*.5,r=l+w
+    if(!leaf||leaf.l<l||leaf.r>r)return false
+    cuts.push({l,r,a:leaf.c,c,d:c})
+  }
   const foot=hole?Math.min(bottom,hole.a):bottom
   foundation(b,paint,band,o,-o,foot,grade,{steps,windows,roller:hole,garage},high)
   const station=d=>(d.x-e.x)*e.nz-(d.z-e.z)*e.nx+o
@@ -160,6 +200,7 @@ export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high
     if(h>foot)b.box(x,(foot+h)*.5,.034,.084,h-foot,.059,paint.trim)
   }
   for(const q of windows)withSeed(hash(q.l,q.a,p.id),()=>bandLight(b,paint,q))
+  if(face.links||face.recess)connections(b,paint,face,o,windows)
   if(entrance){
     landingBase(b,paint,steps,grade)
     doorPanel(b,paint,leaf,face.door)

@@ -321,6 +321,38 @@ clumps are estimates. `vegetation-photo-beds.mjs` checks both walking
 levels, including clearance of the transformed leaves and trunks
 against the fence and roof at all three mesh resolutions.
 
+### Independent gates on shared walls
+
+The [first four gates](https://kartaview.org/details/3587601/13) on 4100603
+and [the two central gates](https://kartaview.org/details/3587601/17) of
+4100607 are visible in the KartaView sequence dated 6 October 2020.
+The [last gate](https://kartaview.org/details/3587601/16) on 4100607
+sits about two metres to one side of its door. The camera can follow
+the path through the gate and turn right before the door. A straight
+extension of the doorway would cross the fixed screen. The interior
+turn, paving finish, board spacing, hinges and opening motion are
+estimates. Neither the imagery nor the scan establishes a right of
+public access. The leaves open only in the simulation.
+
+The 2024 laser returns in BB32_0632 and Auckland Council aerial
+BB32_1000_0632 from 2024–25 show dark courts, pale dividers, the
+paved breaks in the two clipped rows, and continuous planting in front
+of the screens. Tall street trees overhang some of these breaks.
+Across the eight clipped runs, 462 returns between 40 cm and 2.35 m
+above nearby ground give 80th percentiles of 1.46–1.63 m. The hedge
+height controls are within 15 cm of those values. Clearance tests
+use the vertices of the planted hedge at each walking distance.
+They allow the hedge to end before a wider lane.
+
+Each of the eight short corridors outside the gates has 10 to 12
+classified ground points and no raised points in that height range.
+Between six and ten points per approach are consistent with the
+two short side screens. Adjacent gates can share a pier.
+The gates can be closed in both surveys. The side runs, openings
+and estimated motion are checked separately. All eight approaches
+are tied to the registered building stamp and the order and position
+of its individual doors.
+
 ## Replay
 
 Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
@@ -342,6 +374,9 @@ node test/vegetation-palms.mjs
 node test/vegetation-photo-beds.mjs
 node test/street-portals.mjs
 node test/street-hedges.mjs
+node test/row-yards.mjs
+node test/row-yards.mjs --controls > /tmp/auckland-rows.json
+python3 scripts/auckland/yard-survey.py --hedges /tmp/auckland-rows.json "$LAS/BB32_0632.laz"
 node test/street-hedges.mjs --controls > /tmp/auckland-hedges.json
 python3 scripts/auckland/yard-survey.py --hedges /tmp/auckland-hedges.json "$LAS/BB32_0630.laz"
 ```

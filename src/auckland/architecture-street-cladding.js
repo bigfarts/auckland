@@ -5,7 +5,8 @@ import {structureStamp} from './architecture-plan-stamp.js'
 import {elevatedPages} from './architecture-upper-data.js'
 import {steppedRows} from './architecture-stepped-plan.js'
 import {steppedFaces} from './architecture-wing-math.js'
-import {observedFaces} from './architecture-band-plan.js'
+import {observedFaces,fittedTints} from './architecture-band-plan.js'
+import {fittedPages} from './architecture-tint-volumes-data.js'
 
 const byHouse=new Map(),byCell=new Map()
 function paint(kind,body,mm){
@@ -61,6 +62,34 @@ for(const [id,stamp,i,j,salt,raw] of observedFaces){
     if(sides.length>1)for(const {x,z,u,v} of sides)parts.push({x,z,u,v,tone:q.tone})
   }
   byCell.get(key).push({salt,walls,parts,x:a*1200+600,z:b*1200+600})
+}
+
+// A colour alone must not mark a measured opening or material. Keep
+// these rows out of measuredSides(), including its use in access plans.
+const tints=new Map()
+for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone] of fittedTints){
+  if(byHouse.has(id))continue
+  const walls=[{x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone}]
+  tints.set(id,{stamp,i,j,kind,height,walls})
+  const key=i*65536+j
+  if(!byCell.has(key))byCell.set(key,[])
+  const page=fittedPages[Math.floor(i/20)+'_'+Math.floor(j/20)]
+  const plan=page?.plans.find(q=>q.id===id&&q.stamp===stamp)
+  const parts=plan?steppedFaces(plan.sections,walls[0]).map(({x,z,u,v})=>({x,z,u,v,tone})):[]
+  byCell.get(key).push({salt,walls,parts,tintOnly:true,
+    x:Math.floor(i/20)*1200+600,z:Math.floor(j/20)*1200+600})
+}
+
+export function sampledTones(m){
+  const q=tints.get(m.id)
+  if(q&&q.kind===m.r[6]&&q.height===m.r[3]&&q.i===Math.floor(m.x/60)&&q.j===Math.floor(m.z/60)&&
+     structureStamp(m.r)===q.stamp)return q.walls
+}
+
+export function panelPaint(samples,e,p){
+  const line=e.surveyEdge??e
+  const q=face(samples,line.x,line.z,line.u,line.v,.002)
+  return q?{...p,body:q.tone,accent:q.tone}:p
 }
 
 // Keep a photographed display window, its doors and the court under
@@ -238,7 +267,7 @@ export function photoSegment(raw){
 // Legacy panoramas use absolute floats. AKV2 positions are signed 1/32 m
 // from the sheet centre. Verify the tenant in the owner cell and both end
 // points of a domestic quad before replacing its single distant tone.
-export function measuredShell(city,k,salt){
+export function measuredShell(city,k,salt,includeTints=false){
   const j=k>>1
   const rows=byCell.get(city.owner[j]*65536+city.owner[j+1])
   if(!rows)return
@@ -246,7 +275,7 @@ export function measuredShell(city,k,salt){
   if(!p||t+5>=p.length)return
   const packed=p instanceof Int16Array
   for(const row of rows){
-    if(row.salt!==salt)continue
+    if(row.salt!==salt||row.tintOnly&&!includeTints)continue
     const x=packed?row.x+p[t]/32:p[t],z=packed?row.z+p[t+2]/32:p[t+2]
     const u=packed?row.x+p[t+3]/32:p[t+3],v=packed?row.z+p[t+5]/32:p[t+5]
     const q=face(row.walls,x,z,u,v,packed?.018:.002)??face(row.parts,x,z,u,v,packed?.016:.002)

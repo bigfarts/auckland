@@ -86,7 +86,7 @@ export function streetPaint(city){
     // brick wall. Photographed panels take priority over whole-house tags.
     const mapped=mappedPanel(city,k,salt)
     if(code===146&&mapped?.tone==null)continue
-    const observed=measuredShell(city,k,salt)
+    const observed=measuredShell(city,k,salt,!mapped)
     const form=observed==null&&code!==146&&mapped?.form!=null?mapped.form:code-128
     const body=(colour[k]<<16)|(colour[k+1]<<8)|colour[k+2]
     const tint=observed??mapped?.tone??paintAt(owner[j],owner[j+1],body,salt,form)

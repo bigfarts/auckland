@@ -22,6 +22,7 @@ import {fieldPlans} from '../src/auckland/architecture-field-data.js'
 import {streetPlans} from '../src/auckland/architecture-street-openings.js'
 import {pavingPlans} from '../src/auckland/architecture-paving-data.js'
 import {lanePlans} from '../src/auckland/architecture-lane-data.js'
+import {pathCrownPlans} from '../src/auckland/architecture-path-crown-data.js'
 import {crownPlans} from '../src/auckland/architecture-crown-data.js'
 import {accessPlans} from '../src/auckland/architecture-access-data.js'
 import {retiredPlans} from '../src/auckland/architecture-overlap-data.js'
@@ -103,7 +104,7 @@ for(const [key,ids] of Object.entries(reviewed)){
   const trees=Object.entries(crownPlans[key]||{}).map(([id,[stamp]])=>[Number(id),stamp])
   const nested=[...retiredPlans[key]||[],...accessPlans[key]||[],...lanePlans[key]||[],...pavingPlans[key]||[],...groundPlans[key]||[],...plazaPlans[key]||[],
     ...estatePlans[key]||[],...streetPlans[key]||[],...victoriaPlans[key]||[],...fieldPlans[key]||[],...infieldPlans[key]||[],
-    ...commonsPlans[key]||[],...venuePlans[key]||[],...trees,...formerSites(i,j)]
+    ...commonsPlans[key]||[],...venuePlans[key]||[],...pathCrownPlans[key]||[],...trees,...formerSites(i,j)]
   const retired=new Map([...prior,...nested].map(q=>[q[0],q[1]]))
   assert.equal(retired.size,prior.length+nested.length,'Duplicate removal '+key)
   overlaps+=nested.length

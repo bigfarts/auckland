@@ -13,7 +13,8 @@ import {sectionData} from '../../src/auckland/architecture-section-data.js'
 import {corners} from '../../src/auckland/architecture-rings.js'
 import {identityPages} from '../../src/auckland/architecture-identity-data.js'
 import {shopWalls} from '../../src/auckland/architecture-retail-dimensions.js'
-import {observedFaces} from '../../src/auckland/architecture-band-plan.js'
+import {observedFaces,fittedTints} from '../../src/auckland/architecture-band-plan.js'
+import {fittedPages} from '../../src/auckland/architecture-tint-volumes-data.js'
 import {bandPages as verandas} from '../../src/auckland/architecture-veranda-data.js'
 
 const read=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
@@ -68,6 +69,20 @@ const rows=observedFaces.map(([id,stamp])=>{
 // side of a shop. Use the walking inset and measured wing depth so an
 // awning never acquires the windows behind it.
 const extras=[]
+// A confirmed finish establishes the direction of one observed wall.
+// Only explicit openings from the graduated wall enter the photo count.
+const fitted=new Map(Object.values(fittedPages).flatMap(page=>page.plans.map(q=>[q.id,q])))
+for(const [key,site] of Object.entries(read('wall-tints').sequences)){
+  const {sequence,date}=sequences[key]
+  for(const panel of site.walls){
+    const [id,stamp,,,,,,x,z,u,v]=fittedTints.find(q=>q[0]===panel[0]),[a,b]=panel[12]
+    const plan=fitted.get(id)
+    const lights=plan?.stamp===stamp?plan.sections.capture.lights:[]
+    const slots=lights.map(([l,r])=>[Math.round(l*100),Math.round(r*100)])
+    extras.push({id,stamp,segments:[[x/10,z/10,u/10,v/10,slots]]})
+    rows.push([id,stamp,sequence,date,a,b])
+  }
+}
 const datedShops=new Map([
   [3977988,[3673537,'2017-11-09',29,30]],
   [3967222,[3315569,'2020-12-04',51,63]],

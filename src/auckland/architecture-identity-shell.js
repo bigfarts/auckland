@@ -7,6 +7,7 @@ import {podiumShell} from './architecture-podium-shell.js'
 import {corners,edges} from './roofs.js'
 import {rooftop} from './architecture-rooftop.js'
 import {coverDetails} from './architecture-retail-elevations.js'
+import {openFrame} from './architecture-open-frame.js'
 import {walkSupports} from './architecture-covered-walk.js'
 
 // Split a narrow canopy at a surveyed change of level. Clipping before
@@ -66,6 +67,7 @@ export function identityShell(b,m,outline,lines){
   }
   const site=identitySite(m.r)
   if(!site||!site.base&&site.kind!==11)return false
+  if(site.frame)return openFrame(b,site)
   outline??=corners(m.r[1],m.s)
   if(site.step){
     stepCover(b,site,outline,site.step)

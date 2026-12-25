@@ -6,6 +6,7 @@ import {plazaPlans,plazaUses} from './architecture-plaza-data.js'
 import {estatePlans} from './architecture-estate-data.js'
 import {infieldPlans,infieldContext} from './architecture-infield-data.js'
 import {vicinityStamp} from './architecture-passage-stamp.js'
+import {restorePathCrowns} from './architecture-path-crowns.js'
 import {openVictoria} from './architecture-victoria.js'
 import {venuePlans} from './architecture-venue-data.js'
 import {commonsPlans} from './architecture-commons-data.js'
@@ -45,6 +46,7 @@ export function openGround(i,j,objects){
 export function openFields(i,j,objects){
   const key=i+'_'+j
   open(objects,fieldPlans[key])
+  restorePathCrowns(key,objects.b,objects)
   if(i===1&&j===-1)openVictoria(objects)
   openInfields(objects,key)
   openMapped(objects,commonsPlans[key],true)

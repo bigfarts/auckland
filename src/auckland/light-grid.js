@@ -159,6 +159,8 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
       continue
     }
     const awning=kind===11&&identitySite(r)
+    // Sparse rafters cast their own shadows, with clear sky between them.
+    if(awning?.frame)continue
     if(awning?.slope||awning?.vault){
       polygon(s.x,s.z,.1,[path],index=>{
         const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step

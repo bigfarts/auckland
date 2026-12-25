@@ -1,5 +1,5 @@
 import {commuterData} from './auckland/commuters.js'
-import {connect,openSurvey,startMeshers} from './auckland/walk.js'
+import {connect,openSurvey,startMeshers,startDistrict} from './auckland/walk.js'
 import {cityMaterials} from './auckland/materials.js'
 import {loadTreeForks} from './auckland/vegetation-callus.js'
 import {homeFurnishings} from './auckland/architecture-interiors.js'
@@ -35,18 +35,23 @@ async function main(){
   const gpu=await backend(canvas,opts,quality)
   const view=rendererFor(canvas,quality,gpu)
   const meshers=startMeshers(quality)
+  const opening=new AbortController()
   try{
-    await loadView(view,survey,meshers)
+    const district=survey.then(archive=>startDistrict(archive,quality,opts,meshers,opening.signal))
+    await loadView(view,district)
   }finally{
-    if(!view.region)for(const worker of meshers)worker?.terminate()
+    if(!view.region){
+      opening.abort()
+      for(const worker of meshers)worker?.terminate()
+    }
   }
 }
-async function loadView(view,survey,meshers){
-  const [mat,vehicles,archive,furnishings]=await Promise.all([
+async function loadView(view,district){
+  const [mat,vehicles,stream,furnishings]=await Promise.all([
     materials(view.scene,quality,n=>progress(Math.min(n,28)),opts.get('relief')!=='0'),
-    commuterData(),survey,homeFurnishings(),loadTreeForks()
+    commuterData(),district,homeFurnishings(),loadTreeForks()
   ])
-  if(!archive){
+  if(!stream){
     interrupted(location.protocol==='file:'?'Keep the Auckland-data folder beside Auckland.html.':'Unable to reach the survey. Check your connection.',true)
     return
   }
@@ -57,7 +62,7 @@ async function loadView(view,survey,meshers){
   catalogue.vehicles=vehicles
   progress(34,'Preparing the streets…')
   view.startAtmosphere(opts)
-  const start=await connect(view,catalogue,quality,archive,progress,opts,meshers)
+  const start=await connect(view,catalogue,stream,progress,opts)
   if(view.compiling){
     mark('geometry')
     await view.compiling

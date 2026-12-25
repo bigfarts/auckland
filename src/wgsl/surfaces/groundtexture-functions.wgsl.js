@@ -764,6 +764,29 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
             var court2 = weatheredChip(xz, uv7, chip3, fracture, 1f, 0f, 0f, 0f);
             sealedTar = smoothstep(0.82f, 0.98f, ids.z);
             let walk = (1f - smoothstep(0.012f, 0.049f, abs(label - 0.84706f))) * smoothstep(0.94f, 0.99f, ids.z);
+            // A service court ages in broad patches. Its sealed surface has
+            // neither the striping nor the wheel rut mask of a traffic lane.
+            // Limit this finish to G237 B255. The path and painted edges
+            // keep their own material and the deck paint is still laid last.
+            let lot = sealedTar * (1f - smoothstep(0.006f, 0.038f, abs(label - 237f / 255f)))
+                * (1f - smoothstep(0.002f, 0.041f, ids.x));
+            if (lot > 0.001f) {
+                let imprint = surfaceImprint(xz, groundDx, groundDy, false, lot).g;
+                let groundPixel = sqrt(abs(groundDx.x * groundDy.y - groundDx.y * groundDy.x));
+                let near = 1f - smoothstep(0.061f, 0.26f, groundPixel);
+                let subgrade = flecks(mat2x2f(0.137f, 0.079f, -0.051f, 0.089f) * xz + vec2f(0.093f * soil2));
+                let exposed = smoothstep(0.216f, 0.787f, 0.47f * subgrade + 0.66f * sealAge + 0.174f * (soil2 - 0.61f));
+                let pore = (roadPits - 0.47f) * (1f - smoothstep(0.006f, 0.043f, groundPixel));
+                let dirt = smoothstep(0.778f, 1.093f, soil2 + 0.119f * crack) * (0.29f + 0.71f * subgrade);
+                let ageTone = (exposed - 0.49f) * 0.365f + 0.116f * (soil2 - 0.66f)
+                    - 0.091f * pore - 0.116f * dirt;
+                let scale = clamp(imprint + lot * near * ageTone, 0.56f, 1.52f);
+                court2 *= scale * mix(vec3f(1f), vec3f(1.052f, 0.982f, 0.851f), vec3(dirt * lot * near));
+                // Compact, darker binder scatters less than oxidised stone.
+                landRoughness = clamp(landRoughness + lot * near * (0.147f * exposed - 0.103f
+                    + 0.055f * pore + 0.074f * (imprint - 1f)), 0.657f, 0.985f);
+                landSlope *= 1f + lot * near * (0.33f * exposed + 0.098f);
+            }
             court2 *= mix(vec3f(1f), vec3f(0.561f, 0.583f, 0.608f), vec3(walk));
             slab2 = mix(slab2, court2, vec3(sealedTar * mix(0.883f, 1f, walk)));
         }

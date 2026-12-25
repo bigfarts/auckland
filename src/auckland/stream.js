@@ -132,8 +132,8 @@ function prepareStreetMaps(renderer,m){
   return ()=>maps.clear()
 }
 
-// Load the street modules alongside textures and terrain. No jobs are
-// posted until the stream is ready. A failed import leaves an empty
+// Load the street modules alongside textures and terrain. Wait for the
+// survey before posting jobs. A failed import leaves an empty
 // slot for the same one retry as a failure after the stream starts.
 export function startMeshers(quality){
   const workers=[]
@@ -150,14 +150,42 @@ export function startMeshers(quality){
 }
 
 export class Stream{
-  constructor(view,mat,quality,archive,source,opts,meshers){
-    this.view=view;this.mat=mat;this.quality=quality;this.archive=archive
-    // The road packets are immutable. Start preparing their spatial
-    // indices in the workers while the walking thread builds its own.
+  constructor(quality,archive,meshers){
+    this.quality=quality;this.archive=archive
+    this.world=new Region(archive.tiles)
+    this.serial=0
+    this.nextShadow=0
+    this.lastPlace=null
+    this.groups=new Map()
+    this.obstacles=new Map()
+    this.gardenSteps=new GardenSteps()
+    this.stats={jobs:0,meshing:0,compile:0}
+    this.wanted=new Map()
+    this.pending=new Map()
+    this.ready=[]
+    this.queue=[]
+    this.id=0
+    this.worldChanged=false
+    this.lastX=Infinity;this.lastZ=Infinity
+    this.aheadX=this.aheadZ=0
+    this.airborne=false
+    this.flyHeight=0
+    this.travel=0
     this.workers=meshers
     for(let j=0;j<meshers.length;j++)meshers[j]=this.startWorker(j,meshers[j])
+    this.channels=[...this.workers]
+    this.insert=s=>{for(const w of this.channels)this.sendSheet(w,s)}
+    for(const s of archive.tiles.values())this.insert(s)
+    archive.listeners.add(this.insert)
+  }
+  prime(x,z,ridge){
+    this.first={x,z,ridge}
+    this.planJobs(x,z,290,ridge)
+  }
+  attach(view,mat,opts){
+    const {quality,archive}=this
+    this.view=view;this.mat=mat
     this.stationBoards=new StationDisplays(this)
-    this.world=new Region(archive.tiles)
     this.world.transport=archive.transport&&new Transport(archive.transport)
     this.world.motorways=new Freeways(archive.freeways)
     this.world.motorways.journeys=archive.journeys
@@ -171,7 +199,7 @@ export class Stream{
     rainMaterials(mat)
     this.paint=detailSurface(mat)
     this.patch=null
-    const traffic=this.traffic=new Commuters(view,mat,source,this.world,quality,opts)
+    const traffic=this.traffic=new Commuters(view,mat,mat.vehicles,this.world,quality,opts)
     const trains=this.trains=traffic.trains=new Trains(this,opts)
     view.vehicles=(dt,film)=>{
       trains.frame(dt,film)
@@ -194,29 +222,11 @@ export class Stream{
     mat.flightSun=this.horizon.outlook.sun.uniforms
     this.toLocal=toVilla
     this.toRegion=toRegion
-    this.serial=0
-    this.nextShadow=0
-    this.lastPlace=null
-    this.groups=new Map()
-    this.obstacles=new Map()
-    this.gardenSteps=new GardenSteps()
-    this.stats={jobs:0,meshing:0,compile:0}
-    this.wanted=new Map()
-    this.pending=new Map()
-    this.ready=[]
-    this.queue=[]
-    this.id=0
-    this.worldChanged=false
-    this.lastX=Infinity;this.lastZ=Infinity
-    this.aheadX=this.aheadZ=0
-    this.airborne=false
-    this.flyHeight=0
     this.finishMaps=prepareStreetMaps(view.renderer,mat)
-    this.channels=[...this.workers]
-    if(this.light.worker)this.channels.push(this.light.worker)
-    this.insert=s=>{for(const w of this.channels)this.sendSheet(w,s)}
-    archive.listeners.add(this.insert)
-    for(const s of archive.tiles.values())this.insert(s)
+    if(this.light.worker){
+      this.channels.push(this.light.worker)
+      for(const s of archive.tiles.values())this.sendSheet(this.light.worker,s)
+    }
   }
   sendSheet(w,s){
     const raw=new Uint8Array(s.heights.buffer).slice()
@@ -224,12 +234,13 @@ export class Stream{
     const send=[raw.buffer]
     if(roofData)send.push(roofData.buffer)
     if(gradeData)send.push(gradeData.buffer)
-    const pasture=w===this.light.worker?null:s.pasture?.slice()
+    const light=w===this.light?.worker
+    const pasture=light?null:s.pasture?.slice()
     if(pasture)send.push(pasture.buffer)
-    const parcels=w===this.light.worker?null:s.parcels?.slice()
+    const parcels=light?null:s.parcels?.slice()
     if(parcels)send.push(parcels.buffer)
-    const reefs=w===this.light.worker?null:s.reefs
-    const ledges=w===this.light.worker?null:s.ledges
+    const reefs=light?null:s.reefs
+    const ledges=light?null:s.ledges
     w.postMessage({task:'insert',raw,roofData,gradeData,pasture,parcels,reefs,ledges},send)
   }
   startWorker(index,early){
@@ -322,6 +333,15 @@ export class Stream{
       const a=x+i*62,c=z+j*62
       if(this.world.terrain(a,c)<.38){this.seaNearby=true;break}
     }
+    const first=this.first
+    this.first=null
+    if(first&&first.x===x&&first.z===z&&first.ridge===this.horizon.ridge&&range===290)this.send()
+    else this.planJobs(x,z,range,this.horizon.ridge)
+    // Let the survey workers start the nearest blocks before building
+    // the bridge's first set of spans on the main thread.
+    this.harbour(x,z)
+  }
+  planJobs(x,z,range,ridge){
     const needs=[],wanted=new Map()
     // Keep the surrounding circle intact, while moving higher resolutions
     // a short way ahead along the direction of travel. Turning or releasing
@@ -350,8 +370,8 @@ export class Stream{
           needs.push(item)
         }
     }
-    if(this.horizon.ridge){
-      const size=240,r=this.horizon.ridge+188
+    if(ridge){
+      const size=240,r=ridge+188
       for(let i=Math.floor((x-r)/size);i<=Math.floor((x+r)/size);i++)
         for(let j=Math.floor((z-r)/size);j<=Math.floor((z+r)/size);j++){
           const u=(i+.5)*size,v=(j+.5)*size
@@ -373,13 +393,13 @@ export class Stream{
     }
     this.queue=needs.sort((a,b)=>(a.d-(a.task==='ground'?59:0))-(b.d-(b.task==='ground'?59:0)))
     this.send()
-    // Let the survey workers start the nearest blocks before building
-    // the bridge's first set of spans on the main thread.
-    this.harbour(x,z)
   }
   send(active){
+    // The queue includes completed replies until add() consumes them.
+    // Bound held geometry while the remaining images or berths load.
+    const limit=this.first?3*this.workers.length:Infinity
     for(const worker of this.workers){
-      if(worker.job||!this.queue.length)continue
+      if(worker.job||!this.queue.length||this.pending.size>=limit)continue
       const item=this.queue.shift()
       worker.job=item;this.pending.set(item.key,item)
       worker.postMessage(item)
@@ -389,7 +409,7 @@ export class Stream{
     // successor in its FIFO, only after the first reply (so retries
     // still replay a single job). Leave the tail free for idle workers.
     // During movement a turn can change the priority at any time.
-    if(active&&!this.view.region&&this.queue.length>this.workers.length){
+    if(active&&!this.view?.region&&this.queue.length>this.workers.length&&this.pending.size<limit){
       const item=this.queue.shift()
       active.following=item;this.pending.set(item.key,item)
       active.postMessage(item)
