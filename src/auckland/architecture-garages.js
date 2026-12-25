@@ -1,7 +1,7 @@
 // Steel sectional leaves, tilt panels and weathered timber garage doors.
 // The front plane and sill stay on the surveyed apron regardless of style.
 // Section and rib profiles follow common New Zealand residential hardware.
-import {shade,clamp} from '../mesh.js'
+import {V,shade,clamp} from '../mesh.js'
 import {finishedFace,oak,alloy,cedar,ribbed} from './architecture-joinery-finish.js'
 import {roomCoordinates} from './architecture-rooms.js'
 import {bead,lining} from './architecture-panelling.js'
@@ -14,18 +14,56 @@ function line(b,l,r,a,h,z,colour){
   b.face('paint',colour,[l,a,z],[r,a,z],[r,a+h,z],[l,a+h,z])
 }
 
-// Shallow pressings sit inside the fold lines of a steel section.
-function pressing(b,l,r,a,c,tint){
-  const width=Math.min(.046,(c-a)*.222)
-  const outside=[[l,a,.164],[r,a,.164],[r,c,.164],[l,c,.164]]
+// Each door is one continuous finish field. Pack its number of boards
+// and sections above the existing style and salt. The joinery shader
+// uses the same coordinates through a pressing and across every fold.
+// A timber section spans three horizontal boards. Upright boards run
+// uninterrupted from the bottom rail to the head.
+function leafSurface(b,type,salt,left,right,base,height,rows){
+  const width=right-left
+  const columns=clamp(Math.round(width/(type===oak?.126:.151)),1,64)
+  const sx=columns*.151/width,sy=rows*.453/height
+  const u=16*(type+8*columns)+.25-left*sx
+  const v=8*((salt&63)+64*rows)+.25-base*sy
+  return (colour,a,c,d,e,ao,normals)=>{
+    const uv=[u+a[0]*sx,v+a[1]*sy,u+c[0]*sx,v+c[1]*sy,
+              u+d[0]*sx,v+d[1]*sy,u+e[0]*sx,v+e[1]*sy]
+    b.face('joinery',colour,a,c,d,e,uv,ao,normals)
+  }
+}
+
+// A shallow steel pressing rolls into the flat through the shoulder.
+// Keep one bevel per side. The changing slope across it softens the
+// highlight without tessellating every panel.
+const shoulders=[[0,-1],[1,0],[0,1],[-1,0]].map(([x,y])=>{
+  const outer=V(x*.638,y*.638,1).normalize(),inner=V(x*.184,y*.184,1).normalize()
+  return [outer,outer,inner,inner]
+})
+function pressing(surface,l,r,a,c,tint){
+  const width=Math.min(.045,(c-a)*.211)
+  const outside=[[l,a,.162],[r,a,.162],[r,c,.162],[l,c,.162]]
   l+=width;r-=width;a+=width;c-=width
-  const inside=[[l,a,.193],[r,a,.193],[r,c,.193],[l,c,.193]]
-  const q=shade(tint,1.041)
+  const inside=[[l,a,.181],[r,a,.181],[r,c,.181],[l,c,.181]]
   for(let i=0;i<4;i++){
     const j=(i+1)%4
-    b.face('paint',tint,outside[i],outside[j],inside[j],inside[i],null,[.627,.627,.96,.96])
+    surface(tint,outside[i],outside[j],inside[j],inside[i],[.734,.734,.986,.986],shoulders[i])
   }
-  b.face('paint',q,...inside)
+  surface(tint,...inside,[.949,.949,.993,.993])
+}
+
+// The pull fastens to a single section. A pressed panel has a narrow
+// flat margin just above its lower fold. Keep both fixings on that flat.
+function grip(b,x,y){
+  const l=x-.076,r=x+.076
+  const a=y-.018,c=y+.019
+  bead(b,l-.008,r+.008,a-.002,c+.003,.161,.178,stop)
+  const edge=0x838780
+  b.face('metal',edge,[l,c-.014,.216],[r,c-.014,.216],[r,c,.178],[l,c,.178])
+  b.face('metal',edge,[l,c-.022,.216],[r,c-.022,.216],[r,c-.014,.216],[l,c-.014,.216])
+  b.face('metal',edge,[l,a,.178],[r,a,.178],[r,c-.022,.216],[l,c-.022,.216],
+    null,[.328,.328,.731,.731])
+  b.face('metal',edge,[l,a,.178],[l,c-.022,.216],[l,c-.014,.216],[l,c,.178])
+  b.face('metal',edge,[r,c,.178],[r,c-.014,.216],[r,c-.022,.216],[r,a,.178])
 }
 
 function clerestory(b,p,x,base,w,h,tint){
@@ -66,40 +104,37 @@ export function garageLeaf(b,p,x,base,w,h,original,sectional=false){
     if(tilt)for(let u=left+.152;u<right;u+=.152)line(b,u,u+.016,base,h,.166,shade(coating,.631))
     return
   }
+  const rows=n>1?n:clamp(Math.round(h/.472),3,7)
+  const surface=leafSurface(b,type,p.salt,left,right,base,h,rows)
   for(let j=0;j<n;j++){
-    const a=base+j*pitch+.011,c=base+(j+1)*pitch-.009
+    const lite=windows&&j===n-1
+    const a=base+j*pitch+(lite?.011:.007),c=base+(j+1)*pitch-(lite?.009:.006)
     const colour=n===1?coating:shade(coating,.949+.018*((p.salt+j*2)%5))
-    finishedFace(b,left,right,a,c,.162,colour,type,p.salt,x,base)
+    surface(colour,[left,a,.162],[right,a,.162],[right,c,.162],[left,c,.162],
+      [.893,.893,.993,.993])
     // Both sides of a folded steel seam catch light. Keep a real
     // shadow gap and the flexible black weather seal behind each fold.
-    b.face('paint',coating,[left,c,.162],[right,c,.162],[right,c+.009,.121],[left,c+.009,.121],
-      null,[1,1,.413,.413])
-    b.face('paint',coating,[left,a-.011,.121],[right,a-.011,.121],[right,a,.162],[left,a,.162],
-      null,[.252,.252,.417,.417])
-    if(windows&&j===n-1){
+    b.face('paint',colour,[left,c,.162],[right,c,.162],[right,c+.005,.147],[left,c+.005,.147],
+      null,[1,1,.514,.514])
+    b.face('paint',colour,[left,a-.006,.147],[right,a-.006,.147],[right,a,.162],[left,a,.162],
+      null,[.236,.236,.467,.467])
+    if(lite){
       clerestory(b,p,x,a,w,c-a,shade(coating,1.149))
     }else if(embossed){
       const m=clamp(Math.round(w/.718),3,8),step=(right-left-.071)/m
       for(let k=0;k<m;k++){
         const l=left+.035+k*step
-        pressing(b,l+.026,l+step-.026,a+.045,c-.045,colour)
+        pressing(surface,l+.029,l+step-.029,a+.055,c-.046,colour)
       }
     }else if(tilt){
-      const m=Math.ceil((right-left)/.126)
-      for(let k=1;k<m;k++){
-        const u=left+k*(right-left)/m
-        line(b,u-.004,u+.004,a,c-a,.168,shade(colour,.41))
-      }
       for(const u of [left+.054,right-.054])bead(b,u-.032,u+.032,a,c,.163,.189,colour)
-    }else if(!roller&&key%3===2){
+    }else if(!roller&&!slatted&&key%3===2){
       line(b,left,right,(a+c)*.5,.014,.165,shade(colour,.531))
       line(b,left,right,(a+c)*.5-.007,.007,.166,shade(colour,1.219))
     }
   }
   if(!p.modern||p.salt%3!==0){
-    const y=base+(embossed?pitch*2:.847)
-    bead(b,x-.091,x+.091,y-.029,y+.034,.156,.209,stop)
-    b.box(x,y,.223,.159,.019,.034,0x777a75,'metal')
+    grip(b,x,base+(embossed?pitch*2+.034:n>1?pitch*1.72:.847))
   }
 }
 // Powder-coated hinged utility door for a shed with no vehicle access.

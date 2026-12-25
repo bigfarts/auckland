@@ -1118,10 +1118,17 @@ ${Shading.clearcoat}
     var reflectedLight: ReflectedLight;
     let totalEmissiveRadiance = scene.emissive;
     diffuseColor *= fragmentIn.vColor;
-    let jnType = floor(fragmentIn.joineryUv / vec2f(16f, 8f));
-    let jnP = fragmentIn.joineryUv - jnType * vec2f(16f, 8f);
+    let jnKey = floor(fragmentIn.joineryUv / vec2f(16f, 8f));
+    // Garage leaves carry a board count and a section count in the
+    // upper bits of the same chart. Other joinery keeps its metric UV.
+    let vehicleDoor = jnKey.x >= 8f && jnKey.y >= 64f;
+    let counts = floor(jnKey / vec2f(8f, 64f));
+    let jnType = select(jnKey, jnKey - counts * vec2f(8f, 64f), vehicleDoor);
+    let jnP = fragmentIn.joineryUv - jnKey * vec2f(16f, 8f) - vec2f(select(0f, 0.25f, vehicleDoor));
     let jnSalt = jnType.y * 0.2161f;
-    let jnPixel = max(0.0001f, length(fwidth(jnP)) * 0.707f);
+    let jnWidth = fwidth(jnP);
+    let jnPixel = max(0.0001f, length(jnWidth) * 0.707f);
+    var jnSlope = vec2f(0f);
     let jnFine = 1f - smoothstep(0.0021f, 0.013f, jnPixel);
     var jnMetal = 0.012f;
     let jnAge = jnGrain(jnP * vec2f(4.87f, 2.65f) + vec2(jnSalt));
@@ -1162,8 +1169,10 @@ ${Shading.clearcoat}
                 let band2 = fract(t);
                 let seam = 1f - smoothstep(0.017f, 0.083f, abs(band2 - 0.133f));
                 let lip = 1f - smoothstep(0.041f, 0.188f, abs(band2 - 0.287f));
-                jnTint = 0.978f + 0.167f * lip - 0.436f * seam + 0.084f * (jnAge - 0.5f);
-                jnGloss = 0.473f + 0.101f * seam;
+                let visible = select(1f, 1f - smoothstep(0.013f, 0.061f, jnWidth.y), vehicleDoor);
+                jnTint = 0.978f + visible * (0.167f * lip - 0.436f * seam) + 0.084f * (jnAge - 0.5f);
+                jnGloss = 0.473f + 0.101f * seam * visible;
+                jnSlope.y = visible * (lip * (band2 - 0.287f) * 3.26f - seam * 0.17f);
                 jnMetal = 0.117f;
             } else {
                 let coated = jnType.x == 2f;
@@ -1177,11 +1186,42 @@ ${Shading.clearcoat}
             }
         }
     }
+    var normal = normalize(fragmentIn.vNormal);
+    let nonPerturbedNormal = normal;
+    if (vehicleDoor) {
+        // Follow the reveals in local door space. A faint splash at
+        // the foot dulls the coating and collects in the two corners.
+        let span = counts * vec2f(0.151f, 0.453f);
+        let side = min(jnP.x, span.x - jnP.x);
+        let jamb = 1f - smoothstep(0f, 0.137f, side);
+        let hood = 1f - smoothstep(0f, 0.184f, span.y - jnP.y);
+        let base = 1f - smoothstep(0.062f, 0.432f, jnP.y);
+        let run = jnGrain(jnP * vec2f(36.47f, 1.371f) + vec2(jnSalt));
+        let dirt = base * (0.162f + 0.462f * jnAge + 0.263f * run + 0.168f * jamb);
+        jnTint *= (1f - 0.318f * jamb) * (1f - 0.277f * hood) * (1f - 0.264f * dirt);
+        jnGloss += 0.172f * dirt;
+        if (jnType.x == 1f || jnType.x == 3f) {
+            // One filtered V joint at the edge of the actual grain field.
+            let upright = jnType.x == 1f;
+            let across = select(jnP.y, jnP.x, upright);
+            let radius = 0.5f * max(0.0006f, select(jnWidth.y, jnWidth.x, upright));
+            let groove = (fract(across / 0.151f + 0.5f) - 0.5f) * 0.151f;
+            let overlap = max(0f, min(0.0037f, groove + radius) - max(-0.0037f, groove - radius));
+            let roll = 1f - smoothstep(0.002f, 0.01f, abs(groove));
+            let sharp = 1f - smoothstep(0.003f, 0.018f, radius);
+            jnTint *= 1f - 0.49f * overlap / (2f * radius);
+            jnSlope = select(vec2f(0f, 1f), vec2f(1f, 0f), upright)
+                * ((0.5f - jnAge) * 0.036f - sharp * sign(groove) * roll * 0.352f);
+        } else {
+            jnSlope += vec2f(run - 0.5f, jnAge - 0.5f) * 0.021f;
+            jnGloss += 0.063f * (run - 0.5f);
+        }
+        let up = scene.viewMatrix[1].xyz;
+        normal = normalize(normal + cross(up, normal) * jnSlope.x + up * jnSlope.y);
+    }
     diffuseColor = vec4f(diffuseColor.xyz * jnTint, diffuseColor.w);
     let roughnessFactor = jnGloss;
     let metalnessFactor = jnMetal;
-    var normal = normalize(fragmentIn.vNormal);
-    let nonPerturbedNormal = normal;
 ${Shading.surfaceProperties}
 ${Shading.safeNormal}
 ${Shading.eyeDirection}

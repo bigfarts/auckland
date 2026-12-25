@@ -384,6 +384,36 @@ export function garageOpening(garage,base,head){
   return {l:x-w*.5-.014,r:x+w*.5+.014,a:base-.012,c:base+h+.017,h,casing:garage.service?.027:.097}
 }
 
+// The guide folds inwards over the rubber wiper. The free edge
+// just meets the shutter, 197 mm behind the outer wall.
+function garageGuide(b,edge,sign,a,c,tint){
+  const x=t=>edge+sign*t
+  const spine=shade(tint,.653)
+  const profile=[
+    [x(0),-.164],[x(.026),-.164],[x(.033),-.171],
+    [x(.033),-.181],[x(.053),-.181],[x(.072),-.196]
+  ]
+  for(let i=0;i<5;i++){
+    const [l,z]=profile[sign>0?i:i+1],[r,d]=profile[sign>0?i+1:i]
+    b.face('paint',i<3?spine:0x282929,[l,a,z],[r,a,d],[r,c,d],[l,c,z],
+      null,[.623,.623,.876,.876])
+  }
+}
+
+// A soft black contact along the sill, with a folded bottom rail
+// proud of the panel. The concrete remains the only walking surface.
+function garageSeal(b,x,base,w,offset,colour){
+  const l=x-w*.5,r=x+w*.5
+  const profile=[[.007,.20],[.044,.215],[.061,.204],[.062,.191],
+    [.081,.191],[.089,.16]]
+  for(let i=0;i<5;i++){
+    const [a,z]=profile[i],[c,d]=profile[i+1]
+    b.face('paint',i<3?0x353634:colour,
+      [l,base+a,offset+z],[r,base+a,offset+z],[r,base+c,offset+d],[l,base+c,offset+d],
+      null,i<3?[.45,.45,.811,.811]:[.618,.618,.924,.924])
+  }
+}
+
 export function roller(b,p,g,base,head,grade,hole=null){
   const {t:x,w}=g,h=hole?.h??Math.min(g.height??2.337,head-base-.147)
   if(h<1.53)return
@@ -397,7 +427,14 @@ export function roller(b,p,g,base,head,grade,hole=null){
     // The sloping concrete already closes the reveal at the sill.
     // A second horizontal lining would cut through its downhill end.
     lining(b,l,r,a,c,-.306,g.leaf!=null?0:.091,tint,p.brick?'homeBrick':'paint',p.trim,p,true)
-    if(!b.level)for(const u of [l+.03,r-.03])bead(b,u-.033,u+.033,a,c,-.236,-.163,0x2c3130)
+    if(!b.level){
+      if(g.leaf!=null){
+        for(const u of [l+.03,r-.03])bead(b,u-.033,u+.033,a,c,-.236,-.163,0x2c3130)
+      }else{
+        garageGuide(b,l,1,a,c,p.frame||p.trim)
+        garageGuide(b,r,-1,a,c,p.frame||p.trim)
+      }
+    }
   }else recess(b,p.receiver,x,base+h*.5,w+.139,h+.209,.281,.518)
   b.at(0,0,offset,0,()=>garageLeaf(b,p,x,base,w,h,metal,g.sectional!=null))
   // In a masonry bank the reveals are the frame. A single concrete
@@ -419,7 +456,8 @@ export function roller(b,p,g,base,head,grade,hole=null){
   }else{
     for(const s of [-1,1])b.box(x+s*(w*.5+.057),cy,.123,.108,h+.137,.133,p.trim)
     b.box(x,base+h+.097,.127,w+.29,.14,.181,p.trim)
-    b.box(x,base+.036,.171+offset,w,.068,.074,0x40403d)
+    if(hole)garageSeal(b,x,base,w,offset,shade(metal,.79))
+    else b.box(x,base+.036,.171+offset,w,.068,.074,0x40403d)
   }
   if(!b.level||hole)garageApron(b,x,base,w,offset,grade)
 }
