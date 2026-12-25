@@ -63,6 +63,7 @@ import {replaceNathan} from './architecture-nathan-plan.js'
 import {registerRidges} from './architecture-ridge-plan.js'
 import {addSlabs} from './architecture-slab-additions.js'
 import {replaceDepot} from './architecture-depot-plan.js'
+import {registerMill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
 import {kawana} from './architecture-kawana-plan.js'
 import {customsGrade,customsHeight} from './terrain-customs.js'
@@ -278,7 +279,10 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   resolveInferred(i,j,objects,!!roofData)
   retireInference(i,j,objects,!!roofData)
   if(i===-2&&j===0)registerRidges(objects.b,!!roofData)
-  if(i===3&&j===8)replaceDepot(mahunga,objects)
+  if(i===3&&j===8){
+    replaceDepot(mahunga,objects)
+    registerMill(objects)
+  }
   if(i===-1&&j===-5)replaceDepot(kawana,objects)
   let mesh=null
   if(gradeData?.length){

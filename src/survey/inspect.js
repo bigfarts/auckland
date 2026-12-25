@@ -27,6 +27,34 @@ function section(title,[label,,colour],children){
     '<span class="badge"><i class="dot" style="--color:'+colour+'"></i>'+label+'</span></div>'+children+'</section>'
 }
 
+function facade(f,layer){
+  const e=f.evidence,finish=e.finish
+  const count=(n,label)=>number(n)+' '+label+(n===1?'':'s')
+  let info=''
+  if(e.walls){
+    info+=row('In photos',count(e.walls,'wall')+(e.windows?' · '+count(e.windows,'window'):''))
+  }
+  if(finish){
+    if(finish.material)info+=row('Cladding',finish.material)
+    if(finish.tone!=null){
+      const hex='#'+finish.tone.toString(16).padStart(6,'0')
+      const name=finish.colour==='lightgrey'?'light grey':finish.colour||hex
+      info+=row('Colour','<i class="swatch" style="--color:'+hex+'"></i>'+name[0].toUpperCase()+name.slice(1))
+    }
+    info+=row('OpenStreetMap',finish.ways.map(way=>'<a target="_blank" rel="noopener noreferrer" href="'+
+      'https://www.openstreetmap.org/way/'+way+'">'+way+'</a>').join(' · '))
+  }
+  const notes=[]
+  if(finish)notes.push('The mapped finish describes the whole building. Individual walls may vary.')
+  if(e.windows){
+    if(!recordedWalls(f)?.pages)notes.push('Other window positions are estimates.')
+  }else if(e.walls)notes.push('The photos document the wall finish. Window positions are estimates.')
+  else notes.push(finish?'No window positions are linked to photos.':
+    'No photos or mapped finishes are linked to this outline. Treat façade details as estimates.')
+  return section('Façade',style(layers.street,e),(info?'<dl class="rows">'+info+'</dl>':'')+
+    streetPhotos(f,layer)+(notes.length?'<p>'+notes.join(' ')+'</p>':''))
+}
+
 function streetPhotos(f,layer){
   const record=recordedWalls(f)
   if(record?.pages){
@@ -34,10 +62,10 @@ function streetPhotos(f,layer){
       '" target="_blank" rel="noopener noreferrer">'+title+'</a>')
     const heading=record.single?'Street photograph':'Angled views'
     return '<div class="source-photos"><span>'+heading+'</span>'+refs.join('')+'</div>'+
-      (record.single?'<p>One photograph and laser survey points locate the visible openings. The recessed doorway is partly hidden.':
+      (record.note?'<p>'+record.note+'</p>':(record.single?'<p>One photograph and laser survey points locate the visible openings. The recessed doorway is partly hidden.':
         '<p>Two photographs locate the front walls and windows.')+
       (record.opposite?' The photos come from a neighbouring listing.':'')+
-      ' Rear openings and paint colours are estimates.</p>'
+      ' Rear openings and paint colours are estimates.</p>')
   }
   const source=record?.photo
   if(!source)return ''
@@ -46,7 +74,7 @@ function streetPhotos(f,layer){
     '" target="_blank" rel="noopener noreferrer" aria-label="Open KartaView frame '+n+' in a new tab">Frame '+n+'</a>')
   const when=new Date(date+'T00:00:00Z').toLocaleDateString('en-NZ',{
     day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
-  const note=layer==='street'?'<p>Green lines mark photographed walls.'+
+  const note=layer==='street'?'<p>'+(f.evidence.windows?'Green':'Blue')+' lines mark photographed walls.'+
     (f.evidence.windows?' Zoom in to see the window spans in white. Floors overlap in plan.':'')+'</p>':''
   return '<div class="source-photos"><span>'+when+'</span>'+links.join('')+'</div>'+note
 }
@@ -73,20 +101,19 @@ function observations(f,coords,layer){
     e.agreement==='different'?'The model differs from the linked LINZ outline.':
     e.agreement==='invalid'?'The model has a valid footprint. The linked LINZ outline could not be measured, so no gap or overlap is shown.':
     'No comparable LINZ outline is linked.'
-  const walls=e.walls?number(e.walls)+' '+(e.walls===1?'wall':'walls')+' · '+number(e.windows)+' '+(e.windows===1?'window':'windows'):'No wall records'
+  const front=facade(f,layer)
   const reference=e.landmark?'<p>The 3D viewer adds landmark geometry to the mapped plan.</p>':''
-  return section('Laser survey · 2024',laser,'<p>'+readings+'</p>'+
+  return (layer==='street'?front:'')+section('Laser survey · 2024',laser,'<p>'+readings+'</p>'+
     (addition&&!addition.r[10].length?'<p>The terrain model follows the upper slab here. Its height above ground understates the drop to the footway.</p>':'')+
     '<dl class="rows">'+row('Median height',height)+row('Edge drops',e.pairs?e.edges+' of '+e.pairs+' pairs':'—')+'</dl>')+
-    section('Footprint',outline,'<dl class="rows">'+row('Plan source',current)+
+    section('Footprint',outline,'<dl class="rows">'+row('Plan source',current)+row('Roof',style(layers.roof,e)[0])+
       (measured?row('Compared with',source[e.source]+date):'')+
       (moved?row('Adjusted by',moved):'')+
       (e.difference==null?'':row('Max. sampled gap',e.difference.toFixed(2)+' m'))+'</dl>'+
       (e.agreement==='invalid'?'<p>'+sourceNote+'</p>':'')+
       (moved?'<p>Laser roof edges and aerial photos support a shift of the whole building.'+
         (layer==='outline'?' The dashed line shows its previous position.':'')+'</p>':''))+
-    '<section class="source"><h3>Model detail</h3><dl class="rows">'+
-      row('Roof',style(layers.roof,e)[0])+row('Photo evidence',walls)+'</dl>'+streetPhotos(f,layer)+reference+'</section>'+
+    reference+(layer==='street'?'':front)+
     '<details><summary>Survey record'+icon('down')+'</summary>'+
       (e.agreement==='invalid'?'':'<p>'+sourceNote+'</p>')+'<dl class="rows">'+
       row('Building ID',f.id)+

@@ -40,7 +40,7 @@ import {displayWall} from './architecture-display.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,boardOffset,battenWidth,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
-import {measuredSides,sampledTones,panelPaint,sideFinish,setbackFinish,measuredWindows,intervalWindows,windowBlocksEntry} from './architecture-street-cladding.js'
+import {measuredSides,sampledTones,panelPaint,panelFinish,sideFinish,setbackFinish,measuredWindows,intervalWindows,windowBlocksEntry} from './architecture-street-cladding.js'
 import {cornerRows,cornerFace} from './architecture-corner-rows.js'
 import {cornerOpenings,cornerDetails,cornerCoping,copingDepth,ventScreen} from './architecture-corner-lights.js'
 import {composition,surround} from './architecture-arrangement.js'
@@ -367,7 +367,7 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts,raked=false){
   const material=accent?'batten':p.material
   const colour=accent?p.accent:p.body
   let boarded=false
-  if(p.claddingBands||cuts?.length||b.level===0&&material==='siding'&&street)
+  if(p.claddingBands||p.jointHeight!=null||cuts?.length||b.level===0&&material==='siding'&&street)
     boarded=cutWall(b,e,p,l,r,bottom,high,street&&!b.level,accent,cuts||[],!!b.level)
   else if(material==='archBrick'){
     const head=raked?.733:.92
@@ -500,8 +500,8 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   let openings,partial
   const seen=p.observedWindows
   const clearWall=seen&&party==null&&!occupied&&!result.steps?.gallery
-  if(clearWall&&seen.interval&&rows===2){
-    const run=intervalWindows(p,e,bottom,high,grade,detail)
+  if(clearWall&&seen.interval){
+    const run=intervalWindows(p,e,bottom,high,grade,detail,rows)
     if(run&&(run.upperOnly||!door&&!garage)){
       partial=run
       for(const win of run.windows){
@@ -597,7 +597,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
           u=q.t
           span=Math.min(3.49,q.step-.596,q.step*(.648+.102*seed))
         }
-        if(partial&&(!partial.upperOnly||j===1)&&u+span*.5>partial.l-.14&&u-span*.5<partial.r+.14)continue
+        if(partial&&(!partial.upperOnly||j>0)&&u+span*.5>partial.l-.14&&u-span*.5<partial.r+.14)continue
         // Keep the lower sash on its sill. Use a little of a tall
         // single-storey wall for the upper sash, never a guessed floor.
         const lift=old&&exposed&&rows===1&&!short&&storey>3.496?
@@ -1041,7 +1041,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const profiles=!tiers&&!cap&&!folded&&!insetWalls&&cornerRows(m)
   for(let j=0;j<sides.length;j++){
     const rim=sides[j],skin=rim.tier??roofline
-    const local=observed&&sideFinish(observed,rim,house)
+    const local=observed&&sideFinish(observed,rim,house)||
+      samples&&panelFinish(samples,rim,house,r[2])
     const corner=profiles?cornerFace(profiles,rim,local?.wall??house):null
     const p=corner??local?.wall??house
     // A colour observation applies only to the outer wall skin. Keep

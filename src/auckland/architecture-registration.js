@@ -27,6 +27,7 @@ import {daldySpan,replaceDaldy} from './architecture-daldy-plan.js'
 import {grahamSpan} from './architecture-party-plan.js'
 import {nathanSpans} from './architecture-nathan-plan.js'
 import {slabOutlook} from './architecture-slab-additions.js'
+import {mill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
 import {kawana} from './architecture-kawana-plan.js'
 import {storageRanges} from './coastal-storage-data.js'
@@ -36,6 +37,7 @@ import {plazaRanges} from './architecture-plaza-data.js'
 import {estateRanges} from './architecture-estate-data.js'
 import {infieldRanges} from './architecture-infield-data.js'
 import {victoriaRanges} from './architecture-victoria.js'
+import {routeRanges} from './architecture-route-data.js'
 import {venueRanges} from './architecture-venue-data.js'
 import {commonsRanges} from './architecture-commons-data.js'
 import {fieldRanges} from './architecture-field-data.js'
@@ -101,12 +103,13 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const complete=group&&edited?.length!==(fields?.length??0)+group.length-2?fields:edited
   const commons=applyRanges(commonsRanges[i+'_'+j],i,j,p,n,size,complete,true)
   const venues=applyRanges(venueRanges[i+'_'+j],i,j,p,n,size,commons,true)
+  const routes=applyRanges(routeRanges[i+'_'+j],i,j,p,n,size,venues,true)
   // A roof that occupies a former outbuilding's ground and the removal
   // of that outbuilding must travel together. An earlier edit or stale
   // byte range invalidates the same connected group as on the walk.
   const sheet=bandSpans[i+'_'+j]
   const joined=sheet?.some(row=>row[3]===null)
-  const bands=applyRanges(sheet,i,j,p,n,size,venues,true,joined)
+  const bands=applyRanges(sheet,i,j,p,n,size,routes,true,joined)
   const rings=applyRanges(ringSpans[i+'_'+j],i,j,p,n,size,bands,true)
   const measured=applyRanges(fittedSpans[i+'_'+j],i,j,p,n,size,rings,true)
   const pavilions=applyRanges(pavilionRanges(i,j,measured),i,j,p,n,size,measured)
@@ -133,7 +136,10 @@ export function registeredBuildings(i,j,p,n,size,prior){
     const reviewed=applyRanges(inferenceRanges[i+'_'+j],i,j,p,n,size,slabs,true)
     const groups=applyRanges(inferredGroups[i+'_'+j],i,j,p,n,size,reviewed,true)
     if(i===-2&&j===0)return applyRanges(ridgeSpans,i,j,p,n,size,groups,true)
-    if(i===3&&j===8)return applyRanges(mahunga.spans,i,j,p,n,size,groups,true,true)
+    if(i===3&&j===8){
+      const neighbour=applyRanges(mahunga.spans,i,j,p,n,size,groups,true,true)
+      return applyRanges(mill.spans,i,j,p,n,size,neighbour,true,true)
+    }
     if(i===-1&&j===-5)return applyRanges(kawana.spans,i,j,p,n,size,groups,true,true)
     return groups
   }

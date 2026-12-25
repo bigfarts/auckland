@@ -5,6 +5,8 @@ import {readFileSync,existsSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {fittedTints as wallTints} from '../src/auckland/architecture-band-plan.js'
+import {finishes} from '../src/survey/finishes.js'
+import {houseWalls} from '../src/auckland/architecture-house-wall-data.js'
 import {photographs,additionalWalls} from '../src/survey/photos.js'
 import {decodeEvidence,recordedWalls} from '../src/survey/evidence.js'
 import {unpackSheet} from '../src/auckland/archive.js'
@@ -20,7 +22,7 @@ const all=process.argv.includes('--all')
 const stats=JSON.parse(readFileSync(new URL('survey-data/coverage.json',root)))
 const group=key=>key.split('_').map(q=>Math.floor(+q/5)).join('_')
 const selection=all?readdirSync(archive('sheets/')).filter(n=>n.endsWith('.js')).map(n=>n.slice(0,-3)):
-  ['0_0','2_6','3_-3','-8_-1','-7_-7','-12_-1','11_11','12_11','-7_-6','13_3','-1_-5','-4_-24','-1_0','-1_2','-1_3','14_3','-1_-16']
+  ['0_0','2_6','3_-3','-8_-1','-7_-7','-12_-1','11_11','12_11','-7_-6','13_3','-1_-5','-4_-24','-1_0','-1_2','-1_3','14_3','-1_-16','-2_0','-8_5']
 const totals={sheets:0,plans:0,interior:0,pairs:0,walls:0,windows:0}
 const classes={source:{},outline:{},laser:{},roofs:{}}
 function count(category,label){
@@ -30,7 +32,10 @@ function count(category,label){
 let packet,cache
 const observed=new Map([[3728302,1],[3957460,10],[-156254832326,9],[-156254765136,6],[-886342452,6],[-886342453,7],[-1106772409,3],[-886342454,2],[-1106772411,3],[3977988,4],[3967222,6],[4032728,2],[4075709,3],[4075724,6],[-944458570,26]])
 for(const [id,n] of [[3746505,1],[3746514,2],[3747001,1],[4075714,3],[4075722,1],[4100141,4],
-                      [4100425,1],[4102683,1],[4102684,3]])observed.set(id,n)
+                      [4100425,1],[4102683,2],[4102684,3],[3746509,2],[-176278670816,2]])observed.set(id,n)
+observed.set(3965681,2)
+observed.set(3965685,7)
+const finishesLeft=new Set([...houseWalls,...finishes].map(row=>row[0]))
 const references=new Set(photographs.map(q=>q[0]))
 assert.equal(references.size,photographs.length)
 for(const {id,pages} of additionalWalls)if(pages)references.add(id)
@@ -38,8 +43,9 @@ for(const [id,stamp,,,,,,x,z,u,v] of wallTints){
   const direct=recordedWalls({id,stamp,evidence:{stamp}})
   assert.deepEqual(direct.lines[0],[x/10,z/10,u/10,v/10])
   assert.equal(direct.lines.length,id===-157243307433?2:1)
-  assert.equal(direct.glass.length,({4100454:3,4100423:2,[-157243307433]:5})[id]??0)
-  assert.equal(direct.photo.frames.length,2)
+  assert.equal(direct.glass.length,({4100454:3,4100423:2,[-157243307433]:5,3746509:2,[-176278670816]:2})[id]??0)
+  if(id===3746509)assert.deepEqual([...direct.photo.frames].sort(),[40,41,42,43])
+  else assert.equal(direct.photo.frames.length,2)
 }
 const visited=new Set()
 for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
@@ -67,6 +73,17 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
     if(q.state==='edges')assert(q.edges>=.6*q.pairs&&q.pairs>=12&&q.high>=.8*q.valid)
     if(q.state==='low')assert(q.high<.22*q.valid)
     if(q.state!=='sparse')assert(q.total>=15&&q.valid>=.9*q.total)
+    if(q.finish){
+      assert(finishesLeft.delete(q.id))
+      assert.equal(q.finish.stamp,q.stamp)
+      assert(q.finish.ways.length>0&&q.finish.ways.every(n=>Number.isSafeInteger(n)&&n>0))
+      assert(q.finish.material||Number.isInteger(q.finish.tone))
+      const changed=r.slice()
+      changed[6]++
+      assert.equal(lookup(changed).finish,undefined)
+    }
+    if(q.id===3702140)assert.equal(q.finish.colour,'white')
+    if(q.id===3702071)assert.equal(q.finish.material,'Brick')
     totals.plans++
     totals.interior+=q.valid
     totals.pairs+=q.pairs
@@ -124,6 +141,7 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
 }
 assert.equal(observed.size,0,'Missing photographic regression samples '+[...observed.keys()])
 if(all){
+  assert.equal(finishesLeft.size,0)
   assert.equal(references.size,0)
   assert.equal(visited.size,stats.groups)
   for(const key of ['sheets','plans','interior','pairs'])assert.equal(totals[key],stats[key],key)

@@ -8,6 +8,7 @@ import {infieldPlans,infieldContext} from './architecture-infield-data.js'
 import {vicinityStamp} from './architecture-passage-stamp.js'
 import {restorePathCrowns} from './architecture-path-crowns.js'
 import {openVictoria} from './architecture-victoria.js'
+import {routePlans} from './architecture-route-data.js'
 import {venuePlans} from './architecture-venue-data.js'
 import {commonsPlans} from './architecture-commons-data.js'
 import {fieldPlans} from './architecture-field-data.js'
@@ -51,6 +52,7 @@ export function openFields(i,j,objects){
   openInfields(objects,key)
   openMapped(objects,commonsPlans[key],true)
   openMapped(objects,venuePlans[key],false)
+  openMapped(objects,routePlans[key],false)
   if(i===0&&j===-2&&objects.r&&objects.d){
     replaceDaldy(objects.b,objects.r,objects.l)
     open(objects,daldyLinks)

@@ -8,6 +8,7 @@ import {surveyBuildings} from '../src/auckland/architecture-registration.js'
 import {applyReconciliation} from '../src/auckland/architecture-reconcile.js'
 import {laneStamp,structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {lanePlans,laneRanges} from '../src/auckland/architecture-lane-data.js'
+import {streetPlans} from '../src/auckland/architecture-street-openings.js'
 import {surveyedEaves} from '../src/auckland/architecture-eaves.js'
 import {walkingProbe,verifyRanges} from './open-paving-probes.mjs'
 
@@ -62,9 +63,14 @@ for(const [key,entries] of Object.entries(lanePlans)){
   }
   spans+=verifyRanges(read('outlook/'+key),key,s.i,s.j,laneRanges[key],entries.length)
 }
+// The later street review matched both old buildings on this way.
+for(const id of [4084063,4084065]){
+  assert(!ids.has(id)&&streetPlans['1_11'].some(q=>q[0]===id&&q[3]===507895904))
+  assert(!get('1_11').b.some(q=>q[0]===id))
+}
 // Leave unmatched historical spans and crossings blocked by adjoining
 // properties for separate review. A low centreline alone is insufficient.
-for(const [key,id] of [['-4_2',4014150],['1_11',4084063],['1_13',4139502],['2_-5',3839148]]){
+for(const [key,id] of [['-4_2',4014150],['2_13',4145894],['1_13',4139502],['2_-5',3839148]]){
   assert(!ids.has(id)&&get(key).b.some(q=>q[0]===id))
 }
 const {probes,metres,maxStep}=stats()

@@ -77,7 +77,7 @@ def tint(site, points):
     return int(r * 65536 + g * 256 + b)
 
 
-def fit(site, poly, levels, xy, dem, heights, learn, gables=None):
+def fit(site, poly, levels, xy, dem, heights, learn, gables=None, cross=None):
     # Candidate ridges are controlled by the manually traced eave axes.
     # A short off-axis ridge can rise above a much flatter return.
     # Clip descending planes at the shared wall to keep that apron.
@@ -139,6 +139,10 @@ def fit(site, poly, levels, xy, dem, heights, learn, gables=None):
                     residual = abs(y - base - gain * response)
                     keep = residual <= max(.20, np.quantile(residual, .83))
                 slope, rise = round(gain * 100), round(width * gain * 10)
+                # Broad hips can have an estimated rise just above the limit.
+                # Test the limiting pitch, keeping the eave and error checks.
+                if hip and 39 < rise <= 48 and slope <= 100:
+                    slope, rise = round(390 / width), 39
                 if not 5 <= slope <= 100 or not 4 <= rise <= 39:
                     continue
                 wall = round(float(np.median(y - np.maximum(0, rise * .1 - slope * .01 * support[learn]))) * 10)
@@ -169,6 +173,40 @@ def fit(site, poly, levels, xy, dem, heights, learn, gables=None):
                 for k in offsets:
                     pitch.extend([slope, rise, start, end, int(k)])
                 offer(2, wall, pitch, support)
+
+    if cross:
+        # The survey shows a long ridge and full transverse crests on a
+        # terrace. A negative pitch in architecture-ridges.js transposes
+        # the two axes. The upper plane at each cell uses the lesser fall.
+        axis = round(4 * (site["angle"] % 180))
+        basis = rotation(axis * .25)
+        uv = (ring - corner) @ basis
+        u, v = ((xy - corner) @ basis).T
+        a, b = np.floor(uv.min(axis=0) * 10).astype(int) - 1
+        c, d = np.ceil(uv.max(axis=0) * 10).astype(int) + 1
+        assert not gables and len(cross) >= 2
+        joints = np.column_stack([cross[1:], np.full(len(cross) - 1, cross[0])])
+        points = np.array(site["origin"]) + joints @ rotation(site["angle"]).T
+        offsets = np.rint((points - corner) @ basis * 10).astype(int)
+        k, side = int(offsets[0, 1]), offsets[:, 0]
+        assert b + 20 < k < d - 20 and np.all((side > a + 20) & (side < c - 20))
+        assert np.all(np.diff(np.sort(side)) >= 35)
+        along = abs(v - k * .1)
+        widths = abs(u[:, None] - side * .1)
+        assert ((along[learn] < 1.25) & (widths[learn].min(axis=1) > 2)).sum() >= 8
+        assert np.all(((widths[learn] < 1.25) & (along[learn, None] > 2)).sum(axis=0) >= 8)
+        width = widths.min(axis=1)
+        for slope in range(13, 26):
+            for other in range(22, 51, 2):
+                support = np.minimum(along, width * other / slope)
+                for rise in range(9, 18):
+                    gain = np.maximum(0, rise * .1 - slope * .01 * support[learn])
+                    wall = round(float(np.median(h[learn] - gain)) * 10)
+                    pitch = [axis, slope, rise, int(a), int(c), k]
+                    for x in side:
+                        pitch.extend([-other, rise, int(b), int(d), int(x)])
+                    offer(2, wall, pitch, support)
+        assert best and best[5] and len(best[5]) == 1 + 5 * len(cross), site["id"]
 
     return best
 
@@ -257,7 +295,8 @@ def resolve(site, source, index, controls):
             fit_result = fit_arrays(site, poly, xy, dem, h, learn)
         else:
             fit_result = fit(site, poly, levels, xy, dem, h, learn,
-                             site.get("gables", {}).get(str(slot)))
+                             site.get("gables", {}).get(str(slot)),
+                             site.get("cross", {}).get(str(slot)))
         assert fit_result is not None, fid
         _, bottom, wall, peak, form, pitch, error = fit_result
         photo_points = xy[inner] + np.clip((h - dem)[inner, None], 0, 10) * site["lean"]

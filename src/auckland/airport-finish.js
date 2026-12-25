@@ -26,5 +26,7 @@ export const deckLayouts=[
   {origin:[1188,2173,0],rect:[-67,-111,70,111]},
   {origin:[1184,2345,1.055],rect:[-61,-11,64,20]},
   // 35 Landing Drive. Two opposed mobility rows and the tactile pads.
-  {origin:[1467.51,14698.917,-.312606985],rect:[-7,-65,7,-24],joint:[4.26,4.43]}
+  {origin:[1467.51,14698.917,-.312606985],rect:[-7,-65,7,-24],joint:[4.26,4.43]},
+  // Yellow mobility stencils at the Mahunga Drive factory.
+  {origin:[3776,9766,0],rect:[-4,-5.5,4,5.5]}
 ]

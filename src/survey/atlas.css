@@ -65,6 +65,7 @@ h1{font:normal 29px/1.05 Georgia,serif;letter-spacing:-.038em}
 .metrics dt{font-size:12px;color:var(--muted)}
 .metrics dd{font-size:22px;line-height:1.18;font-weight:560;letter-spacing:-.028em}
 .metrics span{font-weight:480;font-size:16px}
+.swatch{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;background:var(--color);border-radius:4px;border:1px solid #142e2c33}
 .source{padding:16px 0;border-top:1px solid var(--rule)}
 .source .head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .source .badge{font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;line-height:1.25}

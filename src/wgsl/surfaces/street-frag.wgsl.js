@@ -1313,8 +1313,61 @@ ${Shading.standardFinish}
 }
 `
 
+export const pointingCore=`
+struct BondAxes {
+    across: vec3f,
+    up: vec3f,
+    scale: f32,
+}
+
+fn bondAxes(du: vec2f, dv: vec2f, px: vec3f, py: vec3f) -> BondAxes {
+    // Invert the screen-to-wall map. Only course height is rescaled
+    // on a measured wall. Recover metres before fitting the joint.
+    let det = du.x * dv.y - du.y * dv.x;
+    let u = px * dv.y - py * du.y;
+    let v = py * du.x - px * dv.x;
+    let len = max(vec2f(1e-14f), vec2f(length(u), length(v)));
+    let ratio = clamp(len.y / max(abs(det), 1e-14f), 0.8f, 2f);
+    return BondAxes(u * (sign(det) / len.x), v * (sign(det) / len.y), ratio);
+}
+
+fn bondOffset(row: f32, recent: bool) -> f32 {
+    let shifted = row - floor(row * 0.5f) * 2f;
+    // Shift around a fixed gauge. The old 13 mm sawtooth could
+    // displace nominally aligned cross joints by more than 7 mm.
+    return 0.12f * shifted + 0.0065f + (fract(row * 0.781f) - 0.5f) * select(0.005f, 0.003f, recent);
+}
+
+struct Pointing {
+    slope: vec2f,
+    sun: f32,
+    sky: f32,
+}
+
+fn ironedJoint(d: vec2f, centre: vec2f, aa: vec2f, width: f32, depth: f32,
+        weight: vec2f, along: vec2f, outwards: f32) -> Pointing {
+    // Roller leaves a shallow hollow. Integrate the slope of a
+    // parabolic section over just the covered part of each pixel.
+    let lo = max(vec2f(-1f), (d - aa) / width);
+    let hi = min(vec2f(1f), (d + aa) / width);
+    let middle = -sign(centre) * 0.5f * (min(lo, hi) + hi);
+    let aspect = depth / width;
+    let relief = vec2f(1f) - smoothstep(vec2f(0.83f), vec2f(1.96f), aa / width);
+    let slope = weight * relief * (2f * aspect) * middle;
+    // A ray from this interval has to clear the sunward lip. Fade
+    // that test where light and shade already share a single pixel.
+    let height = aspect * (abs(along) + middle * along);
+    let penumbra = vec2f(0.012f) + aspect * abs(along) * 0.5f * max(vec2f(0f), hi - lo);
+    let shadow = smoothstep(-penumbra, penumbra, height - vec2f(outwards));
+    let resolved = vec2f(1f) - smoothstep(vec2f(0.44f), vec2f(1.18f), aa / width);
+    let ambient = inverseSqrt(1f + aspect * aspect);
+    return Pointing(slope, 1f - dot(weight * resolved, shadow), mix(1f, ambient, weight.x + weight.y));
+}
+`
+
 export const homeBrick=`
 ${firedCourse}
+${pointingCore}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -1324,22 +1377,31 @@ ${Shading.clearcoat}
     let totalEmissiveRadiance = scene.emissive;
     diffuseColor *= fragmentIn.vColor;
     let clayKey = floor(fragmentIn.vMapUv.y / 128f);
-    let q = vec2f(fragmentIn.vMapUv.x, fragmentIn.vMapUv.y - 128f * clayKey - 32f);
+    let y = fragmentIn.vMapUv.y - 128f * clayKey - 32f;
+    let local = fragmentIn.vBumpMapUv.y;
+    // Unpacked trim can span a phase boundary. Keep its ordinary UV.
+    let q = vec2f(fragmentIn.vMapUv.x, select(y, local, abs(y - local) < 0.003f));
+    let px = -dpdx(fragmentIn.vViewPosition);
+    let py = -dpdy(fragmentIn.vViewPosition);
+    let axes = bondAxes(dpdx(q), dpdy(q), px, py);
+    let metres = vec2f(1f, axes.scale);
     let recent = clayKey >= 16f;
     let batch = clayKey - floor(clayKey / 16f) * 16f;
-    let cell = vec2f(0.24f, 0.086f);
-    let aa = max(vec2f(0.00032f), fwidth(q) * 0.5f);
-    let detail = 1f - smoothstep(0.019f, 0.061f, aa.y);
+    let nominal = vec2f(0.24f, 0.086f);
+    let cell = nominal * metres;
+    let footprint = fwidth(q) * 0.5f;
+    let aa = max(vec2f(0.00032f), footprint * metres);
+    let detail = 1f - smoothstep(0.019f, 0.061f, footprint.y);
     let fine = 1f - smoothstep(0.003f, 0.019f, max(aa.x, aa.y));
     let wash = q + vec2f(0.0131f, 0.2809f) * batch;
     let coat = textureSample(mapMap, mapSampler, wash * vec2f(0.831f, 1.183f)).x - 0.4086f;
     let pores = textureSample(mapMap, mapSampler, wash.yx * vec2f(3.847f, 4.139f)).x - 0.4086f;
-    var t = q + vec2f(0.009f * coat, 0.007f * pores + 0.004f * coat) * select(1f, 0.39f, recent);
-    let row = floor(t.y / cell.y);
-    t.x += 0.12f * (row - floor(row / 2f) * 2f) + 0.013f * fract(row * 0.781f);
-    let id = floor(t / cell);
+    var t = q + vec2f(0.009f * coat, 0.007f * pores + 0.004f * coat) * select(1f, 0.39f, recent) / metres;
+    let row = floor(t.y / nominal.y);
+    t.x += bondOffset(row, recent);
+    let id = floor(t / nominal);
     let kiln = clayGrain(id + vec2f(47.71f, 11.63f) * batch);
-    let centre = (fract(t / cell) - vec2(0.5f)) * cell;
+    let centre = (fract(t / nominal) - vec2(0.5f)) * cell;
     let joint = 0.00489f + clamp(pores * 0.007f + coat * 0.006f, -0.0012f, 0.001f);
     // Eroded arrises on older brick. Round just the intersection of
     // two edges, retaining the metric courses and coverage filter.
@@ -1353,10 +1415,9 @@ ${Shading.clearcoat}
     var a = jointCoverage(d.x, joint, aa.x);
     var b = jointCoverage(d.y, joint, aa.y);
     a = mix(a, 0.04167f, smoothstep(0.042f, 0.113f, aa.x));
-    b = mix(b, 0.11628f, smoothstep(0.016f, 0.041f, aa.y));
+    b = mix(b, 0.01f / cell.y, smoothstep(0.016f, 0.041f, footprint.y));
     let lime = 1f - (1f - a) * (1f - b);
     let arris = min(d.x, d.y);
-    let reveal = smoothstep(joint - 0.0027f, joint + 0.0024f, arris);
     let inset = 1f - smoothstep(0.0027f, 0.0078f, arris);
     let falloff = 0.001f + max(aa.x, aa.y) * 0.35f;
     let tooled = smoothstep(0.001f - falloff, 0.005f + falloff, arris);
@@ -1375,8 +1436,8 @@ ${Shading.clearcoat}
     let shift = (fract(toss * 2f) - 0.5f) * vec2f(20f, 6f);
     let span = flip * mix(vec2f(112f, 33f), vec2f(132f, 37f), fract(13f * kiln.x)) / 1024f;
     let chip = (start + shift) / 1024f + centre / cell * span;
-    let pigment = textureSampleGrad(claySampleMap, claySampleSampler, chip, dpdx(q) / cell * span,
-        dpdy(q) / cell * span).xyz;
+    let pigment = textureSampleGrad(claySampleMap, claySampleSampler, chip, dpdx(q) / nominal * span,
+        dpdy(q) / nominal * span).xyz;
     let soot = clamp(0.2f - 1.5f * pigment.x, -0.39f, 0.169f);
     let scorch = (1f - smoothstep(0.031f, 0.098f, pigment.x)) * spotLot;
     let flash = step(0.915f, kiln.x) * select(0.284f, 0.117f, recent) * kiln.z;
@@ -1409,25 +1470,33 @@ ${Shading.clearcoat}
     mortar *= (0.869f + 0.147f * tooled) * (1f + 1.102f * pores + 0.592f * coat);
     mortar *= 1f - 0.164f * weather * smoothstep(0.0015f, joint, arris);
     diffuseColor = vec4f(mix(raw * face, mortar, vec3(lime * (0.265f + 0.735f * proof))), diffuseColor.w);
-    let relief = proof * reveal * select(0.00215f, 0.00139f, recent) + fine * (0.0029f * pores + 0.00196f * coat
-        - 0.00103f * soot);
+    let relief = fine * (0.0029f * pores + 0.00196f * coat - 0.00103f * soot);
     let roughnessFactor = scene.roughness;
     let metalnessFactor = scene.metalness;
     let faceDirection = select(-1f, 1f, fragmentIn.frontFacing);
     var normal = normalize(fragmentIn.vNormal);
     let nonPerturbedNormal = normal;
     let change = vec2f(dpdx(relief), dpdy(relief));
-    let metric = max(vec2f(0.00031f), vec2f(length(dpdx(q)), length(dpdy(q))));
+    let metric = max(vec2f(0.00031f), vec2f(length(px), length(py)));
     normal = perturbNormalArb(-fragmentIn.vViewPosition, normal, clamp(change / metric, vec2f(-0.714f),
             vec2f(0.714f)), faceDirection);
+    let ray = scene.directionalLights[0].direction;
+    let along = vec2f(dot(ray, axes.across), dot(ray, axes.up));
+    // Run the bed continuously through each T intersection.
+    let weight = vec2f(a * (1f - b), b) * proof;
+    let pointing = ironedJoint(d, centre, aa, joint, select(0.00215f, 0.00139f, recent),
+        weight, along, dot(ray, nonPerturbedNormal));
+    normal = normalize(normal - axes.across * pointing.slope.x - axes.up * pointing.slope.y);
 ${Shading.surfaceProperties}
 ${Shading.safeNormalLawn}
 ${Shading.eyeDirection}
 ${Shading.dotNVmsBlock}
 ${Shading.directionalSun}
+    directLight.color *= pointing.sun;
     RE_Direct_Physical(directLight, geometryNormal, geometryViewDir, material, &reflectedLight);
 ${Shading.physicalSky}
 ${Shading.localIrradianceRoad}
+    reflectedLight.indirectDiffuse *= pointing.sky;
 ${Shading.distanceFade}
 ${Shading.standardFinish}
     fragmentColor = vec4f(outgoingLight, 1f);

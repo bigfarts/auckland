@@ -1,3 +1,4 @@
+import {tram,tramApproach,shelterFloor,shelterVolumes} from './architecture-tram-plan.js'
 // Measured outdoor stages. The first bay (+v) contains the entrance.
 // All roof and deck levels in metres NZVD2016, all radii to flat sides.
 import {pergola,pergolaFloor,pergolaVolumes} from './architecture-pergola-plan.js'
@@ -38,6 +39,7 @@ export const stage={
 const sites=[domain,zoo,cornwall,stage]
 const plans=new Map(sites.map(s=>[s.id,s]))
 plans.set(pergola.id,pergola)
+plans.set(tram.id,tram)
 export const stageIDs=[...plans.keys()]
 
 export function bandSite(r){
@@ -48,7 +50,9 @@ export function bandSite(r){
 // Native 7.5 cm aerial crossings from the outer stair to the flare
 // at Domain Drive. Keep both public way ends and the running grade.
 // The stair structure covers the upper end of the red aggregate path.
-export function bandstandApproach({b,r}){
+export function bandstandApproach(tile){
+  tramApproach(tile)
+  const {b,r}=tile
   const walk=r.find(q=>q[0]===586404604),step=r.find(q=>q[0]===586404605)
   if(!walk||!step||laneStamp(walk)!==1461485960||laneStamp(step)!==1610242455)return
   if(!b.some(q=>q[0]===domain.id&&bandSite(q)))return
@@ -145,7 +149,7 @@ export function platformFloor(x,z,world){
     if(s.court&&Math.hypot(u,v)<=s.court)
       return courtHeight(s,u,v,world.terrain(x,z))
   }
-  return pergolaFloor(x,z,world)
+  return pergolaFloor(x,z,world)??shelterFloor(x,z,world)
 }
 
 // Indirect-light occluders keep open air under each canopy.
@@ -172,7 +176,7 @@ export const stageVolumes=sites.map(s=>{
   return [s.id,s.axis,parts]
 })
 
-stageVolumes.push(pergolaVolumes)
+stageVolumes.push(pergolaVolumes,shelterVolumes)
 
 export function stageHeight(u,v){return 27.415+.15725*u-.09748*v}
 

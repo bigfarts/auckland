@@ -30,6 +30,19 @@ const sites=[
   }
 ]
 
+// Local distances in metres from the left end of each pictured wall.
+export function ridgeOpenings(s){
+  const {timber,back:c}=s
+  const front=timber?[[1.739,1.084,.63,2.049,2,4],[3.464,.838,0,2.071,2,2,true],[5.226,1.084,.63,2.049,2,4]]:
+    [[2.32,1.134,.742,2.275,2,2],[4.766,1.032,0,2.331,1,1,true],[6.866,1.018,.761,2.275,2,2]]
+  const east=timber?[]:[[3.679,.924,.779,2.224],[6.36,.964,.779,2.224],[9.619,.967,.779,2.263],[11.936,.694,1.175,2.049,1,2]]
+  // The front photograph also resolves two complete sash outlines
+  // on the return. Width is weakly constrained at this grazing angle.
+  const west=timber?[]:[[c-3.86,.99,.716,2.314],[c-6.78,.979,.716,2.314]]
+  const back=s.rear?[[1.187,1.04,.577,1.949,2,2]]:[]
+  return {front,east,west,back}
+}
+
 export function ridgePoint(s,u,v){
   const [x,z]=s.axis
   return [x+u*s.c+v*s.d,z+u*s.d-v*s.c]

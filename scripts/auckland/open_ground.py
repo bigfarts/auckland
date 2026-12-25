@@ -102,12 +102,12 @@ def elevations(survey, row, poly):
     assert round(1000 * float(abs(above[guard]).max())) == edge <= 710
 
 
-def image(work, row, poly):
+def image(work, row, poly, radius=None):
     # Preserve the complete local context for visual review. Pixel brightness
     # checks missing data only. Do not classify a dark roof as empty ground.
     name = work / (str(row[1]) + '.png')
     l, t, r, b = poly.bounds
-    radius = math.ceil(max(18, r - l + 8, b - t + 8) / 0.15)
+    radius = radius or math.ceil(max(18, r - l + 8, b - t + 8) / 0.15)
     if not name.exists():
         with rio.open('/vsicurl/' + IMAGERY + row[9] + '.tiff') as src:
             assert src.res == (0.075, 0.075)

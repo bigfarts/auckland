@@ -55,7 +55,10 @@ export function depotCourt(site,unit,world,clear){
     const [x,z]=site.point(u,v)
     const [a,b]=site.point(u+tu,v+tv)
     const len=Math.hypot(a-x,b-z),tx=(a-x)/len,tz=(b-z)/len
-    if(clear(world,x,z,-tx,-tz))stalls.push({x,z,tx,tz,width:w,depth:5,id:unit.id,index})
+    if(!clear(world,x,z,-tx,-tz))continue
+    const bay={x,z,tx,tz,width:w,depth:5,id:unit.id,index}
+    if(unit.painted)bay.painted=true
+    stalls.push(bay)
   }
   return {pads:unit.pads,stalls}
 }

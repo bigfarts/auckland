@@ -34,7 +34,7 @@ function streetEvidence(ctx,f,scale,selected){
   ctx.save()
   ctx.lineCap='butt'
   stroke(record.lines,width+2.4,'#0d3433')
-  stroke(record.lines,width,'#21c7a2')
+  stroke(record.lines,width,record.glass.length?'#21c7a2':'#55baf0')
   if(scale>=3.2&&record.glass.length){
     // The plan collapses storeys onto one another. Keep overlapping
     // openings in one stroke so their coverage is never exaggerated.

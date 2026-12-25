@@ -13,8 +13,9 @@ export const layers={
   roof:{title:'Roof geometry',key:e=>e.roof,items:{
     stepped:['Stepped levels',...mint],fitted:['Fitted slopes',...sky],modelled:['Modelled form',...ash]
   }},
-  street:{title:'Photographed walls',key:e=>e.walls?'observed':'none',items:{
-    observed:['Walls from photos',...mint],none:['No recorded walls',...ash]
+  street:{title:'Façade evidence',key:e=>e.windows?'observed':e.walls?'surface':e.finish?'mapped':'none',items:{
+    observed:['Windows from photos',...mint],surface:['Wall from photos',...sky],
+    mapped:['Mapped finish',...apricot],none:['No linked record',...ash]
   }}
 }
 export const pending=['Loading records',...ash]

@@ -382,12 +382,13 @@ ${Projection.clipSpace}
 }
 `
 
-export const homeBrick=`
+function masonry(bump){
+  return `
 @vertex
 fn main(vertexIn: VertexInput) -> VertexOutput {
     var vertexOut: VertexOutput;
     vertexOut.vMapUv = (scene.mapTransform * vec3f(vertexIn.uv, 1f)).xy;
-    vertexOut.vBumpMapUv = (scene.bumpMapTransform * vec3f(vertexIn.uv, 1f)).xy;
+${bump}
     vertexOut.vColor = vec4f(vertexIn.color, 1f);
     let transformedNormal = scene.normalMatrix * vertexIn.normal;
     vertexOut.vNormal = normalize(transformedNormal);
@@ -398,6 +399,16 @@ ${Projection.sunProjection}
 ${Projection.clipSpace}
 }
 `
+}
+
+export const homeBrick=masonry(
+  '    vertexOut.vBumpMapUv = (scene.bumpMapTransform * vec3f(vertexIn.uv, 1f)).xy;')
+
+// veneerUV packs the firing lot in 128 m steps. Keep the original
+// coordinates for decoding, but interpolate the local height separately
+// for submillimetre gradients on the last lots, over 4 km from zero.
+export const veneer=masonry(`    let uv = vertexOut.vMapUv;
+    vertexOut.vBumpMapUv = vec2f(uv.x, uv.y - floor(uv.y / 128f) * 128f - 32f);`)
 
 export const panTiles=`
 @vertex

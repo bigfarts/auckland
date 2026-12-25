@@ -15,6 +15,8 @@ function read(layer,key){
   const url=new URL('../../Auckland-data/'+layer+'/'+key+'.js',import.meta.url)
   if(existsSync(url))return gunzipSync(Buffer.from(readFileSync(url,'utf8').split('"')[3],'base64'))
 }
+// The inspector can report a mapped finish even for a non-domestic shell.
+const allShells=process.argv.includes('--all-shells')
 const pages=new Map()
 for(const q of JSON.parse(readFileSync(0,'utf8'))){
   const [w,a,b,c,d]=q
@@ -38,7 +40,7 @@ for(const [key,boxes] of pages){
     const {x,z}=m
     const eligible=dwelling(r)&&!r[10]?.length&&!r[11]?.length&&!bridgeClearances.has(id)&&
       !landmark(x,z,id)&&!measuredSides(m)
-    const info=eligible?[id,structureStamp(r),r[6],r[7],p?.wall,p?.finish,
+    const info=allShells?[id,structureStamp(r),r[6],s.i,s.j]:eligible?[id,structureStamp(r),r[6],r[7],p?.wall,p?.finish,
       Math.floor(x/60),Math.floor(z/60),(hash(x,z,id+91)&1023)%59,housePeriod(null,m)]:null
     process.stdout.write(JSON.stringify([keys.map(q=>q[0]),s.x,s.z,ring(r[1]),r[11]?.map(ring),info])+'\n')
   }

@@ -1,4 +1,5 @@
 import {bankPaint} from './architecture-landing-office.js'
+import {millPaint} from './architecture-mahunga-mill-yard.js'
 import {priorityLanes} from './priority.js'
 import {shoulderPaint} from './streetscape-shoulder.js'
 import {surveyedDivider} from './streetscape-centre-gaps.js'
@@ -21,6 +22,7 @@ import {nathanAprons} from './architecture-nathan-grounds.js'
 import {awateaAprons} from './architecture-awatea-plan.js'
 import {landingAprons} from './architecture-te-tiki-plan.js'
 import {depotAprons} from './architecture-depot-plan.js'
+import {mill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
 import {kawana,kawanaCrossing} from './architecture-kawana-plan.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
@@ -37,7 +39,7 @@ export function roadPage(raw,n,integrated=false){
   const {areas,aisles,sites:lots,cuts}=parkingSurface(s)
   const yards=landingAprons(s,tankYards(s,siloYards(s,lots)))
   const depots=depotAprons(mahunga,s,awateaAprons(s,nathanAprons(s,yards)))
-  const sites=depotAprons(kawana,s,depots)
+  const sites=depotAprons(kawana,s,depotAprons(mill,s,depots))
   if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null
   const canvas=new OffscreenCanvas(n,n)
   const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
@@ -128,6 +130,7 @@ export function roadPage(raw,n,integrated=false){
   for(const r of pavedPaths)line(r[7],.05,r[2]*.01,'#d70000')
   if(s.j===5&&(s.i===8||s.i===9))pakurangaApron(g,s)
   if(s.i===1&&s.j===12)bankPaint(g,{roadWhite:'#ffed00',roadAmber:'#ffda00',tar:'#d70000'},null,0,s)
+  if(s.i===3&&s.j===8)millPaint(g,{roadWhite:'#ffed00',roadAmber:'#ffda00',tar:'#d70000'},null,0,s)
   if(s.i===14&&s.j===23&&areas[34]){
     // This lot postdates the aerial. Its asphalt is already in area
     // 34. Share the stripe positions and the source geometry checks

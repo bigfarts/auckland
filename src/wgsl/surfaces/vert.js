@@ -498,11 +498,12 @@ export const cityRill=[
   FacadesVert.cityRill
 ]
 
-export const homeBrick=[
+const masonry=[
   Types.directionalLightShadowSurface, Uniforms.physicalVert, Attributes.surfaceRock,
   Varyings.physicalHomeBrick, Bindings.surfaceVert, LightFunctions.transformNormalByInverseViewMatrix,
-  StreetVert.homeBrick
 ]
+export const homeBrick=[...masonry, StreetVert.homeBrick]
+export const veneer=[...masonry, StreetVert.veneer]
 
 export const archBrick=[
   Types.directionalLightShadowSurface, Uniforms.physicalVert, Attributes.surfaceRock,

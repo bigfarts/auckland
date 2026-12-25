@@ -57,7 +57,7 @@ import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
 import {railFronts} from './architecture-porters.js'
 import {distantGarden} from './vegetation-glasshouse-distance.js'
-import {oldStages,stageShell} from './architecture-bandstands-shell.js'
+import {oldStages,oldTram,stageShell} from './architecture-bandstands-shell.js'
 import {bandSite} from './architecture-bandstands-plan.js'
 import {bandShell} from './vegetation-rotunda-plan.js'
 import {missingStems,appendStems} from './vegetation-pit-fill.js'
@@ -91,6 +91,7 @@ import {nathanResidences} from './architecture-nathan.js'
 import {ridgeHouse} from './architecture-ridge-sections.js'
 import {koAwatea} from './architecture-awatea.js'
 import {landingWarehouse} from './architecture-te-tiki.js'
+import {mahungaMill} from './architecture-mahunga-mill.js'
 import {mahungaWarehouse} from './architecture-mahunga.js'
 import {kawanaSheds} from './architecture-kawana.js'
 import {wellesleyPlan} from './architecture-lower-wings.js'
@@ -265,7 +266,7 @@ function building(b,s,r){
   if(koAwatea(b,r))return
   if(ridgeHouse(b,r))return
   if(landingWarehouse(b,r))return
-  if(mahungaWarehouse(b,r))return
+  if(mahungaWarehouse(b,r)||mahungaMill(b,r))return
   if(kawanaSheds(b,r))return
   if(wellesleyPlan(r))return wellesleyCentre(b,m)
   if(k===11&&grandstand(b,m))return
@@ -463,7 +464,7 @@ function unpack(i,j,b){
   const sheds=serviceOutlook(i,j,p,n,len,oldOutbuilding(i,j,p,n,len,halls))
   const priorRoofs=oldFolds(i,j,p,n,len,oldFickling(i,j,p,n,len,sheds))
   const registered=registeredBuildings(i,j,p,n,len,oldSavage(i,j,p,n,len,priorRoofs))
-  const roofs=oldStages(i,j,p,n,len,registered)
+  const roofs=oldTram(i,j,p,n,len,oldStages(i,j,p,n,len,registered))
   const priorShapes=pakurangaRanges(i,j,p,n,len,obsoleteShapes(i,j,p,n,len,roofs),shapeHash)
   let rows=stationRanges(i,j,p,n,len,priorShapes)
   // Original Northcote shelter box. Verify the full position stream

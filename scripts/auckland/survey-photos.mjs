@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {unpackSheet} from '../../src/auckland/archive.js'
+import {ridgeOpenings,ridgePoint,ridgeSite} from '../../src/auckland/architecture-ridge-plan.js'
 import {cornerRows} from '../../src/auckland/architecture-corner-rows.js'
 import {shopElevation} from '../../src/auckland/architecture-shop-colours.js'
 import {shopSection,shopSpans} from '../../src/auckland/architecture-shop-sections.js'
@@ -18,6 +19,7 @@ import {identityPages} from '../../src/auckland/architecture-identity-data.js'
 import {shopWalls} from '../../src/auckland/architecture-retail-dimensions.js'
 import {observedFaces,fittedTints,fittedPanels} from '../../src/auckland/architecture-band-plan.js'
 import {panelTints} from '../../src/auckland/architecture-panel-tints-data.js'
+import {wallRepeat} from '../../src/auckland/architecture-street-cladding.js'
 import {fittedPages} from '../../src/auckland/architecture-tint-volumes-data.js'
 import {bandPages as verandas} from '../../src/auckland/architecture-veranda-data.js'
 
@@ -241,6 +243,22 @@ for(const [raw,id,,stamp,a,b,held] of panels.reviewed){
   assert.deepEqual(row.slice(1,4),[q[1],sequence,capture.date])
   for(const frame of [a,b,held])if(!row.slice(4).includes(frame))row.push(frame)
 }
+// Supplement an existing tint plane only when the independent survey
+// confirms its directed endpoints and the original footprint.
+for(const item of read('wall-repeats').observations){
+  const {id,stamp,sequence,levels}=item
+  const raw=[...fittedTints,...fittedPanels].find(t=>t[0]===id)
+  const signed=raw&&wallRepeat(raw)
+  assert(signed&&signed[1]===stamp)
+  if(!levels)continue
+  const entry=extras.find(q=>q.id===id)
+  const row=rows.find(q=>q[0]===id)
+  assert(entry?.stamp===stamp&&row?.[1]===stamp&&row[2]===sequence)
+  assert.deepEqual(entry.segments,[[...signed[2].slice(0,4).map(v=>v/10),[]]])
+  entry.segments[0][4]=signed[6].levels.flat().map(slot=>slot.slice(0,2))
+  for(const [frames] of levels.flat())for(const frame of frames)
+    if(!row.slice(4).includes(frame))row.push(frame)
+}
 // Only the horizontal spans with two visible jambs belong on the map.
 // The ordinal on each directed edge indexes upper then ground lights.
 // The Onekiritea fence hides the sill but leaves both jambs visible.
@@ -272,6 +290,45 @@ for(const [id,key,frames,faces] of [
   const sequence=row[2],views=[...new Set([...row.slice(4),...frames])].sort((a,b)=>a-b)
   for(const k of views)assert(sequences[sequence].frames[k]||panels.cameras[sequence].extra[k])
   row.splice(4,row.length-4,...views)
+}
+// The museum cottages share opening positions with the walk. Do not count
+// doors, the hidden rear extension or the oblique west-facing estimates.
+{
+  const raw=layer=>{
+    const path=new URL('../../Auckland-data/'+layer+'/-2_0.js',import.meta.url)
+    return gunzipSync(Buffer.from(readFileSync(path,'utf8').split('"')[3],'base64'))
+  }
+  const sheet=unpackSheet(raw('sheets'),false,raw('roofs'))
+  const photos=[
+      "https://commons.wikimedia.org/wiki/File:Front,_Engineer%27s_Cottage,_MOTAT.jpg",
+      "https://commons.wikimedia.org/wiki/File:Side_view,_Engineer%27s_Cottage,_MOTAT.jpg",
+      "https://commons.wikimedia.org/wiki/File:Willow_Cottage,_MOTAT,_frontal.jpg",
+      "https://commons.wikimedia.org/wiki/File:Willow_Cottage,_MOTAT,_from_right.jpg"
+  ]
+  for(const id of [3965685,3965681]){
+    const row=sheet.b.find(r=>r[0]===id)
+    const s=ridgeSite(row)
+    assert(s,'Changed cottage plan '+id)
+    const {front,east,back}=ridgeOpenings(s)
+    const {left:l,right:r,front:a,back:c}=s
+    const segments=[]
+    function span(x,z,u,v,windows){
+      const length=Math.hypot(x-u,z-v)
+      const slots=windows.filter(q=>!q[6]).map(([x,w])=>{
+        assert(x-w*.5>0&&x+w*.5<length)
+        return [(x-w*.5)*100,(x+w*.5)*100].map(q=>Math.round(q*10)/10)
+      })
+      if(slots.length)segments.push([...ridgePoint(s,x,z),...ridgePoint(s,u,v),slots])
+    }
+    span(l,a,r,a,front)
+    span(r,a,r,c,east)
+    if(s.rear)span(r,c,s.rear[1],c,back)
+    const k=s.timber?2:0
+    const pages=[['Front',photos[k]],['Side',photos[k+1]]]
+    const note=s.timber?'The two front windows are visible behind the veranda. The other walls are partly hidden.':
+      'The photos locate windows on the front, side and part of the rear wall. Two windows seen at a steep angle are omitted from this count.'
+    extras.push({id,stamp:structureStamp(row),segments,pages,note})
+  }
 }
 rows.sort((a,b)=>a[0]-b[0])
 assert.equal(rows.length,new Set(rows.map(q=>q[0])).size)

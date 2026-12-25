@@ -44,10 +44,12 @@ def relevant(path):
             yield w, (shape, tone, material, use, tags.get("building:levels"))
 
 
-def load_sites(sources):
+def load_sites(sources, *, all_shells=False):
     boxes = [[w, *p.bounds] for w, (p, *_) in sources.items()]
     command = ["node", "--single-threaded", "--v8-pool-size=1",
                str(Path(__file__).with_name("house-wall-rows.mjs"))]
+    if all_shells:
+        command.append('--all-shells')
     raw = subprocess.check_output(command, input=json.dumps(boxes).encode())
     by_way = defaultdict(list)
     for line in raw.splitlines():

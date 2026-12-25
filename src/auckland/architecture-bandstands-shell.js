@@ -1,3 +1,4 @@
+import {tram,gable,cover} from './architecture-tram-plan.js'
 // Signed historical roof pages. A mismatched or already-claimed range
 // must retain its own envelope, without adding a second one above it.
 import {pergola} from './architecture-pergola-plan.js'
@@ -46,6 +47,7 @@ function vineTunnel(b){
 
 export function stageShell(b,s,packed=false){
   if(s===pergola)return vineTunnel(b)
+  if(s===tram)return shelterShell(b)
   if(s===cornwall&&packed)vineTunnel(b)
   const [x,z]=s.axis
   b.cell(x,z)
@@ -98,4 +100,40 @@ export function stageShell(b,s,packed=false){
     face(0x7b7c78,...strip(j,r,t),[0,t,0])
   }
   if(s===cornwall)line([0,98.344,0],[0,98.868,0],.092,0x545862)
+}
+
+// Two independent stamped ranges share this sheet. A change in the
+// Domain mesh must neither suppress nor duplicate the Symonds shelter.
+export function oldTram(i,j,p,n,len,rows){
+  if(i!==1||j!==0||n!==71313||len!==93993)return rows
+  const first=69339,end=69511
+  if(shapeHash(p,n,first,end-first)!==4116291599||rows?.some(q=>q.first<end&&q.end>first))return rows
+  return [...(rows??[]),{first,end,platform:tram}].sort((a,b)=>a.first-b.first)
+}
+
+function shelterShell(b){
+  const [x,z]=tram.axis
+  b.cell(x,z)
+  const {face,line,box}=frame(b,tram.axis,0)
+  const red=0x965443,light=0xcdbda8,iron=0x3c4852
+  box(0,69.95,-1.4,9.76,4.94,2.48,red)
+  box(0,74.83,1.12,3.08,.29,2.56,light)
+  for(const s of [-1,1]){
+    box(s*3.21,69.95,1.11,3.34,5.02,2.58,red)
+    for(const u of [1.74,2.78,4.66])box(u*s,72.17,2.398,.371,3.24,.244,light)
+    box(s*3.73,73.56,2.416,1.08,1.31,.061,0x473535)
+    line([0,77.078,2.23],[s*2.78,75.752,2.23],.181,light,.33)
+  }
+  for(let i=1;i<gable.length;i++){
+    const [u,h]=gable[i-1],[w,t]=gable[i]
+    face(0x63666a,[u,h,2.31],[w,t,2.31],[w,t,-2.64],[u,h,-2.64],25)
+    face(red,[u,74.81,-2.64],[u,h,-2.64],[w,t,-2.64],[w,74.81,-2.64])
+    const crest=k=>k===0?77.065:Math.abs(k)<3?75.73:75.48
+    face(red,[u,74.911,2.4],[w,74.911,2.4],[w,crest(w),2.4],[u,crest(u),2.4])
+  }
+  line([0,77.03,2.23],[0,77.92,2.23],.227,light)
+  for(const v of [2.4,3.65]){
+    const p=v+1.25
+    face(iron,[-2.94,cover(p),p],[2.94,cover(p),p],[2.94,cover(v),v],[-2.94,cover(v),v],25)
+  }
 }

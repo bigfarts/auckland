@@ -599,8 +599,8 @@ export const surfaces={
     "colour mapped normals sky512 smooth":[V.physicalResin,F.basaltWallUltra]
   },
   "physical/Auckland daylight Auckland clay veneer":{
-    "colour mapped bump sky256 smooth":[V.homeBrick,F.homeBrick],
-    "colour mapped bump sky512 smooth":[V.homeBrick,F.homeBrickUltra]
+    "colour mapped bump sky256 smooth":[V.veneer,F.homeBrick],
+    "colour mapped bump sky512 smooth":[V.veneer,F.homeBrickUltra]
   },
   "physical/Auckland daylight Auckland concrete masonry":{
     "colour mapped bump sky256 smooth":[V.homeBrick,F.archBlock],

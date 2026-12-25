@@ -12,21 +12,30 @@ The map uses the walking viewer's decoded exterior rings and internal courtyards
 * **LINZ outlines** links polygons by building ID to the [NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/) layer. The year is the end of the source survey period. Overlap is the area of intersection divided by the area of union, including recesses and holes. The maximum sampled gap is the bidirectional discrete Hausdorff distance in NZTM metres. The comparison starts at polygon vertices and adds quarter-edge samples when the initial gap exceeds 19 cm or the overlap with either outline is under 98%. A close match requires at least 0.95 overlap and at most 30 cm gap after rounding to 0.0001 and 1 cm respectively. An **Invalid source** badge means the model footprint is valid but the original polygon cannot be compared. The November snapshot includes a folded corner on 5215664, a centimetre-long reversal on 4088083 and a self-touching loop on 3877452. A malformed model in a matched pair stops the offline check with its building ID. The comparison checks fidelity to the published plan. It cannot verify today's exterior walls. Eaves, image parallax and survey dates can produce visible offsets.
   On [repositioned houses](offset-survey.md), the dashed outline shows the old ring. The solid shape is the one the viewer uses for walls and walking.
 * **Roof treatment** distinguishes stepped model geometry and fitted roof planes from simpler forms. The 2024 elevations also inform the model, so the laser test is a consistency check. It does not supply independent precision for every house.
-* **Street observations** include [KartaView controls](street-cladding.md) and [paired angled views](oblique-fronts.md). A measured material on one wall leaves other walls unverified. Missing measurements are common. Door colours, windows, trim, landscaping and interior detail can still be estimates.
+* **Façade evidence** distinguishes observed windows, walls documented in photos, whole-building finishes and outlines with no linked record. The colour represents the most specific evidence available. An observation can cover just one wall or one storey.
 
-When you select a building on the street layer, the dated frame links lead
-to KartaView. Links marked **Angled views** lead to the source listing pages.
-Opening the atlas itself fetches no street imagery. The
-thick green lines follow the specific walls matched to photos. White
-segments mark the plan position of observed windows. Several storeys
-can coincide in plan. A painted wall or gable can appear without any
-recorded windows. Neither the coloured line nor the number of sampled
-features indicates how much cladding is visible in a particular photograph.
+On the façade layer, green lines trace the photographed walls of buildings
+with measured windows. Blue lines mark walls with surface evidence alone.
+White strokes show window spans in plan. Several storeys can coincide.
+Select a building to see the source pages, including [KartaView frames](street-cladding.md),
+[angled views](oblique-fronts.md) and [museum photographs](https://bigfarts.github.io/auckland/survey.html?here=-1970,1179&id=3965685&layer=street&scale=11).
+The atlas fetches no street imagery. Trims, paint, hidden openings and
+repeated bays can still be estimates.
+
+The finish records join closed OpenStreetMap building polygons to the
+current archive by overlap. A single candidate must share more than 78%
+of each shape and more than 72% of their union. The test rejects competing
+matches and checks the sheet, class, ID and footprint revision. Additional
+[residential records](house-wall-tags.md) include paired halves with
+matching attributes. The inspector displays a tagged finish for the whole
+building. It cannot tell which returns were painted or whether the paint
+has changed. A named colour uses a representative swatch.
+
 [See an example in Te Atatū Peninsula](https://bigfarts.github.io/auckland/survey.html?here=-9084,-551&id=-156254832326&layer=street&scale=11).
 
 ## Reproduce the checks
 
-Use a recent Node installation with the project dependencies, a C++17 compiler, Python 3.11 with requests, numpy, rasterio and Shapely 2. The inputs are the checked-in archive, the Auckland portion of the public [outlines service](https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LINZ_NZ_Building_Outlines/FeatureServer/0), and the Auckland 2024 1 m DSM and DEM in NZTM2000. Place corresponding TIFFs in `$ELEVATION/dsm` and `$ELEVATION/dem` using the same basename, as in the [credits](../../public/credits.txt). The snapshot used here is the 18 November 2026 layer revision with 694,127 source IDs. Later service updates can change results. Keep a snapshot intact to rerun comparisons.
+For the finish check, prepare the [same building ways extract](house-wall-tags.md) in `$CACHE`. Use a recent Node installation with the project dependencies, a C++17 compiler, Python 3.11 with requests, numpy, rasterio and Shapely 2. The inputs are the checked-in archive, the Auckland portion of the public [outlines service](https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LINZ_NZ_Building_Outlines/FeatureServer/0), and the Auckland 2024 1 m DSM and DEM in NZTM2000. Place corresponding TIFFs in `$ELEVATION/dsm` and `$ELEVATION/dem` using the same basename, as in the [credits](../../public/credits.txt). The snapshot used here is the 18 November 2026 layer revision with 694,127 source IDs. Later service updates can change results. Keep a snapshot intact to rerun comparisons.
 
 ```sh
 work=screens/outline-check
@@ -39,6 +48,7 @@ python3 scripts/auckland/outline-omissions.py "$work/pages.jsonl" "$work/matched
 python3 scripts/auckland/outline-report.py "$work" survey-data
 python3 test/outline-controls.py
 node scripts/auckland/survey-photos.mjs --check
+python3 scripts/auckland/survey-finishes.py "$CACHE/ways.gz" --check
 node test/survey-evidence.mjs --all
 node test/survey-browser.mjs
 ```

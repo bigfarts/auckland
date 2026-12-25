@@ -4,7 +4,7 @@
 import {ridgeGrounds} from './architecture-ridge-gardens.js'
 import {frame} from './architecture-frame.js'
 import {roomCoordinates} from './architecture-rooms.js'
-import {ridgeSite,ridgePoint} from './architecture-ridge-plan.js'
+import {ridgeSite,ridgePoint,ridgeOpenings} from './architecture-ridge-plan.js'
 
 const white=0xe9e6dc,shadow=0x51493b,metal=0x858785
 function make(b,s){
@@ -203,20 +203,15 @@ function wall(g,u,v,du,dv,length,upper,openings=[],deck=g.s.deck){
 }
 
 function shell(g){
-  const {s}=g,{left:l,right:r,front:a,back:c,section:p,timber}=s
+  const {s}=g,{left:l,right:r,front:a,back:c,section:p}=s
   const w=r-l,d=c-a,flat=(n,h)=>[[0,h],[n,h]]
-  const front=timber?[[1.739,1.084,.63,2.049,2,4],[3.464,.838,0,2.071,2,2,true],[5.226,1.084,.63,2.049,2,4]]:
-    [[2.32,1.134,.742,2.275,2,2],[4.766,1.032,0,2.331,1,1,true],[6.866,1.018,.761,2.275,2,2]]
-  const east=timber?[]:[[3.679,.924,.779,2.224],[6.36,.964,.779,2.224],[9.619,.967,.779,2.263],[11.936,.694,1.175,2.049,1,2]]
+  const {front,east,west,back}=ridgeOpenings(s)
   // The concealed elevations have no dependable joinery observation.
   // Keep them closed where a real aperture cannot be located.
   wall(g,l,a,1,0,w,flat(w,height(p,a)),front)
   wall(g,r,a,0,1,d,p.map(([v,y])=>[v-a,y]),east)
-  // The front photograph also resolves two complete sash outlines
-  // on the return. Width is weakly constrained at this grazing angle.
-  const west=timber?[]:[[c-3.86,.99,.716,2.314],[c-6.78,.979,.716,2.314]]
   wall(g,l,c,0,-1,d,p.map(([v,y])=>[c-v,y]).reverse(),west)
-  wall(g,r,c,-1,0,w,flat(w,height(p,c)),s.rear?[[1.187,1.04,.577,1.949,2,2]]:[],s.landing?.[3])
+  wall(g,r,c,-1,0,w,flat(w,height(p,c)),back,s.landing?.[3])
   // Close the depth of the lapped cladding at both returns. Face
   // strips alone leave a see-through vertical seam at grazing angles.
   function corner(x,v,y,h){

@@ -1,4 +1,5 @@
 import {bankPaint} from './architecture-landing-office.js'
+import {millPaint} from './architecture-mahunga-mill-yard.js'
 import {oxideApproach} from './architecture-pergola.js'
 import {laneStamp} from './architecture-plan-stamp.js'
 import {savagePaving,savagePath} from './savage-plan.js'
@@ -7,6 +8,7 @@ import {surveyedDivider} from './streetscape-centre-gaps.js'
 import {shoreCuts} from './shore-subdivide.js'
 import {outcrops} from './coastal-mesh.js'
 import {summitWay} from './maungakiekie-plan.js'
+import {shelterApron} from './architecture-tram-plan.js'
 import {summitRoad} from './maungakiekie-road.js'
 import {summitPaving,summitMarkings} from './maungakiekie-paint.js'
 import {tihiGround,tihiDrive} from './maungawhau-paint.js'
@@ -386,10 +388,12 @@ export function raster(b,size,groundHeight=null){
   tihiGround(g,b,STONE)
   summitPaving(g,b)
   savagePaving(g,b)
+  if(Math.abs(cx-1239)<radius+12&&Math.abs(cz-206)<radius+12)shelterApron(g,b,bitumenPath)
   gardenCourts(g,b,pad)
   ngaohoPaint(g,b)
   druryMarkings(g,b,pad,deck)
   bankPaint(g,deck,b,pad)
+  millPaint(g,deck,b,pad)
   campusPaving(g,b,pad)
   glennPaving(g,b,pad)
   hallApron(g,b)
@@ -557,7 +561,8 @@ export function gridSampler(b,heights,n,step,retention){
 
 function parkingRows(b,height){
   const seen=new Set()
-  for(const {x,z,tx,tz,width,depth} of forecourtBays(b.region,b.cx,b.cz,b.size*.5)){
+  for(const {x,z,tx,tz,width,depth,painted} of forecourtBays(b.region,b.cx,b.cz,b.size*.5)){
+    if(painted)continue
     const pos=(u,v,h=.141)=>{
       const a=x+tz*u+tx*v,c=z-tx*u+tz*v
       return [a,height(a,c)+h,c]

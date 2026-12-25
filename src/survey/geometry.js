@@ -1,5 +1,6 @@
 import {standPlan,standPeak} from '../auckland/architecture-grandstand-plan.js'
 import {placement} from '../auckland/architecture-placement.js'
+import {ridgeSite} from '../auckland/architecture-ridge-plan.js'
 import {corners} from '../auckland/architecture-rings.js'
 import {structureStamp} from '../auckland/architecture-plan-stamp.js'
 import {landmark} from '../auckland/architecture-landmarks.js'
@@ -59,7 +60,7 @@ export function footprint(r,s){
     section?.sections.peakHeight??shop?.crest??baySurvey(s,r)?.peak??recoverRoof(r)[4]*.1
   const moved=placement(r)
   const offset=moved&&{dx:moved.dx,dz:moved.dz}
-  return {id,offset,stamp:structureStamp(r),name:landmark(null,null,id)?.name??(stand&&r[9]||undefined),owner:s.i+'_'+s.j,
+  return {id,offset,stamp:structureStamp(r),name:landmark(null,null,id)?.name??((stand||ridgeSite(r))&&r[9]||undefined),owner:s.i+'_'+s.j,
     ...pathBounds(path),path,holes,area:Math.max(0,area(path)-holes.reduce((n,q)=>n+area(q),0)),
     height,base}
 }

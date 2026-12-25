@@ -53,9 +53,9 @@ checks use the same survey and cannot confirm every opening.
 Without the JSON, the test still covers fixed roof controls, stale
 data rejection, independent packed span checks, approach paving,
 two kerb intervals, thresholds, 567 internal yard probes and 2,643
-mapped route probes. Eight of the latter already touch neighbouring
-4076293 at the service lane return. The replacement leaves this
-separate structure intact and introduces no additional contacts.
+mapped route probes. The [factory](mahunga-mill.md)
+correction now restores the eight previously blocked probes on the
+service lane return. Each test requires clearance from both outlines.
 
 Auckland 2024 laser survey via LINZ and OpenTopography [Part 1](https://doi.org/10.5069/G9HH6H8T)
 and [Part 2](https://doi.org/10.5069/G9M906V9), survey by Woolpert,

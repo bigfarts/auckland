@@ -18,7 +18,7 @@ import {gablePanel} from '../src/auckland/architecture-wing-math.js'
 import {bandSurvey,fittedTints,fittedPanels} from '../src/auckland/architecture-band-plan.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
 import {mappedWall} from '../src/auckland/architecture-house-wall.js'
-import {measuredSides,sampledTones,panelPaint,measuredShell} from '../src/auckland/architecture-street-cladding.js'
+import {measuredSides,sampledTones,panelPaint,panelFinish,measuredShell} from '../src/auckland/architecture-street-cladding.js'
 
 const {world,area}=district(),pages=new Set()
 const wallTints=[...fittedTints,...fittedPanels]
@@ -127,11 +127,18 @@ for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone]of wallTints){
   }
   for(const level of [0,1,2]){
     const next=mesh(level,tone)
-    // Force a missed signed edge without changing the geometry input.
-    // Compare every position, normal, UV, index and material.
-    samples[0]={...q,x:q.x+1}
+    // Changing only the paint must preserve every position, normal,
+    // UV, index and material. A measured course is separate evidence,
+    // so retain its signed endpoints while testing the original hue.
+    const prior=cover?skin.body:review?.[7]??(record[1]===stamp?record[17]:skin.body)
+    if(q.profile){
+      assert(panelFinish(samples,e,skin,m.r[2]))
+      assert.equal(panelFinish([{...q,x:q.x+1}],e,skin,m.r[2]),undefined)
+      assert.equal(panelFinish(samples,e,skin,m.r[2]+1),undefined)
+    }
+    samples[0]=q.profile?{...q,tone:prior}:{...q,x:q.x+1}
     let old
-    try{old=mesh(level,cover?skin.body:review?.[7]??(record[1]===stamp?record[17]:skin.body))}finally{samples[0]=q}
+    try{old=mesh(level,prior)}finally{samples[0]=q}
     assert.equal(next.length,old.length)
     let changed=false
     for(let i=0;i<next.length;i++){

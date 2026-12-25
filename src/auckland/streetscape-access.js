@@ -52,6 +52,7 @@ import {shopAprons,customerAprons,hallAccess,hallAprons,upperApproach} from './s
 import {awateaApproach} from './architecture-awatea-plan.js'
 import {landingPlan,landingCourt,landingCuts} from './architecture-te-tiki-plan.js'
 import {depotCuts,depotCourt} from './architecture-depot-plan.js'
+import {mill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
 import {kawana} from './architecture-kawana-plan.js'
 import {commercialUse} from './architecture-retail-use.js'
@@ -1245,7 +1246,7 @@ function apronPlan(region,m){
   const k=mappedShop?4:m.r[6]
   if(k===7)return awateaApproach(m.r)
   if(k===6&&(m.s.i===3&&m.s.j===8||m.s.i===-1&&m.s.j===-5)){
-    const site=m.s.i===3?mahunga:kawana
+    const site=m.s.i===3?(m.id===4076293?mill:mahunga):kawana
     const unit=site.unit(m.r)
     if(unit){
       const item=depotCourt(site,unit,region,clearBay)

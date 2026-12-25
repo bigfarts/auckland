@@ -1,3 +1,5 @@
+import {tram,tramCanopy} from './architecture-tram-plan.js'
+import {bandSite} from './architecture-bandstands-plan.js'
 import {within} from './world.js'
 import {corners,edges} from './roofs.js'
 import {retailWalk} from './architecture-walk.js'
@@ -11,7 +13,8 @@ function fasciaEdges(w,m){
   if(canopies.has(m))return canopies.get(m)
   const k=m.r[6]
   const list=[]
-  if(m.id===4022101){
+  if(m.id===tram.id&&bandSite(m.r)===tram)list.push(tramCanopy)
+  else if(m.id===4022101){
     const walls=edges(corners(m.r[1],m.s)),front=walls[5]
     const l=-41.1,r=front.w*.5+.301,d=(l+r)*.5
     list.push({...front,cx:front.cx+d*front.nz,cz:front.cz-d*front.nx,w:r-l,projected:2.921,under:59.612})
@@ -44,7 +47,7 @@ export function galleryClearance(ctx,x,z){
     const {b,w}=ctx
     ctx.canopies=[]
     for(const m of w.houses(b.cx,b.cz,b.size*.5+41,true)){
-      if(![3,4,5,11].includes(m.r[6]))continue
+      if(m.id!==tram.id&&![3,4,5,11].includes(m.r[6]))continue
       ctx.canopies.push(...fasciaEdges(w,m))
     }
   }

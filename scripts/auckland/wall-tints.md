@@ -1,6 +1,6 @@
 # Six additional photographed wall colours
 
-Two surfaces on the same wall can reveal its dominant tone even when parked cars, roofs or foliage hide the joinery. These records change one directed wall per building. A wall can have several finishes, so this treatment approximates the main colour. The existing material, board spacing, windows, doors, foundations, roof, address and walking geometry remain in use. The building atlas links to the two fitting frames and counts zero measured windows from these observations.
+Two surfaces on the same wall can reveal its dominant tone even when parked cars, roofs or foliage hide the joinery. These records change one directed wall per building. A wall can have several finishes, so this treatment approximates the main colour. This colour-only pass leaves wall geometry unchanged. Where later measurements are available, the [wall course survey](wall-repeats.md) and the fitted volumes below supply their own materials, openings and additional frame links.
 
 ## Sources
 

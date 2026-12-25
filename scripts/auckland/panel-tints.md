@@ -5,6 +5,8 @@ of 20 houses. Seven have no other surveyed cladding. Thirteen retain
 their independent observations on other walls. Only the directed edge
 receives the measured colour in the near, medium and distant meshes.
 The tool changes no material, window, setback, roof, path or collision.
+The [wall course survey](wall-repeats.md) separately checks visible
+materials and upper windows on a subset of these walls.
 
 ## Source observations
 

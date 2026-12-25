@@ -2,7 +2,7 @@
 
 The original 1 m infill pass can follow a roof out along a fence, tree or carport and continue onto a different roof. This review started with repeated interior vertices on otherwise unsupported inferred plans. A neck in a raster mask does not establish either a party wall or a separation.
 
-Using the [Auckland 2024–25 aerial survey](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/) at the viewer's 60 cm resolution, the [2024 elevation grids](outline-audit.md) and the mapped addresses, 68 joined or self-touching plans on 32 sheets now describe 490 building envelopes. An envelope can contain a pair of attached dwellings or a continuous terrace. The plan remains an inference. Shadow, overhangs and gaps narrower than a metre limit these traces. Occupancy, door and window positions, cladding, fences and small attached shelters are not established by this evidence.
+Using the [Auckland 2024–25 aerial survey](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/) at the viewer's 60 cm resolution, the [2024 elevation grids](outline-audit.md) and the mapped addresses, 106 joined or self-touching plans on 44 sheets now describe 770 building envelopes. An envelope can contain a pair of attached dwellings or a continuous terrace. The plan remains an inference. Shadow, overhangs and gaps narrower than a metre limit these traces. Occupancy, door and window positions, cladding, fences and small attached shelters are not established by this evidence.
 
 The first 28 are self-touching contours. Seven neighbouring contours at Takanini and Whenuapai were topologically valid but ran across visible building separations. For example Nganui Avenue had a single commercial model spanning eleven houses and another spanning the houses on both sides of a series of rear gardens. The break between roof masses, address spacing and the aerial image support the revised groups. A continuous roof containing multiple addresses remains one volume where a shared wall is likely.
 
@@ -13,6 +13,20 @@ At Babina Avenue the three parallel roof crests over a terrace of four addresses
 Eleven further commercial blocks around Earlywood Road and Kuaka Drive at Takanini became 119 residential envelopes. On Kuaka Drive and Kapowai Boulevard there are broad hipped roofs, pairs of repeated narrow ridges and single end houses. The traces preserve likely duplexes. A dark valley between parallel ridges alone does not establish a passage between buildings. All 147 address points inside the revised groups have a single owner.
 
 A review of eleven long residential rows in Flat Bush, Ōpaheke and Takanini found 108 distinct main roofs. These include the sloping site on Koromeke Street, the opposite Uru Drive houses, and the single-storey rows on Archibald Lane and Farranfore Road. The original contours held 108 address points. Each of the 109 covered after tracing falls in one envelope. At Paripari Street the survey supports a main roof missed at number 3. Two addresses on the Matahae Drive corner fall on the same roof, which remains a single envelope. The outlines follow the principal storeys where lower additions are ambiguous.
+
+Nine further groups around Karaka, Papakura, Whenuapai, Flat Bush and Wainui contain 91 envelopes. On Exmoor Road and Lusitano Drive, a single shallow roof over two addresses separates the higher, individually ridged houses. Seven such pairs remain together. On Joseph McDonald Drive, the mapped driveway ends constrain the street edge of the houses. There are 95 address points within the original contours and 98 inside the revised groups, including the sloping end roof on Farmland Road. Tracing cannot reliably distinguish a narrow alley from a shared passage or establish legal boundaries.
+
+Nine further groups at Waotāpuke Place, Tūkauri Place, McQuoids Road, Gum Spear Road, Nganui Avenue, Waituarua Drive, Opoka Street, Rauaruhe Road and Southridge Road resolve to 87 main roofs. All 125 previously covered address points are retained. Three more lie inside the revised groups. At Gum Spear and McQuoids the old roofs spanned opposing rows on both sides of open back gardens. One home shows a third storey above two lower wings. Only the principal upper roof is represented, since a single eave cannot fit the lower wings as well.
+
+On Waotāpuke and Tūkauri, a long, shallow roof meets a pair of steeper transverse gables on each of nine terraces. The optional cross field records their local V coordinate along the main ridge, then the U coordinates of the transverse crests, by home index. The fit compares a common rise and two perpendicular slopes against the simpler options. Each crest requires eight training cells within 1.25 m of its centreline and at least 2 m away from the crossing axis. The renderer uses positive and negative slopes for the two directions. Tests probe the height surface used by the renderer along both axes and between them.
+
+Another five groups at Harore Road, Murphys Road, Koropa Road, Carrygawley Road and Vincent McGrath Crescent describe 34 principal roofs. These cover the 53 address points inside the former contours and two additional points. Six of the eight Harore Road roofs have two measured cross gables, bringing the tested total to 30 junctions. The three long Swanson terraces have shallow single slopes at slightly different elevations. The gap widths remain estimates, especially for the closely spaced gabled units along Murphys Road.
+
+Six more self-touching contours on Brigham Creek Road, near Old Railway Road, and on School Road, Waiora Road, Pacific Heights Road and Wallace Road each have a supported continuous main roof. All 1,277 cell centres inside those new outlines are elevated. The double crest at Whenuapai spans two addresses. The revised outline follows the roof behind the vehicle access. At Waimauku only the higher twin-ridged main structure is traced. The low shelter and sides of the building obscured by vegetation remain uncertain.
+
+At Kumeū the broad hipped roof has a measured rise near the fitter’s 3.9 m limit. For hips whose initial regression estimates 4.0 to 4.8 m the fitter also tries the maximum permitted rise and the slope that reaches it at the measured half-width. The usual height error, wall and slope limits still apply. The small ridge extension on the road side is not resolved.
+
+Nine further groups around Karaka, Flat Bush and Clevedon describe 62 roof masses. All 83 original address points remain inside exactly one main outline. The broad roofs at Lusitano Drive cover up to four addresses each. Ōkauanga Road and Te Ara Wai Tukutuku have paired addresses and compact gaps between pairs of homes. On the steeper streets in Flat Bush, including Kapara Street, the base height is measured independently for each detached house. At Tullymore Drive the end roof follows the diagonal corner. Lower single-storey projections below the main ridges remain incomplete.
 
 ## Existing solar arrays
 
@@ -32,14 +46,25 @@ In a review of 107 large, unlabelled candidate groups with at least six addresse
 | Wainui, Paparahi Place | -7_-26 | 1 | 12 | No valid cells at this group |
 | Takanini, Sapwood Crescent | 14_17 | 2 | 32 | 2,400 of 4,497 and 1,580 of 3,243 original interior cell centres |
 
+A further 150 candidate groups had at least five addresses and outlines of at least 850 m². This second review excludes all 107 previous candidates. Twelve more groups with 81 addresses had incomplete elevation coverage.
+
+| Area | Sheet | Groups | Address points | Elevation coverage |
+| --- | --- | ---: | ---: | --- |
+| Karaka, Hayfield Way and Fort Lincoln Loop | 10_20, 10_21 | 2 | 18 | No valid cells |
+| Ramarama, Hillock Rise, Komako Lane, Roslyn Farm Street and John Main Drive | 15_26 | 5 | 31 | No valid cells |
+| Wainui, Kotuitui Drive, Paparahi Place and Makenu Crescent | -6_-26, -7_-26 | 3 | 19 | No valid cells |
+| Ōrewa, Godfrey Drive | -6_-25 | 1 | 6 | No valid cells |
+| Papakura, Frazen Avenue | 15_18 | 1 | 7 | 458 of 1,017 original interior cell centres |
+
 ## Reading the controls
 
 The JSON file records the original inferred ID and sheet, a local origin in metres, a clockwise angle from east and roof displacement per metre above terrain for sampling the photo. A zero displacement is used where the flight direction is unclear. The homes list contains storeys, use (1 house or 2 attached) and a rectangle or a polygon in local metres. Boundaries are visually traced just inside visible roof edges and checked against neighbouring outlines, mapped approaches and the surface grid. An original survey signature includes the old base and ring, full and bare pitch signatures, original roof colour and nearby inventory within 3 m of the complete edit.
 
 The fitter uses the median DEM elevation and compares flat, hip, gable and single-plane forms against absolute DSM elevations. A steep ridge can meet a lower, flatter apron. An optional gables list by zero-based home index supplies the local U positions of multiple transverse crests. Each needs at least eight training samples within 1.25 m. The fitter tries a shared eave level, pitch and rise across the list. Unverified secondary structures are left out. One-metre cell centres inset by 65 cm supply height samples. The fit uses local integer cells where (x + 3z) mod 5 is less than four. Group four checks the final renderer at different cells of the same survey. The roof choices and traces were reviewed on the same imagery and DSM. These checks cannot estimate accuracy on unseen properties.
 
-* 83,993 of 84,914 interior cell centres rise at least 1.75 m above terrain. That includes all interior cells before the inset. Height alone would also admit trees.
-* At 12,895 check cells shared by the old and new interiors, mean absolute surface height error falls from 1.003 to 0.246 m. Across all 13,617 new check cells the error is 0.257 m. The check evaluates the renderer's wall and pitch function before small hardware or trim.
+* 130,587 of 131,829 interior cell centres rise at least 1.75 m above terrain. That includes all interior cells before the inset. Height alone would also admit trees.
+* At 19,972 check cells shared by the old and new interiors, mean absolute surface height error falls from 0.986 to 0.226 m. Across all 21,174 new check cells the error is 0.238 m. The check evaluates the renderer's wall and pitch function before small hardware or trim.
+* Each of the 65 groups checked against the full street number index improves on its original mean shared error. These all have at least 101 shared check cells. The smaller contour repairs can be harder to judge from heights alone. Four of those show increases of 1 to 4 cm across 12 to 43 shared cells each while fixing invalid plan geometry.
 * Archive slots stay fixed. A group replaces one verified historical ID in place, then appends the remaining children. Their IDs are the signed source ID minus one trillion times the sibling number. Both live contours and neighbouring buildings, addresses and streets are checked. The separate AKV2 archive receives the whole group under one exact historical span. It rejects prior occupants and changed vertex coordinates.
 
 ## Reproduction

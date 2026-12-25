@@ -788,7 +788,7 @@ export const archBrick=[
 ]
 
 export const homeBrick=[
-  ...physicalTypes, Uniforms.physicalFragTactile, Fragments.surfacePierFace, Bindings.homeBrickFrag,
+  ...physicalTypes, Uniforms.physicalFragTactile, Fragments.archBlock, Bindings.homeBrickFrag,
   Variables.surfaceFrag, ...viewAndOutput, ...irradiance, ...physicalLight, ...shadows,
   FacadesFunctions.perturbNormalArb, StreetFunctions.jointCoverage, StreetFunctions.clayGrain,
   StreetFrag.homeBrick
@@ -2197,7 +2197,7 @@ export const archBrickUltra=[
 ]
 
 export const homeBrickUltra=[
-  ...physicalTypes, Uniforms.physicalFragTactile, Fragments.surfacePierFace, Bindings.homeBrickFrag,
+  ...physicalTypes, Uniforms.physicalFragTactile, Fragments.archBlock, Bindings.homeBrickFrag,
   Variables.surfaceFrag, ...viewAndOutput, ...irradiance, ...physicalLightUltra, ...shadows,
   FacadesFunctions.perturbNormalArb, StreetFunctions.jointCoverage, StreetFunctions.clayGrain,
   StreetFrag.homeBrick

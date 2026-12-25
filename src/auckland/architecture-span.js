@@ -1,4 +1,5 @@
 import {spanSite} from './architecture-span-plan.js'
+import {courtWings} from './architecture-court-wings.js'
 import {civicGarden} from './architecture-civic-garden.js'
 export {spanSite}
 import {surfaceFacets,drawSurveyRoof} from './architecture-roof-survey.js'
@@ -105,6 +106,7 @@ function atrium(b,arc,s,top){
 
 export function spanShell(b,m,outline,lines){
   const {r,s}=m,site=spanSite(r)
+  if(site?.courts)return courtWings(b,m,site.courts,lines??edges(outline??corners(r[1],s)))
   if(site?.garden)return civicGarden(b,m,site.garden,outline??corners(r[1],s))
   if(!site?.arc)return false
   const {vertices,faces,axis:[c,t]}=site.arc

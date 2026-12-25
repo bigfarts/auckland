@@ -29,7 +29,11 @@ try{
   for(const phone of [false,true]){
     const viewport=phone?{width:390,height:844}:{width:1440,height:917}
     const page=await browser.newPage({viewport,hasTouch:phone,isMobile:phone,reducedMotion:'reduce'})
-    const errors=[],assets=[]
+    const errors=[],assets=[],providers=[]
+    page.on('request',request=>{
+      if(/^https:\/\/(?:maps\.apple\.com|www\.google\.com|kartaview\.org|www\.openstreetmap\.org|commons\.wikimedia\.org)\//.test(request.url()))
+        providers.push(request.url())
+    })
     page.setDefaultTimeout(35000)
     page.on('pageerror',e=>errors.push(String(e)))
     page.on('response',r=>{if(!r.ok()&&r.status()!==304)errors.push(r.status()+' '+r.url());assets.push(r.url())})
@@ -152,6 +156,8 @@ try{
       await ready()
       const record=page.locator('#record')
       await record.locator('.source-photos').waitFor({state:'attached'})
+      assert.equal(await record.locator('a[href*="maps.apple.com"],a[href*="google.com/maps"]').count(),0)
+      assert.match(await record.locator('.source').first().textContent(),/Windows from photos/)
       assert.match(await record.textContent(),/3 walls · 9 windows/)
       assert.match(await record.textContent(),/17 Nov 2019/)
       const photos=record.locator('.source-photos a')
@@ -210,6 +216,24 @@ try{
       if(phone)await page.locator('#expand').tap()
       await capture(phone?'translated-phone':'translated')
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      views.search='here=-8955,6388&id=3702140&layer=street&scale=11'
+      await page.goto(views.href)
+      await ready()
+      assert.match(await record.textContent(),/Mapped finish/)
+      assert.match(await record.textContent(),/White/)
+      assert.equal(await record.locator('.rows a').first().getAttribute('href'),'https://www.openstreetmap.org/way/339920403')
+      assert.equal(await photos.count(),0)
+      if(phone)await page.locator('#expand').tap()
+      await capture(phone?'tag-phone':'tag')
+      views.search='here=-1970,1179&id=3965685&layer=street&scale=11'
+      await page.goto(views.href)
+      await ready()
+      await record.locator('.source-photos').waitFor({state:'attached'})
+      assert.match(await record.textContent(),/3 walls · 7 windows/)
+      assert.match(await summary.textContent(),/Engineer/)
+      if(phone)await page.locator('#expand').tap()
+      await capture(phone?'cottage-phone':'cottage')
+      assert.deepEqual(providers,[])
       assert.deepEqual(errors,[])
     }catch(e){
       console.error(errors,await page.locator('#summary').textContent().catch(()=>''));await capture('failed')

@@ -110,8 +110,6 @@ function sweep(b,c,s,a,h,n,dy,w){
   const left=-w*.5,right=w*.5
   elevation(b,l,a,r,h,z,5,salt,paint,n,columns,.632)
   if(b.level===2)return
-  returnWall(b,l,a,h,0,z,paint)
-  returnWall(b,r,a,h,z,0,paint)
   for(let i=0;i<n;i++){
     const y=a+i*dy
     const slab=y+dy*.123
@@ -189,8 +187,6 @@ function balcony(b,c,s,a,h,n,dy,seed){
   const room=close&&w>2.6
   const cap=s.rail
   elevation(b,l,a,r,h,z,5,finishTag(c,s),paint,n,columns,.468)
-  returnWall(b,l,a,h,d,z,s.surround)
-  returnWall(b,r,a,h,z,d,s.surround)
   soffit(b,l,r,h,z,d,s.industrial?s.warm:s.rails)
   const panes=Math.max(2,Math.round(w/1.333))
   const rib=w/panes
@@ -269,10 +265,6 @@ function bedroom(b,c,s,a,h,n,dy,seed){
   const transom=type==='landing'
   const wall=s.brick||s.courtyard
   elevation(b,l,a,r,h,z,picture?5:6,finishTag(c,s),paint,n,columns,.624)
-  if(!b.level||transom){
-    returnWall(b,l,a,h,0,z,s.surround)
-    returnWall(b,r,a,h,z,0,s.surround)
-  }
   if(b.level===2)return
   const close=b.level===0
   const centre=(l+r)*.5
@@ -358,13 +350,7 @@ function spine(b,c,s,a,h){
   const blade=type==='blade'
   const id=b.level>=2?'far':blade?'batten':s.brick&&paint===s.clad?'archBrick':'plaster'
   plane(b,l,r,a,h,d,paint,id,.694)
-  if(d>0){
-    if(b.level<2||d>.111){
-      returnWall(b,l,a,h,0,d,paint)
-      returnWall(b,r,a,h,d,0,paint)
-    }
-    if(b.level<2)sill(b,l,r,h,0,d,paint)
-  }
+  if(d>0)sill(b,l,r,h,0,d,paint)
   if(blade&&b.level===0&&r-l>.625){
     const count=Math.ceil((r-l)/.138)
     for(let i=0;i<count;i++){
@@ -378,7 +364,20 @@ export function apartmentFront(b,e,p,start,height,rows,crown){
   const span=apartmentSpan(e,p,start,height,rows)
   if(!span)return false
   const {parts,dy,seed,zone}=span,s=p.suite
+  // One full-height reveal between each pair of actual planes. Joining
+  // both to the datum separately lost the shallow offsets on coarser
+  // meshes and put two coincident faces behind adjacent projecting fins.
+  let last=null,z=0
   for(const c of parts){
+    const d=c.type==='ribbon'?.003:s.system==='panel'&&c.type==='window'?0:c.offset
+    if(last&&z!==d){
+      const left=c.type==='balcony'?Math.max(.088,z):z
+      const right=last?.type==='balcony'?Math.max(.088,d):d
+      const colour=d<0||z<0?s.surround:z>d?last.paint:c.paint
+      returnWall(b,c.l,start,height,left,right,colour)
+    }
+    z=d
+    last=c
     if(c.type==='ribbon')glazedBand(b,c,s,start,height,rows,dy,e.w)
     else if(s.system==='panel'&&c.type==='window')panelRoom(b,c,s,start,height,rows,dy)
     else if(c.type==='sweep')sweep(b,c,s,start,height,rows,dy,e.w)

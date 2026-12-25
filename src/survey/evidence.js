@@ -7,6 +7,22 @@ import {observedFaces} from '../auckland/architecture-band-plan.js'
 import {photoSegment} from '../auckland/architecture-street-cladding.js'
 import {bandPages} from '../auckland/architecture-band-index.js'
 import {photographs,additionalWalls} from './photos.js'
+import {finishes} from './finishes.js'
+import {houseWalls} from '../auckland/architecture-house-wall-data.js'
+
+const materials={wood:'Timber',block:'Concrete block',brick:'Brick',stone:'Stone',concrete:'Concrete',metal:'Metal',glass:'Glass',plaster:'Plaster'}
+const legacy={siding:'wood',archBrick:'brick',archBlock:'block'}
+const wallTags=new Map()
+for(const [id,stamp,kind,i,j,way,material,colour,tone] of finishes)
+  wallTags.set(id,{stamp,kind,i,j,ways:[way],material:materials[material],colour,tone})
+// Include the separately registered residential tags, including two halves
+// that share one outline. Explicit building:* records take precedence.
+for(const [id,way,stamp,kind,material,tone,x,z] of houseWalls){
+  if(wallTags.has(id))continue
+  wallTags.set(id,{stamp,kind,i:Math.floor(x/20),j:Math.floor(z/20),
+    ways:[].concat(way),material:materials[legacy[material]],tone})
+}
+
 const states=['sparse','low','mixed','volume','edges']
 const matches=['unknown','invalid','different','close']
 const shapes=['modelled','fitted','stepped']
@@ -47,13 +63,13 @@ for(const [key,page] of Object.entries(bandPages))for(const plan of page.plans){
     }
   }
 }
-for(const {id,stamp,segments,pages,opposite,single} of additionalWalls){
+for(const {id,stamp,segments,pages,opposite,single,note} of additionalWalls){
   const existing=wallTable.get(id)
   const q=existing?.stamp===stamp?existing:{stamp,walls:0,lines:[],glass:[]}
   const previous=q.lines.length
   for(const span of segments)elevation(q,...span)
   q.walls+=q.lines.length-previous
-  if(pages)Object.assign(q,{pages,opposite,single})
+  if(pages)Object.assign(q,{pages,opposite,single,note})
   wallTable.set(id,q)
 }
 for(const [id,stamp,sequence,date,...frames] of photographs){
@@ -86,7 +102,7 @@ function entry(v,p,id,stamp){
 
 // Per-page ID binary search avoids a second city-sized map and keeps the
 // audit off the interaction path when zoomed out. Reject a superseded ring.
-function reader(view,first,count){
+function reader(view,first,count,i,j){
   return r=>{
     const id=r[0]
     let lo=0,hi=count
@@ -97,7 +113,10 @@ function reader(view,first,count){
       else if(key>id)hi=mid
       else{
         const stamp=view.getUint32(p+8,true)
-        return stamp===structureStamp(r)?entry(view,p,id,stamp):undefined
+        if(stamp!==structureStamp(r))return
+        const record=entry(view,p,id,stamp),tag=wallTags.get(id)
+        if(tag&&tag.i===i&&tag.j===j&&tag.kind===r[6]&&tag.stamp===stamp)record.finish=tag
+        return record
       }
     }
   }
@@ -111,7 +130,7 @@ export function decodeEvidence(bytes){
     const i=v.getInt16(p,true),j=v.getInt16(p+2,true),count=v.getUint16(p+4,true)
     p+=6
     if(p+count*bytesPerPlan>v.byteLength)throw Error('Incomplete building evidence')
-    pages.set(i+'_'+j,reader(v,p,count))
+    pages.set(i+'_'+j,reader(v,p,count,i,j))
     p+=count*bytesPerPlan
   }
   return pages

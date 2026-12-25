@@ -67,9 +67,31 @@ const dense=new Map([
   [-148241400527,19],[-148240799838,10],[-148240580371,7],
   [-175279140032,12],[-175279160780,8],[-175281563981,10],[-176280569978,10],
   [-176280536408,10],[-176279345576,6],[-176279557014,6],[-177276737418,6],
-  [-177279103994,20],[-178296923776,11],[-176291674931,10]
+  [-177279103994,20],[-178296923776,11],[-176291674931,10],
+  [-175297542605,14],[-175297626563,14],[-175299664737,11],[-178293536176,21],
+  [-176279671820,8],[-157211015940,6],[-179293484740,8],[-179293428602,8],
+  [-153243090321,8],
+  [-178291120954,29],[-178291074853,20],[-177278609673,18],[-176291596408,14],
+  [-174291735140,10],[-175290611977,12],[-178291234258,11],[-176299422924,7],
+  [-177281575177,7],
+  [-178290221482,16],[-176277282197,6],[-176279604623,6],[-177278401260,11],
+  [-151256772430,16],
+  [-175297669941,16],[-176278306426,11],[-177278678725,9],[-177279089926,9],
+  [-177278979138,8],[-176278505162,7],[-177278814150,7],[-185282354551,8],
+  [-185282318161,8]
 ])
-const stats={pages:0,former:0,homes:0,crossings:0,open:0,packed:0,probes:0}
+// Each of these original single-roof outlines returned to an interior
+// vertex. Keep all mapped addresses within the continuous replacement.
+const pinched=new Map([
+  [-153242992459,2],[-150241134739,0],[-143243392569,1],
+  [-162213119155,1],[-158203545150,1],[-166274672439,1]
+])
+function repeated(path){
+  const vertices=new Set()
+  for(let k=0;k<path.length;k+=2)vertices.add(path[k]+','+path[k+1])
+  return vertices.size*2!==path.length
+}
+const stats={pages:0,former:0,homes:0,crossings:0,open:0,crests:0,packed:0,probes:0}
 for(const [key,page] of Object.entries(inferredGroups)){
   const [i,j]=key.split('_').map(Number)
   const sheet=raw('sheets',key),roof=raw('roofs',key)
@@ -95,7 +117,14 @@ for(const [key,page] of Object.entries(inferredGroups)){
     assert.equal(s.b[slot][0],id)
     assert.notDeepEqual(s.b[slot][1],r[1])
     stats.former++
-    if(dense.has(id)){
+    const small=pinched.has(id)
+    const index=small?pinched:dense
+    if(small){
+      assert.equal(rows.length,1)
+      assert(repeated(r[1]))
+    }
+    const start=samples&&index.has(id)?{...errors}:null
+    if(index.has(id)){
       const visited=new Set()
       let addresses=0
       for(const [x,z] of s.d){
@@ -107,9 +136,9 @@ for(const [key,page] of Object.entries(inferredGroups)){
           visited.add(match[0][0])
         }
       }
-      assert.equal(addresses,dense.get(id))
-      assert.equal(visited.size,rows.length)
-      dense.delete(id)
+      assert.equal(addresses,index.get(id))
+      assert.equal(visited.size,addresses?rows.length:0)
+      index.delete(id)
     }
     for(const change of [
       q=>q[1][0]++,q=>q[2]++,q=>q[3]++,q=>q[4]++,q=>q[5]++,q=>q[6]++,
@@ -160,6 +189,7 @@ for(const [key,page] of Object.entries(inferredGroups)){
     }
     for(const [k,row] of rows.entries()){
       const fid=row[0]
+      assert(!repeated(row[1]),'Repeated corner '+fid)
       assert.equal(fid,id-k*1e12)
       assert(!ids.has(fid))
       ids.add(fid)
@@ -178,6 +208,25 @@ for(const [key,page] of Object.entries(inferredGroups)){
       const stems=trees?.stem||[]
       for(let t=0;t<stems.length;t+=4)assert(!inside(stems[t],stems[t+2]),'Far stem '+fid)
       const lines=edges(corners(row[1],s)),limit=openingHeight(m,lines)
+      // Verify both signed axes with the same surface queried by street doors.
+      const pitch=row[12]
+      if(pitch?.[6]<0){
+        const a=pitch[0]*Math.PI/720,c=Math.cos(a),d=Math.sin(a)
+        const sample=(u,v)=>{
+          const x=m.a+u*c-v*d,z=m.b+u*d+v*c
+          assert(inside(x,z))
+          return row[4]*.1-limit(x,z)
+        }
+        assert(pitch[1]>0)
+        for(let t=6;t<pitch.length;t+=5){
+          const u=pitch[t+4]*.1,v=pitch[5]*.1
+          assert(pitch[t]<0&&pitch[t+1]===pitch[2])
+          assert(Math.abs(sample(u,v+1))<1e-6)
+          assert(Math.abs(sample(u+1,v))<1e-6)
+          assert(Math.abs(sample(u+1,v+1)-Math.min(pitch[1],-pitch[t])*.01)<1e-6)
+          stats.crests++
+        }
+      }
       let probes=0
       for(let u=m.a+.274;u<m.c;u+=1.6)for(let v=m.b+.672;v<m.d;v+=1.6){
         if(!inside(u,v))continue
@@ -197,15 +246,23 @@ for(const [key,page] of Object.entries(inferredGroups)){
       }
       stats.homes++
     }
+    // A large improvement on one street must not hide a regression on another.
+    if(start){
+      assert(errors.shared-start.shared>=(small?8:100))
+      assert(errors.current-start.current<errors.old-start.old,'Higher roof error '+id)
+      assert(errors.sum-start.sum<.45*(errors.all-start.all),'Poor fit '+id)
+    }
   }
 }
 assert.equal(dense.size,0)
-assert.equal(stats.former,68)
-assert.equal(stats.homes,490)
-assert(stats.open>18000&&stats.crossings>37000&&stats.probes>33000)
+assert.equal(pinched.size,0)
+assert.equal(stats.crests,30)
+assert.equal(stats.former,106)
+assert.equal(stats.homes,770)
+assert(stats.open>25000&&stats.crossings>59000&&stats.probes>51000)
 console.log(stats)
 if(samples){
   const {shared,all,current,old,sum}=errors
   console.log({shared,all,before:old/shared,after:current/shared,total:sum/all})
-  assert(shared>12800&&current<.6*old&&sum/all<.30)
+  assert(shared>19900&&current<.6*old&&sum/all<.30)
 }

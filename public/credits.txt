@@ -222,6 +222,8 @@ https://kartaview.org/terms
 https://kartaview.org/details/1353529/3664
 https://creativecommons.org/licenses/by-sa/4.0/
 
+The wall course survey in scripts/auckland/wall-repeats.json and src/auckland/architecture-wall-repeats-data.js uses KartaView contributor 40982 and Grab, CC BY-SA 4.0. It covers selected frames from sequence 3587601 on 6 October 2020, sequence 3595337 on 17 May 2020 and sequence 3644289 on 23 May 2021. Same-day frame links, spacing checks and aperture uncertainty are documented in scripts/auckland/wall-repeats.md. No photographs are distributed.
+
 One Selwyn Road return and its estimated companion window use KartaView contributor 40982 and Grab, https://kartaview.org/details/3644289/116, frames 115–117 on 23 May 2021. The adapted observations in scripts/auckland/street-cladding.json and src/auckland/architecture-street-cladding-data.js use CC BY-SA 4.0. No photographs are distributed.
 
 Upper window intervals, shutter and blind spacing in scripts/auckland/street-cladding.json and the generated wall observations use KartaView contributor 40982 and Grab, CC BY-SA 4.0. Frames 55–57 and 62–66 of 3595337 cover Hobsonville on 17 May 2020. Frames 16–17 and 80–86 of 3587601 cover Flat Bush on 6 October 2020. Frames 99–100 of 3644289 cover Howick on 23 May 2021. The same-day pairs and fit limits are listed in scripts/auckland/street-cladding.md. No photographs are distributed.
@@ -365,6 +367,8 @@ Fields, courts and parking areas. The historical outlines in scripts/auckland/op
 Road and path openings. The reviewed records in scripts/auckland/street-openings.json and src/auckland/architecture-street-openings.js combine NZ Building Outlines © LINZ, Auckland Council 7.5 cm aerial imagery from 2024–25 and 2024 Regional Software Holdings Limited ground and surface surveys under CC BY 4.0. Contains © OpenStreetMap contributors. The derived data is available under ODbL 1.0.
 
 Residential streets and courtyards. Earlier building outlines were checked against the 2024–25 Auckland Council 7.5 cm aerial imagery, the 2024 Regional Software Holdings Limited ground and surface surveys and NZ Building Outlines © LINZ, CC BY 4.0. The reviewed records in scripts/auckland/estate-grounds.json and src/auckland/architecture-estate-data.js contain © OpenStreetMap contributors and are available under ODbL 1.0.
+
+Footways and driveways crossing earlier outbuildings. The survey in scripts/auckland/open-paths.json and src/auckland/architecture-route-data.js combines NZ Building Outlines © LINZ, Auckland Council urban imagery from 2024–25 and 2024 Regional Software Holdings Limited ground and surface surveys, CC BY 4.0. Contains © OpenStreetMap contributors. The derived database is available under ODbL 1.0. See scripts/auckland/open-paths.md for selection and limits.
 
 Open paths, lanes and parking. Selected unnamed 2017 building outlines were compared with the original 2024 ground and surface models, the 2024–25 Auckland Council urban imagery at 7.5 cm and OpenStreetMap crossings and paved areas. The original review is in scripts/auckland/open-paving.json. The follow-up review includes parks, sports grounds and the December building extract credited above. New Zealand Building Outlines © LINZ, CC BY 4.0. The converted records in scripts/auckland/open-ground.json and src/auckland/architecture-ground-data.js contain © OpenStreetMap contributors and are available under ODbL 1.0.
 https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LINZ_NZ_Building_Outlines/FeatureServer/0
@@ -939,6 +943,13 @@ https://creativecommons.org/licenses/by/4.0/
 Papakura Central Park. Auckland Public Art, Cumulus Pavilion by Sara Hughes. Only the supporting structure, clear canopy, stage and approaches are modelled.
 https://www.aucklandpublicart.com/artworks/3435
 
+Symonds Street Public Conveniences and Former Tram Shelter, 1910
+Auckland Council and Salmond Reed Architects, 2022 restoration. Patrick Reynolds' project photographs, Mike Donald (2024, CC BY 2.0) and Itineris55 (2022, CC BY-SA 4.0) on Wikimedia Commons informed the architecture. No images are included. Auckland 2024 Part 1 LiDAR BA32_1000_3703, Auckland Council and LINZ imagery, OpenStreetMap way 372927268 and adjacent wall lines supplied dimensions. See scripts/auckland/tram-shelter.md for measurements and estimates.
+https://www.salmondreed.co.nz/projects/symonds-st-conveniences-and-former-tram-shelter
+https://commons.wikimedia.org/wiki/Category:Symonds_Street_Public_Conveniences_and_Former_Tram_Shelter
+https://creativecommons.org/licenses/by/2.0/
+https://creativecommons.org/licenses/by-sa/4.0/
+
 Albert Park Bandstand
 The shape and height of the roof were estimated from tile BA32_1000_3604. The model uses the construction history from Heritage New Zealand Pouhere Taonga, List No. 538. Cast ironwork, colours, floor height, stair arrangement and detailing are approximations. Photographs served as visual references only.
 https://www.heritage.org.nz/list-details/538/538
@@ -1195,6 +1206,9 @@ The front car park, crossing, planted banks and retaining edges combine Auckland
 
 18 Kawana Street, Northcote
 Auckland 2024 laser survey BA31_1000_3049 © RSHL and Auckland Council, Auckland Council 2024–25 aerial imagery, NZ Addresses and NZ Building Outlines © LINZ, via LINZ under CC BY 4.0. Building identities and driveway from ways 1184924022, 1184924023 and 1184924021 © OpenStreetMap contributors, ODbL 1.0. The derived site data is in src/auckland/architecture-kawana-plan.js. The front elevations, terrace and loading bays interpret published project descriptions and exterior photographs from OneRoof, Colliers and Barfoot & Thompson. No signs, logos or images are distributed. Opening dimensions and finishes are estimates. See scripts/auckland/kawana.md for the sources and checks.
+
+Mahunga Drive factory, Māngere Bridge
+LINZ plan 4076293 retains its identifier. Heights and edges use the 2024 Auckland laser survey © RSHL and Auckland Council and 2024–25 aerials © Auckland Council, via LINZ under CC BY 4.0. The OSM-derived site record in src/auckland/architecture-mahunga-mill-plan.js includes © OpenStreetMap contributors, ODbL 1.0. The Department of Building and Housing determination 2009/31 and the Superlux company history inform the office frontage. Openings, finishes and sign proportions are estimates. See scripts/auckland/mahunga-mill.md for references and tests.
 
 13 Mahunga Drive, Māngere Bridge
 The 2024 Auckland laser survey (BB32_1000_0108) © RSHL and Auckland Council, 2024–25 aerial imagery © Auckland Council, NZ Addresses and NZ Building Outlines © LINZ, via LINZ under CC BY 4.0. Mapped identity and approaches © OpenStreetMap contributors, way 329287762 and adjacent ways, ODbL 1.0. The derived site record is in src/auckland/architecture-mahunga-plan.js. Statesman Projects' 13 Mahunga Drive photographs and construction notes informed the office glazing, finishes and loading canopy. No photographs, signs or graphics are distributed. See scripts/auckland/mahunga.md for controls and limitations.

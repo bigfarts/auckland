@@ -657,6 +657,8 @@ fn deckBasis(p: vec2f, basis: ptr<function, vec2f>, pitch: ptr<function, vec2f>)
             return true;
         }
     }
+    // Yellow mobility stencils at the Mahunga Drive factory.
+    if (all(abs(p - vec2f(3776f, 9766f)) < vec2f(4f, 5.5f))) { return true; }
     return false;
 }
 `

@@ -116,6 +116,38 @@ export function weatherSkin(b,p,l,r,bottom,high,colour,cuts,relief){
   }
 }
 
+// Shallow expressed joints on large flat panels. The pitch and datum
+// are observed. The small bevel and depth below are an approximation.
+function sheetJoints(b,p,l,r,bottom,high,cuts,relief){
+  const pitch=p.wallCourse
+  const span=(a,c,back=0,front=0,light=1)=>{
+    if(c<=a)return
+    const depth=y=>back+(front-back)*(y-a)/(c-a)
+    sections(l,r,a,c,cuts,(x,u,y,t)=>{
+      const s=x/2.1,d=u/2.1,v=y/2.1,g=t/2.1
+      const low=relief(y)*light,top=relief(t)*light
+      b.face('plaster',p.body,[x,y,depth(y)],[u,y,depth(y)],[u,t,depth(t)],[x,t,depth(t)],
+        [s,v,d,v,d,g,s,g],[low,low,top,top])
+    })
+  }
+  let at=bottom
+  const first=p.jointHeight+pitch*Math.ceil((bottom+.012-p.jointHeight)/pitch)
+  for(let y=first;y<high-.012;y+=pitch){
+    if(b.level){
+      span(at,y-.006)
+      span(y-.006,y+.006,0,0,.805)
+      at=y+.006
+    }else{
+      span(at,y-.008)
+      span(y-.008,y-.003,0,-.004,.938)
+      span(y-.003,y+.003,-.004,-.004,.706)
+      span(y+.003,y+.008,-.004,0,.844)
+      at=y+.008
+    }
+  }
+  span(at,high)
+}
+
 // Tell the corner trim whether this face has projecting board ends.
 export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
   // A measured material change runs between the surviving parts of the
@@ -153,6 +185,10 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
     const base=clamp((y-bottom)/1.043,0,1)
     const top=clamp((high-y)/.586,0,1)
     return (.78+.218*base)*(.733+.267*top)
+  }
+  if(id==='plaster'&&p.jointHeight!=null&&p.wallCourse>.26){
+    sheetJoints(b,p,l,r,bottom,high,cuts,relief)
+    return false
   }
   if(id==='siding'&&street&&r-l>.963&&h>.21){
     weatherSkin(b,p,l,r,bottom,high,col,cuts,relief)

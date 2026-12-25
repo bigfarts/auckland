@@ -126,7 +126,7 @@ for(const cut of cuts){
     assert(paved(x,z)||world.roadAt(x,z,.15,q=>q.id===613114609))
   }
 }
-let walked=0,prior=0
+let walked=0
 for(const e of world.segments(3780,9810,80)){
   if(!mahunga.routes.some(([id])=>e.id===id))continue
   for(let t=.02;t<e.len;t+=.22){
@@ -134,17 +134,13 @@ for(const e of world.segments(3780,9810,80)){
     if(Math.hypot(x-3780,z-9810)>41)continue
     for(const u of [-.66,0,.66]){
       const X=x+e.tz*u,Z=z-e.tx*u
-      // Eight points on the northern return of the service aisle
-      // already touch the corner of 4076293. Keep its plan unchanged.
-      const old=e.id===1428432986&&world.blocked(X,Z,.206,m=>m.id===4076293)
-      if(old)prior++
-      assert(clear(X,Z,old?m=>m.id!==4076293:null),JSON.stringify([e.id,x,z]))
+      // The northern service return now clears both independent plans.
+      assert(clear(X,Z),JSON.stringify([e.id,x,z]))
       walked++
     }
   }
 }
 assert(walked>1200)
-assert.equal(prior,8)
 const bays=[...forecourtBays(world,3780,9810,64)].filter(q=>q.id===current[0])
 assert.equal(bays.length,1)
 for(const {x,z,tx,tz} of bays)for(const u of [-1.24,0,1.24])for(const d of [-2.49,0,2.49]){

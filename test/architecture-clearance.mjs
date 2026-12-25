@@ -23,6 +23,7 @@ import {commonsPlans} from '../src/auckland/architecture-commons-data.js'
 import {infieldPlans} from '../src/auckland/architecture-infield-data.js'
 import {victoriaPlans} from '../src/auckland/architecture-victoria.js'
 import {fieldPlans} from '../src/auckland/architecture-field-data.js'
+import {routePlans} from '../src/auckland/architecture-route-data.js'
 import {streetPlans} from '../src/auckland/architecture-street-openings.js'
 import {pavingPlans} from '../src/auckland/architecture-paving-data.js'
 import {lanePlans} from '../src/auckland/architecture-lane-data.js'
@@ -108,7 +109,7 @@ for(const [key,ids] of Object.entries(reviewed)){
   const prior=(outlinePages[key]||[]).filter(q=>q[2]===null)
   const trees=Object.entries(crownPlans[key]||{}).map(([id,[stamp]])=>[Number(id),stamp])
   const nested=[...retiredPlans[key]||[],...accessPlans[key]||[],...lanePlans[key]||[],...pavingPlans[key]||[],...groundPlans[key]||[],...plazaPlans[key]||[],
-    ...estatePlans[key]||[],...streetPlans[key]||[],...victoriaPlans[key]||[],...fieldPlans[key]||[],...infieldPlans[key]||[],
+    ...estatePlans[key]||[],...streetPlans[key]||[],...routePlans[key]||[],...victoriaPlans[key]||[],...fieldPlans[key]||[],...infieldPlans[key]||[],
     ...commonsPlans[key]||[],...venuePlans[key]||[],...pathCrownPlans[key]||[],...trees,...formerSites(i,j)]
   if(retiredInferences[key])nested.push(retiredInferences[key])
   // Replacement depots retire each former plan as a group. Check their

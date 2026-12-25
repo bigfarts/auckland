@@ -7,6 +7,7 @@ import {steppedRows} from './architecture-stepped-plan.js'
 import {steppedFaces} from './architecture-wing-math.js'
 import {observedFaces,fittedTints,fittedPanels} from './architecture-band-plan.js'
 import {fittedPages} from './architecture-tint-volumes-data.js'
+import {wallRepeats} from './architecture-wall-repeats-data.js'
 
 const byHouse=new Map(),byCell=new Map()
 function paint(kind,body,mm){
@@ -66,16 +67,30 @@ for(const [id,stamp,i,j,salt,raw] of observedFaces){
   byCell.get(key).push({salt,walls,parts,x:a*1200+600,z:b*1200+600})
 }
 
-// A colour alone must not mark a measured opening or material. Keep
-// these rows out of measuredSides(), including its use in access plans.
+// A colour alone supplies no material or joinery. A separate three-view
+// check may identify a physical repeat on that exact plane. Keep both
+// out of measuredSides(), including its use in access plans.
+const repeats=new Map(wallRepeats.map(row=>[row[0],row]))
+export function wallRepeat(raw){
+  const q=repeats.get(raw[0])
+  if(q&&q[1]===raw[1]&&q[2].slice(0,4).every((v,j)=>v===raw[7+j]))return q
+}
 const tints=new Map()
-for(const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone] of [...fittedTints,...fittedPanels]){
+for(const raw of [...fittedTints,...fittedPanels]){
+  const [id,stamp,i,j,salt,kind,height,x,z,u,v,tone]=raw
   // A different wall on the same house may already have measured
   // cladding. Never cover its openings or its graded colour bands.
   const other=byHouse.get(id)
   if(tints.has(id)||other&&(other.stamp!==stamp||other.display||
      face(other.walls,x*.1,z*.1,u*.1,v*.1,.002)))continue
   const walls=[{x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone}]
+  const repeat=wallRepeat(raw)
+  if(repeat){
+    const [,,ends,type,pitch,phase,lights]=repeat
+    const finish=paint(type==='s'?'p':type,tone,pitch)
+    if(type==='s')finish.jointHeight=phase*.001
+    walls[0].profile={finish,base:ends[4],lights}
+  }
   tints.set(id,{stamp,i,j,kind,height,walls})
   const key=i*65536+j
   if(!byCell.has(key))byCell.set(key,[])
@@ -96,6 +111,17 @@ export function sampledTones(m){
   const q=tints.get(m.id)
   if(q&&q.kind===m.r[6]&&q.height===m.r[3]&&q.i===Math.floor(m.x/60)&&q.j===Math.floor(m.z/60)&&
      structureStamp(m.r)===q.stamp)return q.walls
+}
+
+// Preserve the underlying house palette and every unobserved edge.
+// A stepped or resized wall cannot borrow the front's upper openings.
+export function panelFinish(samples,e,p,base){
+  const q=face(samples,e.x,e.z,e.u,e.v,.002)
+  const a=q?.profile
+  if(!a||base!==a.base||p.mappedWall||p.observedWindows)return
+  const wall={...p,...a.finish,body:q.tone,accent:q.tone}
+  if(a.lights)wall.observedWindows={x:q.x,z:q.z,u:q.u,v:q.v,...a.lights}
+  return {wall}
 }
 
 export function panelPaint(samples,e,p){
@@ -230,7 +256,26 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=nu
 // A tree or a corner can hide the rest of the elevation. Replace only
 // the verified upper interval. A low stair light may straddle the
 // estimated floor, in which case reserve the same bay downstairs.
-export function intervalWindows(p,e,bottom,high,grade,detail){
+export function intervalWindows(p,e,bottom,high,grade,detail,rows=2){
+  const q=p.observedWindows
+  if(!q?.levels)return rows===2?upperInterval(p,e,bottom,high,grade,detail):undefined
+  if(rows<2||rows!==q.levels.length+1)return
+  // Verify each storey against its own ceiling before cutting any of
+  // them. The same horizontal interval must be visible on every tier.
+  const storey=(high-bottom)/rows,windows=[]
+  let extent
+  for(const [index,slots] of q.levels.entries()){
+    const face={...p,observedWindows:{...q,windows:slots}}
+    const floor=bottom+index*storey
+    const fit=upperInterval(face,e,floor,floor+2*storey,grade,detail)
+    if(!fit?.upperOnly)return
+    extent=fit
+    windows.push(...fit.windows)
+  }
+  return {...extent,windows}
+}
+
+function upperInterval(p,e,bottom,high,grade,detail){
   const q=p.observedWindows
   if(!q?.interval||!q.windows?.length)return
   const [left,right]=q.interval
