@@ -68,13 +68,14 @@ export function doorLanding(b,x,w,seat){
   }
   const width=w+.23,{y,low,bed,tread}=seat,top=y+.056
   const base=Math.min(top-.086,low+.046)
-  b.box(x,(top+base)*.5,.168,width,top-base,.384,0xb4b4aa)
+  const depth=(seat.reach??.36)+.024
+  b.box(x,(top+base)*.5,depth*.5-.024,width,top-base,depth,0xb4b4aa)
   if(tread!=null){
     const bottom=bed+.064
     b.box(x,(tread+bottom)*.5,.3015,width+.486,tread-bottom,.651,0xa8a9a0,'plaster',.609)
     register(b,x,-.024,width+.486,.651,tread)
   }
-  if(top-low<.331||tread!=null)register(b,x,-.024,width,.384,top)
+  if(top-low<.331||tread!=null)register(b,x,-.024,width,depth,top)
 }
 
 const concrete=0xaaa9a0

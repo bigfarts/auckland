@@ -7,6 +7,7 @@ import {schoolTitle} from './architecture-schools.js'
 import {accessFaces} from './architecture-access.js'
 import {roomUV} from './architecture-survey-wall.js'
 import {planWalk,coveredWalk,doorLanding,doorSeat,fitThreshold} from './architecture-campus-landing.js'
+import {campusVerge,sillReach} from './architecture-campus-verge.js'
 import {campusSign,campusNotices} from './architecture-campus-notices.js'
 import {field,line,courtyard} from './architecture-shop-parts.js'
 import {recess} from './architecture-recess.js'
@@ -116,12 +117,13 @@ function entrance(b,x,y,w,head,p,seed,seat){
   line(b,x,y+.099,.11,w,.132,ash)
   line(b,x,y+1.152,.116,w-.146,.024,eggshell)
   const u=double?x-.086:r-.117
-  doorLanding(b,x,w,seat)
+  if(seat.reach!==0)doorLanding(b,x,w,seat)
   if(b.level)return
   b.box(u,y+.999,.151,.05,.206,.106,steel)
   b.box(u-.049,y+1,.219,.147,.041,.047,ash,'metal')
   b.box(x,y+h-.015,.116,w+.169,.099,.133,p.frame)
-  b.box(x,y+.064,.237,w+.09,.027,.193,steel)
+  const plate=Math.min(.193,(seat.reach??.36)-.141)
+  if(plate>.023)b.box(x,y+.064,.1405+plate*.5,w+.09,.027,plate,steel)
   if(head-y-h>.248)schoolPane(b,l,r,y+h+.093,head,p,seed,false)
 }
 function featureBay(b,l,r,low,top,p,seed,front){
@@ -145,9 +147,16 @@ function featureBay(b,l,r,low,top,p,seed,front){
   ledge(b,l,r,h+.136,.234,.214,p.trim)
   ledge(b,l,r,y-.067,.198,.198,p.trim)
 }
-function coverPlan(b,e,left,right,y,grade,p,seed){
+function coverPlan(b,e,left,right,y,grade,p,seed,anchor){
+  let depth=right-left<5.013?1.013:p.balmoral?1.741:1.483+(seed%4)*.12
+  const room=campusVerge(b.region,e,anchor,left,right,depth)
+  if(room===null)return null
+  if(room){
+    left=room.left
+    right=room.right
+    depth=room.depth
+  }
   const width=right-left,x=(left+right)*.5
-  const depth=width<5.013?1.013:p.balmoral?1.741:1.483+(seed%4)*.12
   const reach=(x,z)=>b.region.blocked(e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z,.126)
   if(reach(x,depth*.706))return
   const cross=Math.abs(grade(left,depth)-grade(right,depth))
@@ -188,7 +197,7 @@ function canopy(b,e,cover,y,grade,p,name,doors,anchor,windows,stairs){
     }
     const floor=grade(u,depth-.128)+.056
     if(y<floor+.97)continue
-    const z=depth-.113,post=p.balmoral||width>5.836
+    const z=depth-.113,post=depth>.99&&(p.balmoral||width>5.836)
     if(post){
       b.box(u,(y+floor)*.5,z,.127,y-floor,.132,p.trim,'paint',.637)
       b.hit(u,z,.14,.14)
@@ -303,8 +312,9 @@ function classroom(b,m,e,top,p,front,main,grade,foot,seed,sign,stairs){
     // on the bay instead can shelter a window and miss the entrance.
     const x=clamp(anchor.x,l+half+.088,r-half-.088)
     const y=Math.min(top-.133,head)
-    if(y-grade(x)>2.217)cover=coverPlan(b,e,x-half,x+half,y,grade,p,seed)
-  }else if(label&&b.level<2&&w>4.25&&rise>3.672){
+    if(y-grade(x)>2.217)cover=coverPlan(b,e,x-half,x+half,y,grade,p,seed,anchor)
+  }
+  if((!porch||!head||cover===null)&&label&&b.level<2&&w>4.25&&rise>3.672){
     const width=clamp(label.length*.19,1.838,w-.664)
     b.box(0,top-.561,.159,width,.469,.171,p.accent)
     b.label(label,0,top-.561,.249,width-.177,.378,white,p.accent,'shop')
@@ -315,7 +325,10 @@ function classroom(b,m,e,top,p,front,main,grade,foot,seed,sign,stairs){
     const {x,width,key,pin}=door
     const seat=fitThreshold(b,door,grade,cover?.walk),y=seat.y
     const doorway=Math.min(door.head,y+2.566)
-    if(b.level<2)entrance(b,x,y,width,doorway,p,key,seat)
+    if(b.level<2){
+      if(!seat.extra&&seat.tread==null)seat.reach=sillReach(b.region,e,x,width)
+      entrance(b,x,y,width,doorway,p,key,seat)
+    }
     else line(b,x,y+1.046,.031,width,2.091,p.accent)
     if(door===anchor)head=Math.max(y+2.239,doorway+.143)
     if(pin!=null)door.board=campusNotices(b,e,x,pin,y+1.439,sign,key)
