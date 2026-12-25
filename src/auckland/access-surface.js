@@ -297,7 +297,7 @@ export function accessFinish(g,path,close){
   g.transform(tz,-tx,tx,tz,ax,az)
   g.fillStyle=colour(0)
   const start=path.slab?-half:drive?-.172:-.235
-  const stop=length+(path.slab?half:path.slot?.056:joined?half*.412:.16)
+  const stop=path.lawnStart??length+(path.slab?half:path.slot?.056:joined?half*.412:.16)
   if(path.courtLane)clipApron(g,path.courtLane,ax,az,tx,tz,half,start,stop)
   g.fillRect(-half,start,2*half,stop-start)
   if(path.landing){

@@ -1,6 +1,7 @@
 // Photo-derived access evidence is registered against the original
 // approach. A revised footprint, driveway, walk or step invalidates it.
 import sheets from './streetscape-entrance-data.js'
+import lawns from './streetscape-entrance-lawns.js'
 import {crossingStamp} from './streetscape-vehicle-survey.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {vehicleAccess,usableRoad} from './streetscape-verge.js'
@@ -22,14 +23,20 @@ function observation(m){
   if(!s?.b)return
   let page=pages.get(s)
   if(page===undefined){
-    const data=sheets[s.i+'_'+s.j]
+    const key=s.i+'_'+s.j
     page=null
-    if(data){
-      page=new Map()
+    // The lawn survey records the same row and approach signature.
+    // An existing measured walk always takes precedence, even if stale.
+    for(const stride of [8,6]){
+      const data=(stride===8?sheets:lawns)[key]
+      if(!data)continue
+      page??=new Map()
       const v=new DataView(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer)
-      for(let i=0;i<v.byteLength;i+=8){
+      for(let i=0;i+stride<=v.byteLength;i+=stride){
         const shell=s.b[v.getUint16(i,true)]
-        if(shell)page.set(shell,{stamp:v.getUint32(i+2,true),code:v.getUint16(i+6,true)})
+        if(!shell||page.has(shell))continue
+        const stamp=v.getUint32(i+2,true)
+        page.set(shell,stride===8?{stamp,code:v.getUint16(i+6,true)}:{stamp,lawn:true})
       }
     }
     pages.set(s,page)
@@ -79,7 +86,25 @@ export function measuredWalk(w,q,blocked){
   if(!q.foot)return
   const pick=observation(q.m)
   if(!pick||pick.stamp!==walkSignature(q))return
-  return fitWalk(w,q,pick.code,blocked)
+  if(!pick.lawn)return fitWalk(w,q,pick.code,blocked)
+  const stop=lawnStart(q)
+  if(stop!==undefined)q.foot.lawnStart=stop
+}
+
+// Leave the original path in the walking, gate and planting plans.
+// End the inferred paving at the stair toe. Some paths start well
+// behind it with the first metre under the porch or flight.
+export function lawnStart(q){
+  const {entry,foot:p,drive:g,lot}=q
+  if(!entry||!walkFrame(q)||p.maskOnly||p.entranceWalk!=null||p.driveTone||
+    p.landing||p.slot||g?.joined||g?.observed||g?.courtLane||g?.pad||
+    lot?.guide?.trace||lot?.guide?.apron)return
+  const x=p.bx-p.ax,z=p.bz-p.az,d=Math.hypot(x,z)
+  const u=entry.x-p.ax,v=entry.z-p.az
+  if(Math.abs(u*z-v*x)>.121*d)return
+  const a=(u*x+v*z)/d
+  if(a<-.035||d-a<5.076)return
+  return a+.161
 }
 
 export function fitWalk(w,q,code,blocked){

@@ -37,6 +37,12 @@ def keyAt(p):
 
 def pose(q, kind, code):
     x, z, tx, tz, sign, a, h, m, *g = q[3:]
+    if kind == 'lawn':
+        # Exclude the verge and the last part under the stair.
+        along = np.array([a, h]) / math.hypot(a, h)
+        side = np.array([along[1], -along[0]]) * 0.548
+        lo, hi = along * 0.98, np.array([a, h]) - along * 0.68
+        return np.array([lo - side, lo + side, hi + side, hi - side])
     l = (code >> 3) & 127
     r = code >> 10
     if kind == 'landing':
@@ -87,10 +93,14 @@ def check(img, v, q, x, z):
     return [round(1000 * mineral.mean()), round(1000 * green.mean())]
 
 
-def controls(source, folders):
+def controls(source, folders, lawn=False):
     db = Cache(folders)
     for line in source:
-        _, _, q, k, code = json.loads(line)
+        if lawn:
+            _, _, q, *_ = json.loads(line)
+            k, code = 'lawn', 0
+        else:
+            _, _, q, k, code = json.loads(line)
         v = pose(q, k, code)
         x, z, tx, tz, sg = q[3:8]
         u, d = v.mean(0)
@@ -108,7 +118,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('folders', type=Path, nargs='+', help='cached LINZ 15 cm overview blocks')
+    parser.add_argument('--lawn', action='store_true', help='inspect the entrance_lawns.py output')
     args = parser.parse_args()
     with args.source.open() as data:
-        rows = sorted(controls(data, args.folders))
+        rows = sorted(controls(data, args.folders, args.lawn))
     print('[\n' + ',\n'.join(json.dumps(r, separators=(',', ':')) for r in rows) + '\n]')

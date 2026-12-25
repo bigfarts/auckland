@@ -279,7 +279,7 @@ export function gardenPath(b,q){
     const brick=roll<(old?.56:q.f.period==='brick'?.437:.173)
     b.at(q.foot.bx,0,q.foot.bz,Math.atan2(path.tx,path.tz),()=>{
       if(flight)stairs(b,path,flight,key)
-      else if(q.foot.entranceWalk==null&&(brick||roll<.396))sides(b,q,q.foot,path,brick,key)
+      else if(q.foot.entranceWalk==null&&q.foot.lawnStart==null&&(brick||roll<.396))sides(b,q,q.foot,path,brick,key)
     })
   }
   if(q.drive&&roll<.234&&q.drive.side&&old){
