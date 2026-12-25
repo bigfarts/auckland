@@ -1,6 +1,7 @@
 // Export exterior and inner rings exactly as supplied to the walking
 // builders, after archive updates, untangling and terrain registration.
 // Units in the output are decimetres relative to the 1,200 m sheet.
+import {isHockeyCentre} from '../../src/auckland/architecture-hockey-centre-plan.js'
 import {readFileSync,existsSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {byron,byronOffice} from '../../src/auckland/architecture-byron-plan.js'
@@ -26,6 +27,8 @@ import {siloSurvey} from '../../src/auckland/architecture-silo-plan.js'
 import {loaderSite} from '../../src/auckland/architecture-loader-plan.js'
 import {annexSite} from '../../src/auckland/architecture-annex-plan.js'
 import {workshop,workshopHost} from '../../src/auckland/architecture-port-workshop-plan.js'
+import {maintenancePlan} from '../../src/auckland/architecture-maintenance-plan.js'
+import {cargoOffice} from '../../src/auckland/architecture-port-office-plan.js'
 import {tankSurvey} from '../../src/auckland/architecture-tank-plan.js'
 import {landingPlan} from '../../src/auckland/architecture-te-tiki-plan.js'
 import {riverheadBlock,riverShade} from '../../src/auckland/architecture-riverhead-plan.js'
@@ -66,13 +69,14 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const bin=siloSurvey(raw)
     const loader=key==='1_-2'&&(loaderSite.unit(raw)||annexSite.unit(raw))
     const span=spanSite(raw)
-    const stepped=!!(span?.courts||span?.garden||span?.village||loader?.open||loader?.through||bin?.mate||bin?.neck||stand||lowerDeck(raw)||cover?.step||bays?.step||bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
-    const named=!!(office||landmark(path[0]?.[0],path[0]?.[1],id)||stand&&raw[9])
+    const centre=isHockeyCentre(raw)
+    const stepped=!!(centre||key==='2_-2'&&cargoOffice(raw)||span?.courts||span?.garden||span?.village||loader?.open||loader?.through||bin?.mate||bin?.neck||stand||lowerDeck(raw)||cover?.step||bays?.step||bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
+    const named=!!(centre||office||landmark(path[0]?.[0],path[0]?.[1],id)||stand&&raw[9])
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})
     const link=r[6]===11&&airlink(raw)
     const fitted=cargo||ridgeSite(raw)||bandSite(raw)||span||loader||id===-329287762&&mahunga.unit(raw)||id===4076293&&mill.unit(raw)||
       key==='-12_-10'&&(riverheadBlock(raw)||riverShade(raw))||key==='10_15'&&rewaBlock(raw)||key==='-1_-5'&&kawana.unit(raw)||bin||tankSurvey(raw)||r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||storagePlan(raw)||link&&!link.partial||
-      cover?.slope||cover?.vault
+      cover?.slope||cover?.vault||id===-1050249811&&maintenancePlan(raw)
     const shape=stepped?2:fitted?1:0
     page.push([id,structureStamp(raw),r[6],r[2],wall,peak,shape,+named,ring(path),holes])
     counts.outlines++

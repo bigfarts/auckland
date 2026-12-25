@@ -9,12 +9,14 @@ import {readCellFaces} from '../../src/auckland/architecture-cell-facets.js'
 import {cellSource} from './roof-cell-table.mjs'
 
 const [input,report,output]=process.argv.slice(2)
-const {pairedFaces}=await import(pathToFileURL(resolve(input)).href)
+const extended=process.argv.includes('--extended')
+const table=extended?'extendedFaces':'pairedFaces'
+const faces=(await import(pathToFileURL(resolve(input)).href))[table]
 const {rows}=JSON.parse(readFileSync(report,'utf8'))
 const results=new Map(rows.map(r=>[r.id,r]))
 assert.equal(results.size,rows.length)
 const chosen={},retained=[]
-for(const [key,text] of Object.entries(pairedFaces)){
+for(const [key,text] of Object.entries(faces)){
   const [count,size,...entries]=readCellFaces(text)
   const valid=[]
   for(const record of entries){
@@ -33,7 +35,7 @@ for(const [key,text] of Object.entries(pairedFaces)){
 }
 assert.equal(results.size,0)
 assert(retained.length)
-writeFileSync(output,cellSource(chosen,'paired','pairedFaces'))
+writeFileSync(output,cellSource(chosen,extended?'extended':'paired',table))
 const points=retained.reduce((n,q)=>n+q.n,0)
 const error=field=>retained.reduce((n,q)=>n+q.n*q[field][0],0)/points
 console.log(Object.keys(chosen).length,'pages',retained.length,'plans',points,'reserved checks',

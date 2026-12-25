@@ -12,7 +12,7 @@ import {outlook} from '../../src/auckland/outlook-build.js'
 import {archived,owner} from './roof-halls-mesh.mjs'
 import {observations,rays} from './roof-compound-surface.mjs'
 
-import {extraFaces} from '../../src/auckland/architecture-extra-facets.js'
+import {extraFaces,extendedFaces} from '../../src/auckland/architecture-extra-facets.js'
 import {shedFaces} from '../../src/auckland/architecture-garage-roof-data.js'
 import {pairedFaces} from '../../src/auckland/architecture-paired-data.js'
 import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
@@ -21,13 +21,15 @@ import {readCellFaces} from '../../src/auckland/architecture-cell-facets.js'
 const [check,report,mode,source]=process.argv.slice(2)
 const entries=mode==='--entries'
 const garages=mode==='--garages'
-const paired=mode==='--paired'
+const extended=mode==='--extended'
+const paired=extended||mode==='--paired'
 const cells=paired||mode==='--cells'||entries||garages
-const target=paired?pairedFaces:garages?shedFaces:entries?extraFaces:cellFaces
-const field=paired?'pairedFaces':garages?'shedFaces':entries?'entryFaces':'cellFaces'
+const target=extended?extendedFaces:paired?pairedFaces:garages?shedFaces:entries?extraFaces:cellFaces
+const field=extended?'extendedFaces':paired?'pairedFaces':garages?'shedFaces':entries?'entryFaces':'cellFaces'
 const packed=cells&&source?(await import(pathToFileURL(resolve(source)).href))[field]:{...target}
+for(const key of Object.keys(extendedFaces))delete extendedFaces[key]
 if(paired){
-  for(const key of Object.keys(pairedFaces))delete pairedFaces[key]
+  if(!extended)for(const key of Object.keys(pairedFaces))delete pairedFaces[key]
 }else if(garages){
   for(const key of Object.keys(shedFaces))delete shedFaces[key]
 }else{

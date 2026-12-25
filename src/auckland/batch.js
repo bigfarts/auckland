@@ -38,9 +38,11 @@ export class District extends Build{
   // Build.world is a transformation helper. In this worker, use local()
   // for coordinates after placement and ground() for the elevation.
   local(x,y,z){return V(x,y,z).applyMatrix4(this.m)}
-  label(text,x,y,z,w,h,colour=0xffffff,bg=0x195935,mode='street'){
+  label(text,x,y,z,w,h,colour=0xffffff,bg=0x195935,mode='street',rise=0){
     const p=this.local(x,y,z),e=this.m.elements
-    this.labels.push([text,p.x,p.y,p.z,Math.atan2(e[8],e[0]),w,h,colour,bg,mode])
+    const row=[text,p.x,p.y,p.z,Math.atan2(e[8],e[0]),w,h,colour,bg,mode]
+    if(rise)row.push(rise)
+    this.labels.push(row)
   }
   line(ax,ay,az,bx,by,bz,width,depth,col,id='paint'){
     const x=bx-ax,y=by-ay,z=bz-az

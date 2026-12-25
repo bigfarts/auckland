@@ -1,3 +1,4 @@
+import {hockeySpans} from './architecture-hockey-centre-plan.js'
 import {spencer} from './architecture-spencer-plan.js'
 import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
@@ -10,6 +11,7 @@ import {renewOutlook,passageOutlook,rebuiltOutlook} from './architecture-renewed
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
 import {loaderSite} from './architecture-loader-plan.js'
 import {workshopSpans} from './architecture-port-workshop-plan.js'
+import {cargoSpans} from './architecture-port-office-plan.js'
 import {annexSite} from './architecture-annex-plan.js'
 import {eastportSky} from './architecture-eastport-plan.js'
 import {inferenceRanges} from './architecture-inferred-data.js'
@@ -17,7 +19,7 @@ import {ridgeSpans} from './architecture-ridge-plan.js'
 import {inferredGroups} from './architecture-inferred-groups-data.js'
 import {tankRanges} from './architecture-tank-plan.js'
 import {facetPages} from './architecture-facet-data.js'
-import {extraFacetPage} from './architecture-extra-facets.js'
+import {extraFacetPage,extendedFacetPage} from './architecture-extra-facets.js'
 import {cellFacetPage,garageFacetPage,pairedFacetPage} from './architecture-cell-facets.js'
 import {fallRanges} from './architecture-fall-data.js'
 import {bayRanges} from './architecture-bay-data.js'
@@ -156,7 +158,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const extra=applyRanges(extraFacetPage(i,j),i,j,p,n,size,cells,true)
   const garageRoofs=applyRanges(garageFacetPage(i,j),i,j,p,n,size,extra,true)
   const paired=applyRanges(pairedFacetPage(i,j),i,j,p,n,size,garageRoofs,true)
-  const silos=siloRanges(i,j,p,n,size,paired)
+  const extended=applyRanges(extendedFacetPage(i,j),i,j,p,n,size,paired,true)
+  const silos=siloRanges(i,j,p,n,size,extended)
   const rest=i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):tankRanges(i,j,p,n,size,silos)
   if(i!==2||j!==0){
     const front=i===0&&j===-1?applyRanges(grahamSpan,i,j,p,n,size,rest,true):rest
@@ -169,6 +172,7 @@ export function registeredBuildings(i,j,p,n,size,prior){
       const annex=loader===groups?groups:applyRanges(annexSite.spans,i,j,p,n,size,loader,true,true)
       return applyRanges(workshopSpans,i,j,p,n,size,annex,true)
     }
+    if(i===2&&j===-2)return applyRanges(cargoSpans,i,j,p,n,size,groups,true)
     if(i===-2&&j===0)return applyRanges(ridgeSpans,i,j,p,n,size,groups,true)
     if(i===3&&j===8){
       const neighbour=applyRanges(mahunga.spans,i,j,p,n,size,groups,true,true)
@@ -180,6 +184,7 @@ export function registeredBuildings(i,j,p,n,size,prior){
       return school===groups?groups:applyRanges(playgroundSpans,i,j,p,n,size,school,true,true)
     }
     if(i===10&&j===15)return applyRanges(schoolSpans,i,j,p,n,size,groups,true,true)
+    if(i===-4&&j===-11)return applyRanges(hockeySpans,i,j,p,n,size,groups,true,true)
     if(i===-1&&j===0)return applyRanges(domusSpans,i,j,p,n,size,groups,true,true)
     if(i===1&&j===-7)return applyRanges(sentinel.spans,i,j,p,n,size,groups,true,true)
     if(i===1&&j===-6)return applyRanges(loxley.spans,i,j,p,n,size,groups,true,true)
@@ -204,7 +209,8 @@ function applyRanges(page,i,j,p,n,size,prior,preserve=false,together=false){
     // A measured wing may replace an earlier coarse roof correction.
     // Require that exact single volume in addition to the byte range,
     // shape checksum and source ID. Keep all unrelated spans reserved.
-    const envelope=page[k][4]&&(page===bandSpans[i+'_'+j]||page===fittedSpans[i+'_'+j])&&page[k][4]
+    const envelope=page[k][4]&&(page===bandSpans[i+'_'+j]||page===fittedSpans[i+'_'+j]||
+      page===hockeySpans&&old)&&page[k][4]
     if(envelope&&(!old||old.parts||JSON.stringify(old.r)!==JSON.stringify(envelope)))continue
     if(old&&(preserve&&!envelope||old.first!==first||old.end!==end||source&&old.r?.[0]!==source[0]))continue
     rows??=prior?.slice()||[]

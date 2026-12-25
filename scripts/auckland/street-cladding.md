@@ -85,8 +85,8 @@ Frame 115 supplies a separate colour check on the same pass.
 
 ## Same-day photo pairs for upper windows
 
-These ten intervals add 16 complete upper openings to eight buildings.
-The pair in each row comes from a single pass. Shared camera, shutter
+These ten intervals add 17 complete upper openings to eight buildings.
+The frames in each row come from a single pass. Shared camera, shutter
 or wall-plane error can affect both photographs. The dates describe
 when the joinery was visible, without confirming later changes.
 
@@ -95,7 +95,7 @@ when the joinery was visible, without confirming later changes.
 | 3746505.30 | [3595337](https://kartaview.org/details/3595337/55) | 17 May 2020 | 55, 57 | 1 |
 | 3746514.4 | [3595337](https://kartaview.org/details/3595337/63) | 17 May 2020 | 62, 63 | 1 |
 | 3746514.5 | [3595337](https://kartaview.org/details/3595337/64) | 17 May 2020 | 62, 64 | 1 |
-| 3747001.6 | [3595337](https://kartaview.org/details/3595337/66) | 17 May 2020 | 65, 66 | 1 |
+| 3747001.6 | [3595337](https://kartaview.org/details/3595337/66) | 17 May 2020 | 64, 65, 66 | 2 |
 | 4100141.3 | [3587601](https://kartaview.org/details/3587601/81) | 6 October 2020 | 80, 81 | 4 |
 | 4100425.5 | [3587601](https://kartaview.org/details/3587601/17) | 6 October 2020 | 16, 17 | 1 |
 | 4102683.7 | [3587601](https://kartaview.org/details/3587601/86) | 6 October 2020 | 85, 86 | 1 |
@@ -142,6 +142,31 @@ shared signal with at least seven repeats in both photographs, with
 pitches agreeing within 2 mm. Frames 65 and 66 give a median of 41 mm.
 The two weaker candidates on 4102684.12 do not retain the signal near
 the head in both views. They keep the estimated furnishings.
+
+On Shelduck Way, frames 64 and 66 of 3595337 also confirm the narrow
+stair window at 3747001.6, including the rail 3.65 m above datum.
+The `stair` record registers that pair separately from the high blind.
+The registration depths describe camera offsets. As a cross-check on
+the model wall plane, 22 returns in BA31_2735 lie within 35 cm of it
+between 5.5 and 12 m along the wall, 2.2 to 4.5 m above datum. Their
+median is 9 cm inward. The stair jamb, sill and head of the lower
+window support a common pale finish in both frames. The central
+upright and both lower jambs must also pass the contrast checks in
+the strip above the hedge. The hedge hides the lower sill. The
+walking model estimates a 1.30 m sash there and the survey omits it.
+The exposed wall under the high blind has no picture window. Leave
+the rooms outside this interval on their ordinary layouts.
+
+The bright trim of the adjacent blind in frames 65 and 66 is thinner
+than the residual displacement between the views. `blindTrim` gives
+the two jamb axes and sill axis followed by one relative translation
+between images, applied symmetrically about the mean. Both jambs shift
+4 cm along the wall. The sill shifts 3 cm down. These are sampling
+corrections only. Each 4 cm frame strip must contrast with the median
+of the adjacent blind 7–20 cm inboard. A single pixel row could sample
+a bright slat. Check all six contrasts, the two-view colour difference
+on each member and agreement with the independently measured trim
+of the other pair. Without the translation the contrast test fails.
 
 ## Recording another survey
 

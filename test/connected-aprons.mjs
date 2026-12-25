@@ -21,8 +21,8 @@ import {clearShutter} from '../scripts/auckland/driveway-shutter.mjs'
 import {walking} from '../scripts/auckland/inner-step-walk.mjs'
 
 const {world,area}=district()
-area(14108,13678,464)
-const houses=new Map([...world.houses(14108,13678,450)].map(m=>[m.id,m]))
+area(14600,13678,980)
+const houses=new Map([...world.houses(14600,13678,915)].map(m=>[m.id,m]))
 const walk=walking(world)
 const gap=(x,z,p)=>Math.sqrt(nearSegment(x,z,p.ax,p.az,p.bx,p.bz))
 let flares=0,tapers=0,maxRise=0,sampled=0,panels=0,arms=0
@@ -177,7 +177,7 @@ for(const [id,p] of aprons){
   assert(!replay({...m,r:[id,ring,...m.r.slice(2)]}))
   assert(!replay(m,{near:{road:{...f.near.road,id:-1}}}))
 }
-assert.equal(aprons.length,53)
-assert.equal(flares,9)
+assert.equal(aprons.length,73)
+assert.equal(flares,29)
 assert.equal(tapers,1)
 console.log({homes:aprons.length,panels,arms,flares,tapers,sampled,maxRise})

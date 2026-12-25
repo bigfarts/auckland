@@ -4,6 +4,9 @@
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
+import {parkingBay} from '../src/auckland/architecture-open-bays.js'
+import {boatSurvey} from '../src/auckland/coastal-boatshed-plan.js'
+import {previous} from '../scripts/auckland/roof-spans.mjs'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {pathBounds,hash} from '../src/auckland/world.js'
@@ -23,7 +26,7 @@ const {get,area,world}=district()
 const all=process.argv.includes('--all'),mesh=process.argv.includes('--mesh')
 const pages=Object.keys(eavePages).sort((a,b)=>eavePages[b].length-eavePages[a].length)
 const keys=all?pages:pages.filter((key,i)=>i<7||i%Math.max(1,Math.floor(pages.length/14))===0)
-const stats={pages:keys.length,buildings:0,vertices:0,doors:0,bays:0,service:0,triangles:0,
+const stats={pages:keys.length,superseded:0,buildings:0,vertices:0,doors:0,bays:0,service:0,triangles:0,
   byUse:{},byForm:{},maxError:0,ms:0}
 const near=(a,b,epsilon=.001)=>Math.abs(a-b)<epsilon
 const short=(p,n,axis,k)=>(p[n*axis+k]|p[n*(axis+1)+k]<<8)<<16>>16
@@ -100,7 +103,14 @@ for(const key of keys){
   assert.equal(adjustPackedEaves(i,j,p,n,position,uv),0,'double fit')
   const city=outlook(raw).city,used=new Uint8Array(city.position.length/3)
   for(const k of city.index)used[k]=1
+  const independent=r=>{
+    const bay=parkingBay({s:sheet,r})
+    return (bay&&!bay.core)||!!boatSurvey(r)
+  }
   for(const r of sheet.b){
+    // A fully open carport or surveyed pile shed is emitted before
+    // drawResidence would reach the ordinary house-height adjustment.
+    if(independent(r))continue
     const fitted=surveyedEaves(sheet,r)
     if(fitted===r)continue
     const id=r[0],q=registered.get(id)
@@ -176,7 +186,23 @@ for(const key of keys){
     stats.byUse[r[6]]=(stats.byUse[r[6]]||0)+1
     stats.byForm[r[8]]=(stats.byForm[r[8]]||0)+1
   }
-  assert.equal(registered.size,0,'unexpected unclaimed far span in '+key)
+  // The raw eave table predates individual plane and shell surveys.
+  // A newer roof must own the whole old range in the skyline and the
+  // same building in the walking sheet. No index may use the old span.
+  if(registered.size){
+    const replaced=previous(i,j,p,n,raw.readUInt32LE(offset+4))
+    for(const [id,q] of registered){
+      const claims=replaced.filter(a=>a.first<q.end&&a.end>q.first)
+      assert.equal(claims.length,1,'expected one replacement for '+id)
+      const [a]=claims
+      assert.deepEqual([a.first,a.end,a.r?.[0]],[q.first,q.end,id],'wrong far replacement '+id)
+      const row=sheet.b.find(r=>r[0]===id)
+      assert(row&&(surveyedEaves(sheet,row)===row||independent(row)),'wrong near replacement '+id)
+      assert.deepEqual(a.r.slice(1,5),row.slice(1,5),'unmatched envelope '+id)
+      assert.equal(used.subarray(q.first,q.end).some(Boolean),false,'stale skyline '+id)
+      stats.superseded++
+    }
+  }
 }
 // A large two-storey shop streams its glass and canopy with the footpath.
 // All three separate elevations must meet the adjusted first floor.

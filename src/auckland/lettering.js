@@ -406,7 +406,7 @@ export function lettering(group,mat,labels,level,quality=0,plate=plateDensity(la
     ctx.translate(ox,oy)
     draw(ctx,s,dx,dy,col,bg,kind)
     ctx.restore()
-    for(const [,x,y,z,a,w,h] of copies){
+    for(const [,x,y,z,a,w,h,,,,rise=0] of copies){
       const base=v.length/3
       const c=Math.cos(a),f=Math.sin(a)
       for(const [u,t] of [[0,0],[1,0],[1,1],[0,1]]){
@@ -419,7 +419,9 @@ export function lettering(group,mat,labels,level,quality=0,plate=plateDensity(la
           v.push(x+c*d+f*q,y,z-f*d+c*q)
           n.push(0,1,0)
         }else{
-          v.push(x+c*d,y+(vertical?(u-.5)*w:(t-.5)*h),z-f*d)
+          // An inclined fascia stays in the same wall plane. Preserve
+          // upright glyphs while its baseline follows the measured rise.
+          v.push(x+c*d,y+(vertical?(u-.5)*w:(t-.5)*h+rise*d),z-f*d)
           n.push(f,0,c)
         }
         uv.push((ox+dx*u)/width,1-(oy+dy*(1-t))/height)

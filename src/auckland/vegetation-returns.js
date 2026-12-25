@@ -43,6 +43,13 @@ const spikes=[
   // 22 and 70 building returns within a metre, no class 3–5 vegetation.
   // See survey-additions.md for the packed positions and heights.
   [14009,13694,28,-40,-24],[14214,13727,28,-34,-46],
+  // Golden Avenue and Ako Road. These ten old packed stems fall inside
+  // recovered two-storey walls. The 2024 cloud has 38–68 class 6 returns
+  // and no class 3–5 returns within 1 m. See survey-additions.md.
+  [15289,13589,33,-8,30],[15281,13620,26,-36,48],[15278,13634,30,-8,46],
+  [15334,13549,33,-48,38],[15334,13557,30,36,-20],[15333,13562,33,-50,-4],
+  [15329,13573,34,-24,30],[15322,13597,33,-38,-10],[15321,13601,29,-50,-38],
+  [15322,13614,31,6,0],
   // Northcroft Street, 1_-7. The eight apparent ground roots fall
   // inside the parking structure, including a pool coping and pergola.
   // See takapuna.md for the actual raised beds over the garage.

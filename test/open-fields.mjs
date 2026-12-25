@@ -1,10 +1,12 @@
 // Exercise the same active inventory as the walkers, light volumes and AKV2.
+import {beforeHockeyCentre} from './hockey-source.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {walkingProbe,verifyRanges} from './open-paving-probes.mjs'
 import {within,pathBounds} from '../src/auckland/world.js'
+import {isHockeyCentre} from '../src/auckland/architecture-hockey-centre-plan.js'
 import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {infieldPlans,infieldRanges} from '../src/auckland/architecture-infield-data.js'
 import clusters from '../scripts/auckland/open-infields.json' with {type:'json'}
@@ -227,7 +229,8 @@ function signedSpaces(plans,ranges,records,venue){
     const added=original.b.filter(r=>page.some(q=>q[0]===r[0])||later.some(q=>q[0]===r[0]))
     const order=new Map(original.b.map((r,i)=>[r[0],i]))
     const rank=r=>order.get(r[0])??original.b.length
-    const prior=[...s.b,...added].sort((a,b)=>rank(a)-rank(b))
+    const context=s.b.some(isHockeyCentre)?beforeHockeyCentre(raw,read('roofs/'+key)):s
+    const prior=[...context.b,...added].sort((a,b)=>rank(a)-rank(b))
     for(const [id,stamp,kind,way,digest,use,,owner,proof] of page){
       const r=original.b.find(q=>q[0]===id),row=records.find(q=>q[1]===id)
       assert(id>0&&!seen.has(id)&&structureStamp(r)===stamp)
@@ -249,13 +252,13 @@ function signedSpaces(plans,ranges,records,venue){
         assert(row[17]<=(row[26]==='tertiary'?1800:100))
         assert(way?row[23]===way&&['service','cycleway','tertiary'].includes(row[26])&&row[27]>200:row[27]>=9600)
       }
-      const witness=s.b.find(q=>q[0]===owner)
+      const witness=context.b.find(q=>q[0]===owner)
       assert(witness&&structureStamp(witness)===proof)
       const route=way&&s.r.find(q=>q[0]===way&&laneStamp(q)===digest)
       assert(way?route:s.a.some(a=>surfaceStamp(a,use)===digest))
       const [u,v]=r[1]
       const guard=(edit=()=>{},expect=true)=>{
-        const q=structuredClone(r),b={b:prior.map(t=>t===r?q:t),a:s.a,d:s.d.slice(),r:s.r}
+        const q=structuredClone(r),b={b:prior.map(t=>t===r?q:t),a:context.a,d:context.d.slice(),r:context.r}
         edit(b,q)
         openFields(s.i,s.j,b)
         assert.equal(b.b.includes(q),expect,'Changed site '+id)

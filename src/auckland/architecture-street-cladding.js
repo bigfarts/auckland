@@ -44,7 +44,7 @@ function survey(raw){
   }
   const tone=(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue)
   return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,trim:lights?.trim,visible:lights?.visible,
-    interval:lights?.interval,slats:lights?.slats,shutter:lights?.shutter,
+    interval:lights?.interval,slats:lights?.slats,shutter:lights?.shutter,under:lights?.under,
     entry:lights?.entry,companion:lights?.companion,inset:lights?.inset,
     returnCm:lights?.returnCm,gable:spans[0][1]==='g'}
 }
@@ -294,9 +294,26 @@ function upperInterval(p,e,bottom,high,grade,detail){
   // solid wall while retaining the full sill and eave guards.
   const floor=Math.min(split,sill-.27)
   if(split-floor>.87||floor-bottom<1.57||high-head>1.34)return
-  const windows=measuredWindows(p,e,floor,Math.min(high,head+1.09),grade,detail)
+  // A tall stair window can have a different lintel from the neighbouring
+  // clerestory. Respect the existing maximum gap above each head.
+  const ceiling=q.under?Math.min(...q.windows.map(s=>s[3]))*.01:head
+  const windows=measuredWindows(p,e,floor,Math.min(high,ceiling+1.09),grade,detail)
   if(!windows)return
   if(q.slats)for(const [i,pitch] of q.slats.entries())if(pitch)windows[i].slats=pitch
+  if(q.under){
+    // The lower opening has a clear head, jambs and centre post in both
+    // views. The hedge hides its sill. Estimate a 1.30 m sash, subject
+    // to the same grade, floor and full-width checks as a lower trace.
+    const [l,r,post,cap,tint]=q.under,[a,b,y]=q.windows[0]
+    if(q.shutter||q.companion||q.ground||q.levels||l<left||r>right||
+       l>=a||r<=b||cap>y-32||post<=l+24||post>=r-24||Math.abs(post-(a+b)/2)>=30||
+       q.windows.length<2||r+28>q.windows[1][0])return
+    const ground=[[l,r,cap-130,cap,[post],[]]]
+    const lower=measuredWindows({...p,observedWindows:{...q,ground}},e,bottom,floor,grade,detail,true)
+    if(!lower)return
+    windows[0].measuredFrame=lower[0].measuredFrame=tint
+    windows.push(lower[0])
+  }
   if(q.shutter){
     const [index,right,mm]=q.shutter
     const win=windows[index]
@@ -310,7 +327,7 @@ function upperInterval(p,e,bottom,high,grade,detail){
     win.screen={right,width,mm,tone}
     win.measuredFrame=tone
   }
-  return {windows,l:left*.01-e.w*.5,r:right*.01-e.w*.5,upperOnly:sill>=split-.09}
+  return {windows,l:left*.01-e.w*.5,r:right*.01-e.w*.5,upperOnly:!q.under&&sill>=split-.09}
 }
 
 // An upstairs photograph can be registered to the long outside wall

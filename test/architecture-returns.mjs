@@ -22,13 +22,13 @@ const read=(key,kind)=>{
 const all=process.argv.includes('--all')
 const pages=Object.keys(profiles)
 // Always exercise retired rows and sheets with regenerated skyline geometry.
-const controls=['8_3','9_1','2_5','5_-1','14_23']
+const controls=['-4_-11','8_3','9_1','2_5','5_-1','14_23']
 const keys=all?pages:pages.filter((k,j)=>controls.includes(k)||j%Math.max(1,Math.floor(pages.length/17))===0)
 const t=performance.now()
 let checked=0,vertices=0,replaced=0,modern=0,triangles=0
-// The two obsolete plans still have measured return roofs in the archive.
+// The obsolete plans still have measured return roofs in the archive.
 // Check both meshes, including the signed removal of their old AKV2 spans.
-const retired=new Map([[3927464,2692752509],[3932815,1944571975]])
+const retired=new Map([[3788158,3707521292],[3927464,2692752509],[3932815,1944571975]])
 const seen=new Set(),missing=[]
 const cross=(a,b,c)=>(b[0]-a[0])*(c[2]-a[2])-(c[0]-a[0])*(b[2]-a[2])
 for(const key of keys){

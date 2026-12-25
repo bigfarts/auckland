@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {pitchStamp} from '../../src/auckland/architecture-hips.js'
 import {unpackSheet} from '../../src/auckland/archive.js'
+import {pathSurveys} from '../../src/auckland/streetscape-measured-paths.js'
 import {canopyCRC as positionCRC} from '../../src/auckland/canopy-changes.js'
 import {surveyAdditions} from '../../src/auckland/architecture-survey-additions.js'
 import {inferredGroups} from '../../src/auckland/architecture-inferred-groups-data.js'
@@ -21,7 +22,9 @@ const sources=JSON.parse(readFileSync(new URL('./survey-additions.json',import.m
 const read=(type,key)=>gunzipSync(Buffer.from(readFileSync(
   new URL('../../Auckland-data/'+type+'/'+key+'.js',import.meta.url),'ascii'
 ).split('"')[3],'base64'))
-// Both sets of fits sign the same pre-edit inventory.
+// Both sets of fits sign the same pre-edit inventory. Path surveys
+// run after the housing checks in the viewer.
+for(const key of Object.keys(pathSurveys))delete pathSurveys[key]
 for(const key of Object.keys(surveyAdditions))delete surveyAdditions[key]
 for(const key of Object.keys(inferredGroups))delete inferredGroups[key]
 const ids=new Set(),table=[]
@@ -36,7 +39,7 @@ function distance(r,x,z){
   return Math.sqrt(min)
 }
 
-function record(s,r,local,pulseHips,lowerWing){
+function record(s,r,local,pulseHips,lowerWing,pulsePlan){
   const id=r[0],m={...pathBounds(r[1],.1,s.x,s.z),id,s,r}
   assert(dwelling(r)&&[6,11,16,21].includes(r[12]?.length)&&!r[10]?.length&&!r[11]?.length)
   let palette
@@ -50,7 +53,13 @@ function record(s,r,local,pulseHips,lowerWing){
     const {sections,edge}=r[15]
     assert.equal(edge.length,r[1].length/2)
     const valid=n=>Number.isInteger(n)&&sections.roofs[n]
-    if(pulseHips){
+    if(pulsePlan){
+      const count=pulsePlan.ridges?.length??1
+      assert.equal(sections.roofs.length,count*pulsePlan.drips.length)
+      assert.equal(sections.levels,r[7])
+      assert.equal(Boolean(sections.joints.length),Boolean(pulsePlan.divide))
+      assert(edge.every(q=>Array.isArray(q)?q.length>1&&q.every(valid):valid(q)))
+    }else if(pulseHips){
       // The existing wing renderer resolves continuous shared roofs
       // at the intersections of their hip planes. No step walls here.
       assert(sections.roofs.length===pulseHips.ridges.length&&sections.levels===r[7])
@@ -75,7 +84,7 @@ for(const key of new Set(sources.map(q=>q.sheet))){
   const crc=positionCRC(raw.subarray(base+8,base+8+n*6))
   const page=[n,length]
   const occupied=new Set(),plans=s.b.slice()
-  for(const {sheet,id,guard,period,lean,projection,pulseHips,lowerWing} of sources){
+  for(const {sheet,id,guard,period,lean,projection,pulseHips,lowerWing,pulsePlan} of sources){
     if(sheet!==key)continue
     const [r]=fit[id]
     assert.equal(r[0],id)
@@ -83,7 +92,7 @@ for(const key of new Set(sources.map(q=>q.sheet))){
     assert(!ids.has(id)&&Number.isSafeInteger(id)&&id< -1e11)
     ids.add(id)
     const local=period==='local'
-    const q=record(s,r,local,pulseHips,lowerWing)
+    const q=record(s,r,local,pulseHips,lowerWing,pulsePlan)
     const stamp=vicinityStamp(s,[q],3)
     assert.equal(stamp,vicinityStamp(bare,[q],3))
     const address=s.d.filter(([x,z])=>distance(q,x,z)<.5)

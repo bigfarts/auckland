@@ -359,8 +359,12 @@ def resolve(site, source, index, controls, laser=None):
         learn = inner & (bucket < 4)
         checked = inner & (bucket == 4)
         fid = site["id"] - slot * 1_000_000_000_000
-        if "pulseHips" in site:
-            from survey_returns import solve
+        if "pulseHips" in site or "pulsePlan" in site:
+            if "pulsePlan" in site:
+                from survey_planes import solve
+                assert levels == 2
+            else:
+                from survey_returns import solve
             assert len(shapes) == kind == 1 and levels in (1, 2) and valid.all()
             bottom, wall, peak, pitch, split, controls[fid], visible = solve(
                 site, poly, xy, dem, h, inner, rotation(site["angle"]), laser or source / "laser")

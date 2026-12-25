@@ -7,6 +7,7 @@ import {supportedEnvelope,packedSupports} from './architecture-support.js'
 import {packedPlantChecks} from './architecture-plant-check.js'
 import {plateEnvelope,plateRows} from './architecture-plate-plan.js'
 import {grandstand,missingStand,packedStand} from './architecture-grandstand.js'
+import {extraMaintenance} from './architecture-maintenance-plan.js'
 import {landmark} from './architecture-landmarks.js'
 import {airlinkShell} from './architecture-airlink.js'
 import {identityShell} from './architecture-identity-shell.js'
@@ -502,7 +503,8 @@ function unpack(i,j,b){
   const taurarua=i===3&&j===-1
   let extra
   const stand=missingStand(i,j,p,n,len)
-  if(roofs||flyover||taurarua||stations||sites||covers||stand){
+  const maintenance=extraMaintenance(i,j,p,n,len,shapeHash)
+  if(roofs||flyover||taurarua||stations||sites||covers||stand||maintenance){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
     if(roofs)for(const q of roofs){
@@ -531,6 +533,7 @@ function unpack(i,j,b){
       packedCourtRoofs(delta,covers,sheet,p,n,len,rows)
     }
     if(stand)packedStand(delta,stand)
+    if(maintenance)building(delta,sheet,maintenance)
     extra=delta.finish()
   }
   if(!n&&!extra)return null

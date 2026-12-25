@@ -1,5 +1,8 @@
+import {hockeyCentreID} from './architecture-hockey-centre-plan.js'
 import {fishMarket} from './architecture-fish.js'
 import {portWorkshop} from './architecture-port-workshop.js'
+import {serviceVault} from './architecture-maintenance.js'
+import {portOffice} from './architecture-port-office.js'
 import {hamer} from './architecture-hamer.js'
 import {karanga} from './architecture-karanga.js'
 import {tankPark,teNukuao} from './architecture-tank-park.js'
@@ -19,13 +22,17 @@ import {northcote} from './architecture-wharf.js'
 import {shelter} from './quay-pavilions.js'
 import {ferryBuilding} from './quay-ferry-building.js'
 import {pierOffice} from './quay-ticket-office.js'
+import {hockeyCentre} from './architecture-hockey-centre.js'
 
 export function portStructure(b,m,y){
   const {id}=m
+  if(id===hockeyCentreID&&hockeyCentre(b,m.r))return true
   if((id===3920715||id===3920717)&&terminalStructure(b,m))return true
   if((id===-165253605588||id===-165253725987)&&terminalAnnex(b,m))return true
   if(id===3920719&&eastport(b,m.r))return true
   if(id===3920705&&portWorkshop(b,m.r))return true
+  if(id===-1050249811&&serviceVault(b,m.r))return true
+  if(id===3920709&&portOffice(b,m.r))return true
   if(siloStructure(b,m)||tankStructure(b,m))return true
   // Earlier skyline archives included the Fergusson crane feet as tall
   // apartment towers. The pier machinery owns those four footprints.

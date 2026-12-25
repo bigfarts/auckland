@@ -82,7 +82,7 @@ def sample(key, r, sheets, stats):
     )
 
 
-def collect(plans, survey, old, out):
+def collect(plans, survey, old, out, reader=sample):
     catalogue = tiles(survey)
     pages = defaultdict(list)
     stats = Counter()
@@ -115,7 +115,7 @@ def collect(plans, survey, old, out):
                         one, two = sheets[2:]
                         sheets[2] = np.where((one < -40) | (one > 820) | ~np.isfinite(one), two, one)
                     for r in records:
-                        cells = sample(key, r, sheets[:3], stats)
+                        cells = reader(key, r, sheets[:3], stats)
                         if cells:
                             print(json.dumps([key, r, cells], separators=(",", ":")), file=f)
             if i % 20 == 0:

@@ -20,6 +20,8 @@ import {millEnvelope} from './architecture-support.js'
 import {closedHeight,siloSurvey} from './architecture-silo-plan.js'
 import {loaderSite,terminalTop} from './architecture-loader-plan.js'
 import {workshop,workshopHeight,workshopHost} from './architecture-port-workshop-plan.js'
+import {maintenancePlan,maintenanceColumn} from './architecture-maintenance-plan.js'
+import {cargoOffice,cargoHeight} from './architecture-port-office-plan.js'
 import {annexSite,annexTop} from './architecture-annex-plan.js'
 import {portBin,binHeight,binRoom} from './architecture-terminal-bin-plan.js'
 import {eastportHost,eastportPass,eastportTop} from './architecture-eastport-plan.js'
@@ -162,6 +164,22 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
         const c=Math.min(high,h-1)
         for(let k=a;k<=c;k++)grid[index+k*N]=k===high?finish:building
       }
+    }
+    if(fid===-1050249811&&maintenancePlan(r)){
+      polygon(s.x,s.z,.1,[path],index=>{
+        const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+        const [low,high,top]=maintenanceColumn(x,z)
+        block(id(low),id(high))(index)
+        if(top!=null)block(id(top),id(top))(index)
+      })
+      continue
+    }
+    if(fid===3920709&&cargoOffice(r)){
+      polygon(s.x,s.z,.1,[path],index=>{
+        const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+        block(0,id(cargoHeight(x,z)))(index)
+      })
+      continue
     }
     if(fid===3920705&&workshopHost(r)){
       polygon(s.x,s.z,.1,[path,...holes],index=>{

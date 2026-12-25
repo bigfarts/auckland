@@ -427,3 +427,113 @@ The compact skyline uses 364 triangles.
 NZ Building Outlines, laser and aerial data retain the CC BY 4.0
 attribution above. Derived map records in architecture-port-workshop.js
 and architecture-port-workshop-plan.js are offered under ODbL 1.0.
+
+## Straddle carrier maintenance shelter
+
+The maintenance shelter beside the engineering workshop spans the two
+open bays in [OpenStreetMap way 1050249811](https://www.openstreetmap.org/way/1050249811).
+The [2020 SmartShelters installation report and photographs](https://smartshelters.co.nz/articles/smartshelters-nz-turnkey-solutions-for-straddle-carriers)
+identify a 36.6 m long H plan, 17.2 m wide, with five stacked containers
+on each side and four under an elevated working platform. The drone
+photograph shows the twin gables, workshop apertures and dome used to
+locate these bays. The entry photo shows an open passage beneath the
+centre platform. A separate project with six tiers and a 24 m span
+does not match this site's dimensions.
+
+* The 2024 classified survey uses
+  [BA32 3606](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3606.laz).
+  At the exposed sides 98 and 185 class-6 points align at local
+  offsets of 29.108 and 46.176 m. The older roof polygon is 2.6 to
+  4.0 m east of the canopy ends. Use a corrected decimetre ring under
+  the original OSM identity only on an exact source match.
+* Use the returns for height. The archived flat 17.1 m top in the
+  walking build becomes a fabric vault at 17.7 to 22.4 m NZVD2016.
+  The nominal 19.8 m height from the project description is about
+  half a metre above the surveyed rise from the apron to the crown.
+  Keep the original grade datum on the record. The crossing width,
+  stair geometry, platform rail, metal ribs and finishes are estimates.
+  No brand marks, workers or photography are reproduced.
+* The two old skyline sources omit this structure. Only append it
+  when the entire archived position stream and counts agree on 2_-1.
+  Cast rays through the adjoining packets to rule out duplicate coverage.
+  The side containers and interrupted centre block feed the light grid
+  and collisions independently of the canopy. Preserve the port access
+  classification. The raised service platform is scenery.
+
+Run with laspy, lazrs, NumPy and SciPy as for Shed 1.
+
+```sh
+python3 scripts/auckland/port-maintenance.py "$LAZ_DIR/CL2_BA32_2024_1000_3606.laz" "$WORK/service.json"
+node test/port-maintenance.mjs "$WORK/service.json"
+```
+
+The 4,349-point refit excludes the same one fifth of 2 m cells as the
+neighbouring workshop. For the 1,084 remaining samples, radial median
+error is 0.024 m and P95 is 0.067 m. Actual vertical rays into the
+walking and packed meshes hit all 1,084 points within 0.030 m median
+and 0.093 m P95. Clearances apply to the simulation only. The minimum
+beneath the doorway is 2.04 m across three 40 m tracks. The test checks
+3,978 pedestrian positions, 2,112 light columns, five adjacent parked
+carriers and the four geometry budgets. The skyline adds 216 triangles.
+
+The same Auckland 2024 survey attribution and CC BY 4.0 terms apply.
+© OpenStreetMap contributors. The derived record in
+architecture-maintenance-plan.js is available under ODbL 1.0.
+
+## Multi Cargo Office
+
+NZ Building Outlines 3920709 and [OSM way 23907254](https://www.openstreetmap.org/way/23907254)
+identify the hall on the north side of the engineering workshop.
+The [port plan](https://www.poal.co.nz/sites/default/files/2024-10/Helicopter%20operations.pdf#page=3)
+shows its use. A subsequent [port operations update](https://www.poal.co.nz/news-media/operations-update-25)
+describes a temporary move. Preserve the source name for the outline and
+omit the old generated tenant sign. These measurements represent the
+2024 structure. They do not establish current occupancy.
+
+* Use the same axes as Shed 1 and Auckland 2024 laser tile BA32_3506.
+  The median offsets of the four long wall strips below 7.26 m are
+  0.003–0.023 m from the adopted lines. The aerial check uses portions
+  of columns 0–2, rows 16–17 of the Auckland 2024–25 0.075 m urban
+  ortho BA32_1000_3506. It confirms the different roof materials,
+  transverse joint, two low shoulders, west wings and paired vents.
+* Retain the office as one enclosed building. The west wing steps up
+  abruptly above a lower return. The laser records both heights near
+  the joint. Keep the west eave projecting over the last ground hits.
+  The adopted wall line beneath it is approximate. The adjoining low
+  monopitch has a continuous plane mainly from class 1 points. Check
+  that plane separately. Use class 6 for the other roof fits.
+* Forty-five samples trace the two stair flights and the level
+  landings. The median and 95th percentile residuals to this profile
+  are 0.067 and 0.203 m. Thirty-four returns resolve three sloping
+  covers outside the main eaves. Another 48 points locate the low
+  west cover and two equipment pairs appear at separate heights in the
+  shadowed recess. The pedestrian leaf near the west end
+  faces the mapped short path. The other doors are inferred beneath
+  those covers and at the level landing. Estimate the tread and rail
+  sections, glass bands, pane sizes, cabinet use and paint. The landing
+  models industrial equipment. Walking continues underneath the higher
+  stair, with no implied public access to the upper door.
+* Require the full old record on the walk, and the original vertex
+  and index counts and position hash for the old skyline span. Replace
+  precisely vertices 120–141. The rendered width, light grid and
+  ground containment use the revised shape. Private paths and service
+  lanes 1153134760, 1153134859 and 1153134862 remain unchanged.
+
+```sh
+python3 scripts/auckland/port-office.py "$LAZ_DIR/CL2_BA32_2024_1000_3506.laz" "$WORK/office.json"
+node test/port-office.mjs "$WORK/office.json"
+```
+
+Refit after reserving one fifth of the two-thirds-metre survey cells.
+The 1,871 held points include 35 on the low western monopitch. The old
+packed block covers 1,804 with median absolute vertical error 0.809 m
+and P95 3.983 m. All revised tiers cover 1,871 with median below
+0.017 m and P95 below 0.057 m. This is a spatial replay of the same
+survey epoch. The test covers 10,834 route samples, 4,071 light columns
+and the actual ground and skyline triangles over the stairs and the
+four covers. Counts are 4,362, 3,038 and 2,554 triangles for the
+walking tiers and 356 in the skyline.
+
+The same NZ Building Outlines, laser and aerial credits apply under
+CC BY 4.0. Derived records in architecture-port-office-plan.js are
+offered under ODbL 1.0. © OpenStreetMap contributors.

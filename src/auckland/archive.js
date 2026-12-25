@@ -1,3 +1,4 @@
+import {registerHockeyCentre} from './architecture-hockey-centre-plan.js'
 import {spencer} from './architecture-spencer-plan.js'
 import {sentinel} from './architecture-takapuna-plan.js'
 import {gardens} from './architecture-kowhai-plan.js'
@@ -9,6 +10,7 @@ import {laneRail} from './terrain-service-ridges.js'
 // file where fetch() of a sibling binary is ordinarily blocked. All payloads
 // are inert compressed data. Only the sheet IDs come from the visitor.
 import {fitSurveyLandings} from './vegetation-landings-fit.js'
+import {fitMeasuredPaths} from './streetscape-measured-paths.js'
 import {applyLibrary} from './architecture-albany-plan.js'
 import {pergolaApproach} from './architecture-pergola-plan.js'
 import {bandstandApproach} from './architecture-bandstands-plan.js'
@@ -48,7 +50,7 @@ import {civicWing,stationRoof} from './station-plans.js'
 import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
 import {applyFacets} from './architecture-facet-plan.js'
-import {extraFacetPage} from './architecture-extra-facets.js'
+import {extraFacetPage,extendedFacetPage} from './architecture-extra-facets.js'
 import {cellFacetPage,garageFacetPage,pairedFacetPage} from './architecture-cell-facets.js'
 import {applySilos} from './architecture-silo-plan.js'
 import {retireInference} from './architecture-inferred-review.js'
@@ -61,6 +63,8 @@ import {applyBands,applyPerimeters} from './architecture-band-plan.js'
 import {applyPavilions} from './architecture-pavilion-plan.js'
 import {applyAirlinks} from './architecture-airlink-plan.js'
 import {applyAchilles} from './architecture-achilles-plan.js'
+import {applyMaintenance} from './architecture-maintenance-plan.js'
+import {applyCargoOffice} from './architecture-port-office-plan.js'
 import {correctLoader} from './architecture-loader-plan.js'
 import {correctAnnex} from './architecture-annex-plan.js'
 import {applyIdentities} from './architecture-identity.js'
@@ -297,6 +301,8 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(low)applyFacets(i,j,objects.b,low)
   const paired=pairedFacetPage(i,j)
   if(paired)applyFacets(i,j,objects.b,paired)
+  const extended=extendedFacetPage(i,j)
+  if(extended)applyFacets(i,j,objects.b,extended)
   applySilos(i,j,objects.b,objects)
   applyTanks(i,j,objects.b)
   if(i===-4&&j===-11)serviceTanks(objects)
@@ -304,6 +310,8 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(i===2&&j===0)replaceNathan(objects)
   addSlabs(i,j,objects)
   if(i===1&&j===-2)applyAchilles(objects.b)
+  if(i===2&&j===-1)applyMaintenance(objects.b)
+  if(i===2&&j===-2)applyCargoOffice(objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   // Verify the original school inventory before independent housing
   // replacements on the same sheet.
@@ -311,6 +319,9 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   installRebuilt(i,j,objects,!!roofData)
   resolveInferred(i,j,objects,!!roofData)
   retireInference(i,j,objects,!!roofData)
+  // Retain the original mapped paths when validating the neighbouring
+  // house plans. The separately checked walk then fits between them.
+  fitMeasuredPaths(objects.r,i,j)
   if(i===1&&j===-2){
     correctLoader(objects)
     correctAnnex(objects)
@@ -322,6 +333,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   }
   if(i===-1&&j===-5)replaceDepot(kawana,objects)
   if(i===-12&&j===-10)registerRiverhead(objects)
+  if(i===-4&&j===-11)registerHockeyCentre(objects,!!roofData)
   if(i===-1&&j===0)registerDomus(objects)
   if(i===1&&j===-7){
     sentinel.replace(objects)

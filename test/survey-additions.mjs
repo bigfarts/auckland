@@ -39,7 +39,8 @@ function edgeDistance(p,u,v){
 // eave must show up in the far mesh without becoming a wall at grade.
 function coverProbes(m,source){
   const {base:[ox,oz,c,s],roofs}=storeySurvey(m.r).sections
-  const {outline}=source
+  const boxes=source.drips
+  const outline=source.outline??boxes.flat()
   let hits=0,union=0
   const probes=[]
   const us=outline.filter((_,i)=>!(i%2)),vs=outline.filter((_,i)=>i%2)
@@ -50,10 +51,14 @@ function coverProbes(m,source){
         if(u>=l&&u<=r&&-v>=a&&-v<=b)
           h=Math.max(h,Math.min(...planes.map(([x,y,z])=>x+y*u-z*v)))
       }
-      const image=within(outline,u,v,1)
+      const image=source.outline?within(outline,u,v,1):
+        boxes.some(([l,t,r,b])=>l<=u&&u<=r&&t<=v&&v<=b)
       if(image||isFinite(h))union++
       if(!image||!isFinite(h))continue
       hits++
+      // The packed mesh rounds each horizontal coordinate to 1/32 m.
+      // Keep the ray off open edges and off the two stepped junctions.
+      if(!source.outline&&!boxes.some(([l,t,r,b])=>Math.min(u-l,v-t,r-u,b-v)>.04))continue
       const x=ox+c*u-s*v,z=oz+s*u+c*v
       if(edgeDistance(m.r[1],x-m.s.x,z-m.s.z)<.37)continue
       if(probes.some(([a,b])=>Math.hypot(a-x,b-z)<2.4))continue
@@ -148,13 +153,32 @@ for(const [key,page] of Object.entries(surveyAdditions)){
     assert.equal(Math.round(edgeDistance(ring,a[0],a[1])*100),control.guard[4])
     const samples=full?full[id]:control.checks
     if(full)assert.deepEqual(control.checks,control.checks.map((_,k)=>samples[Math.round(k*(samples.length-1)/4)]))
-    if(control.lowerWing||control.pulseHips){
+    if(control.lowerWing||control.pulseHips||control.pulsePlan){
       const survey=storeySurvey(r)
       assert(survey?.stepped)
       assert.deepEqual(storeySurvey(span.r)?.sections,survey.sections)
       assert.deepEqual(storeySurvey(bare.b.find(q=>q[0]===id))?.sections,survey.sections)
       assert.equal(survey.edge.length,ring.length/2)
-      if(control.lowerWing){
+      if(control.pulsePlan){
+        const {ridges,divide,drips,source}=control.pulsePlan
+        const {roofs,joints,levels}=survey.sections
+        assert.notEqual(source[1],source[2])
+        assert.equal(levels,2)
+        assert(ridges?.length||divide)
+        const count=ridges?.length??1
+        assert.equal(roofs.length,drips.length*count)
+        for(const [i,[l,t,r,b]] of drips.entries()){
+          for(let k=0;k<count;k++)assert.deepEqual(roofs[i*count+k][0],[l,r,-b,-t])
+        }
+        if(divide){
+          assert(joints.length&&joints.every(([a,b])=>a<divide&&b>=divide))
+          assert(roofs.every(([,planes])=>planes.length===1))
+        }else{
+          assert.equal(joints.length,0)
+          assert(roofs.every(([,planes])=>planes.length===4))
+        }
+        assert.equal(r[12].length,6)
+      }else if(control.lowerWing){
         assert(survey.sections.joints.length)
         assert.equal(survey.sections.roofs.length,control.lowerWing.upper.length+control.lowerWing.low.length)
       }else{
@@ -171,7 +195,7 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       if(control.lowerWing)assert(samples.some(q=>q[2]-r[2]*.1>5.12)&&samples.some(q=>q[2]-r[2]*.1<4.54))
     }
     const surface=openingHeight(m,edges(corners(ring,s)))
-    const traced=control.pulseHips??(control.lowerWing?.drips&&control.lowerWing)
+    const traced=control.pulsePlan??control.pulseHips??(control.lowerWing?.drips&&control.lowerWing)
     const drip=traced?coverProbes(m,traced):[]
     if(control.lowerWing?.drips){
       const survey=storeySurvey(r)
@@ -183,9 +207,9 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       }
       assert(drip.some(([,,h])=>h-r[2]*.1<4)&&drip.some(([,,h])=>h-r[2]*.1>5))
     }
-    if(control.pulseHips){
+    if(control.pulseHips||control.pulsePlan){
       const errors=samples.map(([u,v,h])=>Math.abs(h-r[2]*.1-surface(s.x+u,s.z+v)))
-      assert(errors.reduce((t,v)=>t+v,0)/samples.length<.12)
+      assert(errors.reduce((t,v)=>t+v,0)/samples.length<(full&&control.pulsePlan ? .09 : .12))
     }
     if(control.ridgeSegments){
       const axes=control.ridgeSegments.map(q=>q[0])
@@ -211,6 +235,15 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       laser.error+=error
       laser.count++
     }
+    // Across a clerestory the two slopes differ by over a metre.
+    // A raw echo may fall between the surveyed and packed joint.
+    // Verify that corresponding face within one horizontal grid unit.
+    const step=control.pulsePlan?.divide&&storeySurvey(r).sections
+    const onJoint=(x,z)=>{
+      const {base:[ox,oz,c,d],joints}=step
+      const u=c*(x-ox)+d*(z-oz),w=d*(x-ox)-c*(z-oz)
+      return joints.some(([,,a,b,e,f])=>nearSegment(u,w,a,b,e,f)<.023**2)
+    }
     const compare=(probe,tier)=>{
       for(const [x,z,expected] of drip){
         let delta=Infinity
@@ -223,6 +256,11 @@ for(const [key,page] of Object.entries(surveyAdditions)){
         const expected=r[2]*.1+surface(x,z)
         let delta=Infinity
         probe(x,z,(_,y)=>delta=Math.min(delta,Math.abs(y-expected)))
+        if(tier===3&&step&&delta>=.065&&onJoint(x,z)){
+          for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1]]){
+            probe(x+dx/32,z+dz/32,(_,y)=>delta=Math.min(delta,Math.abs(y-expected)))
+          }
+        }
         assert(delta<.065,'Roof mismatch '+[id,tier,u,v,delta])
         stats.max=Math.max(stats.max,delta)
         stats.rays++

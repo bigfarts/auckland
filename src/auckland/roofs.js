@@ -276,6 +276,29 @@ export function pitchStations(e,h,header){
   }
   return split
 }
+// At an asymmetric gable the two mitres extend the verge by different
+// amounts. Interpolating their offsets can move the peak sideways. Meet
+// the outer board on the axis of a ridge already cut at this wall.
+function gableStop(e,h,over,a,cuts,i){
+  if(Math.abs(h.peak-a.y)>.001)return a
+  for(const {p,tx,tz} of h.eaveCover.crests){
+    if(Math.abs(p[0]-a.x)+Math.abs(p[1]-a.y)+Math.abs(p[2]-a.z)>.001)continue
+    const facing=tx*e.nx+tz*e.nz
+    if(facing<.82)continue
+    const span=over/facing
+    if(span>.85)continue
+    const u=a.x+span*tx,v=a.z+span*tz
+    const shift=Math.hypot(u-a.u,v-a.v)
+    if(shift<.0001||shift>.67||Math.abs(h(u,v)-a.y)>.001)continue
+    const l=rimPoint(e,h,over,cuts[i-1],true),r=rimPoint(e,h,over,cuts[i+1],true)
+    // Leave full support on both pitches and never pass an adjacent
+    // cut, including where a narrow return doubles back on itself.
+    if(a.y<=Math.max(l.y,r.y,l.outer,r.outer)+.033||
+       (l.v-v)*tx-(l.u-u)*tz<.122||(r.u-u)*tz-(r.v-v)*tx<.122)continue
+    return {...a,u,v,outer:a.y}
+  }
+  return a
+}
 export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth=null,home=null,header=null,course=null,water=null,eaves=null){
   const {w,nx,nz}=e
   const split=eaves?.cuts??pitchStations(e,h,header),heads=eaves?.heads
@@ -294,6 +317,10 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
       bottom+=alpha*(slim-bottom)
     }
     point.bottom=bottom
+    if(pitched&&h.style===2&&h.eaveCover.regular&&h.eaveCover.crests&&
+       !header&&!heads?.length&&i>0&&i+1<split.length){
+      return gableStop(e,h,over,point,split,i)
+    }
     return point
   }
   const pitched=enable&&!flat&&over>.16&&h.eaveCover

@@ -111,15 +111,17 @@ def profile(key, r, datasets):
     )
 
 
-def verify_points(plans, clouds, work):
+def verify_points(plans, clouds, work, extended=False):
     """Replay the laser check from original LAZ files or a validated crop."""
     from importlib import import_module
 
     read_cloud = import_module('garage-roofs').read_cloud
-    manifest = json.loads(Path(__file__).with_name('roof-paired-points.json').read_text())
+    name = 'roof-extended-points.json' if extended else 'roof-paired-points.json'
+    manifest = json.loads(Path(__file__).with_name(name).read_text())
     ids = {sid for _, items in manifest.values() for sid in items}
     rows = {}
-    with open(plans) as source:
+    read = gzip.open if plans.suffix == '.gz' else open
+    with read(plans, 'rt') as source:
         for line in source:
             k, page = json.loads(line)
             for r in page:
@@ -202,9 +204,12 @@ if __name__ == '__main__':
     for name in ['plans', 'survey', 'old', 'work']:
         parser.add_argument(name, type=Path)
     parser.add_argument('--clouds', type=Path, help='Compare the registered raw laser tiles only')
+    parser.add_argument('--extended', action='store_true', help='Replay the pitch extension control tiles')
     args = parser.parse_args()
+    if args.extended and not args.clouds:
+        parser.error('--extended requires --clouds')
     args.work.mkdir(parents=True, exist_ok=True)
     if args.clouds:
-        verify_points(args.plans, args.clouds, args.work)
+        verify_points(args.plans, args.clouds, args.work, args.extended)
     else:
         run(args.plans, args.survey, args.old, args.work)

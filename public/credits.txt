@@ -855,6 +855,14 @@ NZ Building Outlines 3920705, Auckland 2024 LiDAR BA32_3505, 3506, 3605 and 3606
 SmartShelters' Auckland installation photos, published 24 March 2020, inform the adjoining workshop entrances, lettering, panel colours and window bands. No photographs or brand graphics are included.
 https://smartshelters.co.nz/articles/smartshelters-nz-turnkey-solutions-for-straddle-carriers
 
+Straddle carrier maintenance shelter
+The same SmartShelters account identifies the container layout, cross-platform and fabric roof. Auckland 2024 LiDAR BA32_3606, CC BY 4.0, resolves the curved profile and plan position. © OpenStreetMap contributors, way 1050249811. The derived plan in src/auckland/architecture-maintenance-plan.js is available under ODbL 1.0. Stair, opening sizes and hardware are estimated.
+
+Multi Cargo Office
+NZ Building Outlines 3920709, Auckland 2024 LiDAR BA32_3506 and Auckland 2024–25 urban aerial BA32_1000_3506, CC BY 4.0. © OpenStreetMap contributors, way 23907254 and routes 1153134760, 1153134859 and 1153134862. Derived records in src/auckland/architecture-port-office-plan.js are offered under ODbL 1.0. Wall lines under the western overhangs, treads, doors, glass and finishes are estimates. Port of Auckland sources identify the building and subsequent office move.
+https://www.poal.co.nz/sites/default/files/2024-10/Helicopter%20operations.pdf#page=3
+https://www.poal.co.nz/news-media/operations-update-25
+
 Golden Bay Cement, Eastport Service Centre
 The 2024 Auckland laser and aerial surveys cited above provide the roof, wall and housing measurements. OpenStreetMap contributors' ways 531457272 and 1153134849–51 identify the warehouse and its three private loading passages. Derived records in src/auckland/architecture-eastport-plan.js are offered under ODbL 1.0. The following engineering accounts inform the enclosure and equipment types. The interior finishes, lighting and stowed equipment are approximate.
 OpenStreetMap loading dock nodes 10725097545–547 supply the three lane numbers. The raised island and fascia profiles use the same laser survey. Plate styling, joints and the finish of the closed fourth bay are estimates.

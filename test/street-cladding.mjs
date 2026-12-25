@@ -77,6 +77,18 @@ function checkLights(batch,m,records){
       }
       return false
     }
+    if(m.id===3747001){
+      // The two elevations of glass use the same interval. Verify
+      // the side stays solid under the blind at both walking levels.
+      const {p,i}=batch.batches.get('housePane')
+      for(const j of i){
+        const x=p[j*3]+batch.ox-e.x,z=p[j*3+2]+batch.oz-e.z
+        const d=x*e.nx+z*e.nz,u=x*e.nz-z*e.nx
+        if(d>=0||d<-.21||u<5.65||u>e.w)continue
+        const y=p[j*3+1]-m.r[2]*.1
+        assert(slots.some(([l,r,a,c])=>u>=l*.01-.02&&u<=r*.01+.02&&y>=a*.01-.02&&y<=c*.01+.02))
+      }
+    }
     for(const [l,r,a,c,posts,rails,divider,sideRail] of slots){
       const low=a*.01,top=c*.01
       assert(find('housePane',l*.01-.01,r*.01+.01,low,top),`Glass ${m.id} at level ${batch.level}`)
@@ -126,6 +138,14 @@ function trackWalls(batch,planes){
         const v=points.map(pt=>pt.y)
         const [axis,span]=along?[u,v]:[v,u]
         const width=Math.max(...axis)-Math.min(...axis)
+        if(panel.bar.jamb&&batch.level===1){
+          // At the second LOD the flat jamb becomes a painted fold.
+          const d=points.map(p=>(p.x-e.x)*e.nx+(p.z-e.z)*e.nz)
+          if(Math.abs(Math.max(...axis)-at)<.001&&Math.abs(width-.046)<.001&&
+             Math.max(...span)-Math.min(...span)>=cross&&Math.min(...d)<-.11&&
+             Math.abs(Math.max(...d))<.001)remaining.delete(panel)
+          continue
+        }
         if(Math.abs((Math.min(...axis)+Math.max(...axis))*.5-at)>.001||
             width<.029||width>.22||Math.max(...span)-Math.min(...span)<cross*.78)continue
       }
@@ -251,7 +271,8 @@ for(const [id,,i,j,,raw] of streetCladding){
     }
     if(p.observedWindows?.interval){
       const q=p.observedWindows,slots=q.windows
-      const units=q.companion?[...slots,q.companion]:slots
+      const estimate=q.companion??(q.under?[636,866,84,214,[762],[]]:null)
+      const units=estimate?[...slots,estimate]:slots
       const head=Math.max(...slots.map(s=>s[3]))*.01
       const verify=(wall=p,line=e,top=head+.34)=>intervalWindows(wall,line,.18,top,()=>0,true)
       assert.equal(verify()?.windows.length,units.length)
@@ -269,7 +290,29 @@ for(const [id,,i,j,,raw] of streetCladding){
       assert.equal(verify(p,e,head+1.65),undefined)
       const invalid={...q,interval:[q.interval[0],slots.at(-1)[1]-1]}
       assert.equal(verify({...p,observedWindows:invalid}),undefined)
-      records.push([e,units,q.companion])
+      if(q.under){
+        assert.equal(m.id,3747001)
+        const line=raw.find(([x,z])=>x===Math.round(10*e.x)&&z===Math.round(10*e.z))
+        assert.deepEqual(photoSegment(line)[4],slots)
+        const run=verify(),[stair,high,lower]=run.windows
+        assert.equal(run.upperOnly,false)
+        assert.equal(stair.measuredFrame,0xd7d7cb)
+        assert.equal(lower.measuredFrame,stair.measuredFrame)
+        planes.push({e,trim:stair.measuredFrame,bar:{at:m.r[2]*.1+3.65,cross:.49}})
+        planes.push({e,trim:lower.measuredFrame,bar:{along:true,at:7.62,cross:1.30}})
+        assert.equal(high.measuredFrame,stair.measuredFrame)
+        planes.push({e,trim:high.measuredFrame,bar:{along:true,at:10.34,cross:.46,jamb:true}})
+        assert.equal(high.slats,41)
+        assert.equal(stair.slats,undefined)
+        assert.equal(intervalWindows(p,e,.18,head+.34,()=>.65,true),undefined)
+        const change=(i,t)=>verify({...p,observedWindows:{...q,
+          under:q.under.map((x,j)=>j===i?t:x)}})
+        assert.equal(change(0,559),undefined)
+        assert.equal(change(1,1063),undefined)
+        assert.equal(change(2,869),undefined)
+        assert.equal(change(3,263),undefined)
+      }
+      records.push([e,units,estimate])
     }else if(p.observedWindows?.windows){
       const {windows,companion}=p.observedWindows
       const units=companion?[...windows,companion]:windows

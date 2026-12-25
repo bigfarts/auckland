@@ -519,14 +519,135 @@ one-metre surface cells agreeing with the roof within 25 cm contribute
 to the photo tone. The test also walks from the threshold to the public
 footway in both directions.
 
+### Golden Avenue, Ako Road and Te Kura Road
+
+Twenty-four addresses on sheet `12_11` had neither an active wall plan
+nor a distant building. The 60 cm viewer image and overlapping strips
+2196 and 2197 of [BB32_0632](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BB32_2024_1000_0632.laz)
+show separate completed high roofs. The 2024 Auckland Part 1 and urban
+aerial credits above apply. Retain the two existing houses between the
+long rows and the southern corner.
+
+Use the common tracing frame at local (920.30, 399.80) rotated 13.65°
+clockwise from east. Trace the drip returns as unions of rectangles,
+including the short projecting gables. Estimate walls independently
+from the inboard edge of the ground returns and the lines of vertical
+building returns. As a guide, measure the 88th percentile of inward
+distance for first ground echoes nearest each long edge and use at
+least 62 cm setback on poorly sampled sides. Allow for recessed sides
+at the street and uncertain corner returns. The high roof projection
+covers 4,641 m² over about 3,581 m² of estimated occupied ground.
+No classified first ground return falls more than 1.25 m inside any
+wall plan. Individual echoes reach beneath some estimated wall edges.
+Low adjoining covers and rear patios are unresolved. The data does
+not locate exact foundations, wall finishes, openings or drives.
+
+For each `pulsePlan`, use the surveyed shapes and initial ridge guesses
+from both strips. Fit heights and slopes to class 6 first echoes from
+2196 between 4.65 and 9.75 m above the local datum. The 22 folded roofs
+have 63 ridge sets in total. Apply the highest of the intersecting
+hips within each drip rectangle. The two remaining buildings have
+a visible step between opposed shed roofs. Fit those slopes separately
+and close the vertical face where the two sections touch. Each address
+has one collision polygon. The upper canopy edges remain open at grade.
+
+The fit uses 36,363 training echoes. For the 34,398 high roof echoes
+from 2197, mean absolute height difference is 4.9 cm and the largest
+mean difference for one house is 6.8 cm. Both strips informed the
+choice of shape, so this checks consistency within one survey.
+The mesh check uses 20,665 of these held-out returns at least 65 cm
+inside the walls. Within 23 mm of a real step, the packed comparison
+also checks the adjacent 1/32 m skyline position. All 42,415 building
+first returns from either strip at this inset differ by 4.3 cm on
+average. The archive preserves the measured high cover and supports
+a separate walk at ground level.
+
+Estimate roof tone in the 60 cm aerial after shifting by 20 cm east
+per metre above ground. This is the approximate common displacement
+of the visible outer edges. Use only interior 1 m cells agreeing with
+the measured surface within 25 cm. The image shift applies to the
+colour estimate only. It does not move the occupied wall or roof.
+
+Ten legacy packed tree roots overlap the new walls. At each position
+there are 38–68 building echoes and no class 3–5 vegetation echoes
+within 1 m. Match each archived stem by position and quarter-metre
+height. No active walking stem overlaps a new wall.
+
+### Crossings on Golden Avenue and Ako Road
+
+Read the Auckland Council 75 mm urban aerials BB32_1000_0632 and
+BB32_1000_0633 in the same local frame. The two long sides have
+20 legible individual driveway crossings. These serve 3, 5, the odd
+numbers from 9 to 21 and 25 on Golden Avenue, and the even numbers
+from 4 to 22 on Ako Road. Keep the mapped drive at 7 Golden Avenue.
+The shared paving and parked vehicles at the Te Kura Road corner
+need a separate check.
+
+For each crossing, use the two grass edges to locate the drive at the
+footpath, then follow the concrete splays separately to the kerb.
+Measure the wider private pad and its return towards the entrance.
+Store positions normal to and along the garage wall, in metres.
+The active court overlaps the road seal slightly to close the cut
+underneath the dropped kerb. Leave the original seal, mapped walk
+and solid house boundary intact. Check the previous position of
+each opening and exact road and house outlines before applying the
+pair together. In 19 of the 20 cases a different wall carries the
+pedestrian entrance.
+
+Only the visible paving positions support these alignments.
+The garage leaf sizes, door locations, windows and their finishes
+remain estimates. Upper ledges, any railings and possible balconies
+remain estimates too. Low laser returns overlap some of the potential
+decks and the other positions had too few clear oblique sight lines
+to establish their presence or absence.
+
+The connected apron test checks both shutter meshes, each door route,
+the path to the kerb, the flared corners and the kerb cuts. Old lane
+or plan signatures, verified door observations and mapped drives
+take precedence over the inferred positions.
+
+### Paths around the Golden Avenue block
+
+Use the same 75 mm aerials and tracing frame as for the crossings.
+Sample transverse sections every 25 cm and look for continuous concrete
+between two darker grass edges. Sample every 4 cm across the verge and
+smooth the minimum RGB channel over five samples by three sections.
+Require a median brightness above 182 on the 0–255 scale, a drop of
+at least 35 on each side and edge separations from 1.19 to 2.34 m.
+Take each edge halfway through the brightness transition. Parked
+vehicles, shadows and driveway joins can make a single section
+unreliable. Follow the continuous pale strip through adjacent sections.
+
+| Measured side | Clear sections | Median width | Mean centre error before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Golden Avenue east | 485 | 1.78 m | 0.06 m | 0.06 m |
+| Ako Road west | 419 | 1.76 m | 0.16 m | 0.06 m |
+| Te Kura Road north | 111 | 1.59 m | 0.23 m | 0.07 m |
+
+The table covers only the three mapped runs beside these houses.
+Errors compare each fitted centreline with the same source used to
+trace the bends. For the width on
+Te Kura Road include the 11 additional clear sections on the adjoining
+north verge, giving a median of 1.65 m. Retain all original path vertices, intersections and
+road widths. Apply corrections after checking house outlines against
+the original nearby roads and addresses.
+
+On the other side of the seal, omit a 61.5 m inferred strip over
+the grass on Golden Avenue and the south verge along this 109.9 m
+section of Te Kura Road. On Ako Road east a separate mapped park walk
+already takes the remaining 60.4 m. Leave the crossing connections
+and the adjoining streets intact. The path test follows the complete
+residential loop and park walk in both directions, including the
+turns, driveways and every join between the strips.
+
 ## Reproduction
 
 From the project root with the [elevation cache](inferred-groups.md#reproduction)
 and viewer data present, run the following to re-fit and check the plans.
 The short test needs no external files and samples five points per house.
 For the full check install `laspy[lazrs]` and SciPy in addition to the
-grid fitter dependencies. Place both `BB32_1324.laz` and `BB32_0630.laz`
-in the directory named by the last argument. The support file contains
+grid fitter dependencies. Place `BB32_1324.laz`, `BB32_0630.laz`
+and `BB32_0632.laz` in the directory named by the last argument. The support file contains
 derived test coordinates. Keep it local.
 
 ```sh
@@ -538,8 +659,11 @@ node scripts/auckland/survey-additions.mjs "$WORK/fit.json" "$WORK/new.js"
 cmp "$WORK/new.js" src/auckland/architecture-survey-additions.js
 python3 scripts/auckland/survey-support.py 11_11 screens/survey25/laser/BB32_0630.laz "$WORK/fit.json" "$WORK/support.json"
 node test/survey-additions.mjs "$WORK/check.json" "$WORK/support.json"
+python3 scripts/auckland/survey-support.py 12_11 screens/survey25/laser/BB32_0632.laz "$WORK/fit.json" "$WORK/ako-support.json"
+node test/survey-additions.mjs "$WORK/check.json" "$WORK/ako-support.json"
 node test/inferred-groups.mjs
 node test/connected-aprons.mjs
+node test/ako-walk.mjs
 node test/boarding-approach.mjs
 node test/bus-markings.mjs
 node test/bus-stops.mjs

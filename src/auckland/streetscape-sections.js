@@ -115,6 +115,15 @@ export function registerCornerWalks(id,p,walks){
   corners.set(p,sides)
 }
 
+// Scope gaps to this exact signed clip of the road. Both pavement
+// rasters and the walking and planting tests use the section index.
+export function registerWalkGaps(id,p,[side,...ends]){
+  const sides=corners.get(p)||{}
+  const plan=sides[side]||plans.get(side*id)||{rows:new Map()}
+  sides[side]={...plan,gaps:new Set(ends)}
+  corners.set(p,sides)
+}
+
 // Follow the same offset bisector as a continuous tagged sidewalk.
 // Distances of the first and last joins use the endpoint nearest that
 // end of the retained piece, measured along the original road section.
@@ -146,7 +155,9 @@ function match(plan,p,x,z,d){
     const add=(ax,az,bx,bz,join=false)=>{
       if(Math.abs(ax-bx)+Math.abs(az-bz)>.006)lines.push({ax,az,bx,bz,half:plan.half??.845,join})
     }
-    if(measured){
+    if(plan.gaps?.has(i/2)){
+      cuts.push({lo:0,hi:Math.hypot(c.x-a.x,c.z-a.z)})
+    }else if(measured){
       const path=edge.parts[i/2-1]
       if(path){
         for(let n=2;n<path.length;n+=2)add(path[n-2],path[n-1],path[n],path[n+1])

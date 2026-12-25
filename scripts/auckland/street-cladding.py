@@ -1111,6 +1111,74 @@ def repeated_opening(row, source, photos, limits, boxes, repeat):
     return [round(100*v) for v in (l+shift, r+shift, a, b)] + [[], []]
 
 
+def blind_trim(row, source, photos, result, controls, tint):
+    """Confirm the same finish on two jambs and a sill above a measured blind."""
+    left, right, sill, dx, dy = controls
+    frames = row[12]
+    (slot,) = result['upper']
+    l, r, a, h = [v*.01 for v in slot[:4]]
+    if (len(frames) != 2 or len(set(frames)) != 2 or not result.get('slats', [None])[0]
+            or max(abs(dx), abs(dy), abs(left-l), abs(right-r), abs(sill-a)) > .05
+            or r-l < .58 or h-a < .41):
+        raise ValueError('Unregistered blind trim')
+    # Apply one rigid residual to all three narrow members in each
+    # frame. Sample several slats together to suppress blind phase.
+    reference = np.array([(tint >> k) & 255 for k in (16, 8, 0)])
+    observed = []
+    for column, at, delta, sign in [(True, left, dx, 1), (True, right, dx, -1),
+                                     (False, sill, dy, 1)]:
+        samples = []
+        for frame, offset in zip(frames, (-.5, .5)):
+            def read(lo, hi):
+                x, y = sorted(round(at+offset*delta+sign*t, 5) for t in (lo, hi))
+                rect = [x, y, a+.09, h-.09] if column else [l+.1, r-.1, x, y]
+                image = view(source['frames'][str(frame)], plane(row, rect, 100), photos)
+                return np.median(image, axis=(0, 1))
+
+            member = read(-.02, .02)
+            if (member-read(.07, .20)) @ [.299, .587, .114] < 14:
+                raise ValueError('No glass contrast at blind')
+            samples.append(member)
+        value = reflectance(row, source, photos, frames, np.array(samples))
+        if np.ptp(samples, axis=0).max() > 12 or np.max(abs(value-reference)) > 36:
+            raise ValueError('Inconsistent blind trim')
+        observed.append(value)
+    if np.max(abs(np.median(observed, axis=0)-reference)) > 12:
+        raise ValueError('Unmatched trim across openings')
+    return tint
+
+
+def stair_pair(row, source, photos, limits, result, record):
+    """Register a tall light beside the high sash, with a screened window below."""
+    frames, depth = record['frames'], record['inset']
+    if len(set(frames)) != 2 or not set(frames).intersection(row[12]) or abs(depth-row[11]) > .85:
+        raise ValueError('Missing tie between stair and high window')
+    opening = record['opening']
+    l, r, a, b, posts, rails = opening
+    x, u, post, head = record['below']
+    if not (limits[0] <= x < l < r < u <= limits[1] and u+.28 <= result['upper'][0][0]*.01
+            and x+.24 < post < u-.24 and abs(post-(l+r)*.5) < .3
+            and .45 < r-l < 1.2 and b-a > 1.6 and not posts and len(rails) == 1
+            and 1.85 <= head <= a-.32):
+        raise ValueError('Inconsistent stair lights')
+    stair = verify_windows([*row[:11], depth], source, photos, frames, [opening],
+                           registered=True, visible=True)
+    # The hedge hides the lower sill. Require the head, both jambs
+    # and the central upright independently in the clear strip above it.
+    read = strip_reader(row, source, photos, frames)
+    for pos, sign in [(x, -1), (post, -1), (u, 1)]:
+        read(depth, [pos-.14, pos+.14, head-.66, head-.14], sign, minimum=18)
+    read(depth, [x+.17, u-.42, head-.14, head+.14], -1, True, 22)
+    tint = window_trim(row, source, photos, frames, [[depth, *s] for s in record['trim']])
+    if 'blindTrim' in record:
+        result['trim'] = blind_trim(row, source, photos, result, record['blindTrim'], tint)
+    result['upper'] = stair + result['upper']
+    if 'slats' in result:
+        result['slats'] = [None, *result['slats']]
+    # The lower unit has no measured sill. Keep it outside the inventory.
+    result['under'] = [round(v*100) for v in record['below']] + [tint]
+
+
 def window_interval(row, source, photos, limits, boxes, fittings=None):
     # Both street cameras must see the complete opening. This establishes
     # no evidence about adjoining rooms or the floor below.
@@ -1126,7 +1194,9 @@ def window_interval(row, source, photos, limits, boxes, fittings=None):
     if set(fittings) == {'twin'}:
         result['companion'] = repeated_opening(row, source, photos, limits, boxes, fittings['twin'])
         return result
-    if set(fittings) - {'slats', 'shutter', 'repeat'} or ('repeat' in fittings and 'shutter' not in fittings):
+    if (set(fittings) - {'slats', 'shutter', 'repeat', 'stair'}
+            or 'repeat' in fittings and 'shutter' not in fittings
+            or 'stair' in fittings and 'shutter' in fittings):
         raise ValueError('Unexpected window fitting')
 
     def images(index, frames):
@@ -1143,6 +1213,8 @@ def window_interval(row, source, photos, limits, boxes, fittings=None):
             if not 24 <= mm <= 63 or slat_pitch(images(i, row[12]), boxes[i]) != mm:
                 raise ValueError('Unconfirmed blind repeat')
         result['slats'] = observed
+    if 'stair' in fittings:
+        stair_pair(row, source, photos, limits, result, fittings['stair'])
     if 'shutter' in fittings:
         i, side, mm = fittings['shutter']
         if not 0 <= i < len(boxes) or side not in (0,1) or not boxes[i][4] or not 60 <= mm <= 105:

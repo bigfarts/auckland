@@ -7,6 +7,7 @@ import {frontWindows} from './architecture-openings.js'
 import {stepPlan} from './architecture-steps.js'
 import {clamp,jitterSeed,hash} from './world.js'
 import {groundPot} from './vegetation-pots.js'
+import {sideBed} from './streetscape-side-beds.js'
 
 // Reject the whole footprint of the landing, including flights running
 // parallel to the frontage and the strip occupied by a garage threshold.
@@ -48,6 +49,15 @@ function cornerWall(world,m,f){
     if(!near||near.d-near.road.half<2.817)continue
     if((near.x-a.cx)*a.nx+(near.z-a.cz)*a.nz<near.d*.84)continue
     if(!edge||a.w>edge.w)edge=a
+  }
+  // A surveyed hedge replaces the estimated border on its own
+  // directed wall, even if a neighbouring block owns the plant.
+  if(edge){
+    const bed=sideBed(m)
+    if(bed?.edge!=null&&bed.garden){
+      const [x,z,c,s]=bed.base
+      if(Math.hypot(x-edge.x,z-edge.z)<.002&&c*edge.nz-s*edge.nx>.9999)return
+    }
   }
   return edge
 }

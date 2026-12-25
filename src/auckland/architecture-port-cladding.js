@@ -26,7 +26,7 @@ export function shopPanels(b,f,plan){
   const {twin,tall,rear,west,end,lean,long}=plan
   return (q,x,z,u,v,a,c,h,k)=>{
     const colour=q===twin?0x929496:q===tall||q===rear?0x9c9994:q===west?0xb3b6b6:
-      q===long?0xafa69a:q===end||q===lean?0xb4ab9c:0x979b99
+      q===long?0xafa69a:q===end||q===lean?0xb4ab9c:q.skin??0x979b99
     const face=(q===tall||q===rear)&&x===q.right&&u===x
     const forward=(q===end||q===lean)&&z===q.end&&v===z
     const cut=face?16.06:forward?q===end?11.92:6.43:0
@@ -119,7 +119,7 @@ function shutter(b,plan,x,z,u,v,top,doors,offset){
   })
 }
 
-function windows(f,x,z,u,v,y,h,count){
+export function windows(f,x,z,u,v,y,h,count){
   const width=Math.hypot(u-x,v-z)
   const nx=(z-v)/width,nz=(u-x)/width
   const p=(t,y,d=.091)=>[x+nz*t+nx*d,y,z-nx*t+nz*d]

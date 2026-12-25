@@ -193,3 +193,34 @@ Run the lane checks above and `node test/lane-gardens.mjs`. The
 latter checks 69 hedge centres and the actual foliage vertices,
 fence length, both streetlight lenses, near and block placements,
 and whether the registered gravel strip reaches the paving pass.
+
+## Shelduck Way return
+
+The clipped garden on the Shelduck Way side of 3747001 appears
+under the narrow stair window in KartaView 3595337 frames 64–66.
+The 2024 laser coverage shows taller foliage than the 17 May 2020
+views. The signed return uses edge 6 of the original building ring
+and the public footpath 1230448574. The main entrance, crossing and
+steps still use Wallace Road.
+
+On BA31_2735, measure along the directed wall and 0.2 to 2.7 m
+outward. Keep classes 3–5 at 0.6 to 3 m above the 11.8 m datum.
+Class 2 points at −0.40 to 0.35 m supply the ground comparison.
+
+| Along wall in m | Foliage hits | Ground hits | Median distance out in m | Median foliage above datum in m | Median ground above datum in m |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.05–3.15 | 46 | 29 | 1.773 | 1.937 | 0.029 |
+| 3.15–9.70 | 91 | 59 | 1.672 | 1.725 | 0.004 |
+| 9.70–13.20 | 40 | 30 | 1.453 | 1.492 | −0.106 |
+
+The longest gap between projected foliage hits is 25 cm or less.
+The planted line steps down with the measured heights and slopes
+between the section centres. A shared profile follows the fall of
+the terrain. The section widths approximate the middle 90% of the
+foliage returns. Species, individual plant spacing and trim shape
+are estimates. The lower window sill remains obscured.
+
+Run `node test/side-hedge.mjs` to check the whole strip and split
+blocks, the leaf tips against the public paving and wall, the ring
+and path stamps and a walk in both directions at three offsets.
+`node test/lane-gardens.mjs` checks the earlier registrations.

@@ -1062,7 +1062,17 @@ function upperParapet(b,line,x,z){
   return false
 }
 
-function mapped(b,all,paths,lines=all.lines){
+// Reuse the actual render intervals when integrating ground shelter.
+// Opaque types include inferred timber on unqualified mapped runs.
+// Keep specialised barriers and open rails out of these two masks.
+const opaqueTypes=new Set(['basalt','wall','brick','block','sleeper','slat','timber','sheet'])
+export function mappedScreens(b,pad,all=survey(b,34),paths=accessPaths(b,30)){
+  const runs=[]
+  mapped(b,all,paths,all.lines,{runs,reach:b.size*.5+pad})
+  return runs
+}
+
+function mapped(b,all,paths,lines=all.lines,shade){
   for(const line of lines){
     const {ax,az,tx,tz,length,k,spec,h}=line
     if(k===5&&spec==='Albert Barracks Wall')continue
@@ -1073,13 +1083,17 @@ function mapped(b,all,paths,lines=all.lines){
     if(k<4||k>10||k===7||k===9||k===6&&spec==='Bluestone Wall')continue
     const n=Math.max(1,Math.ceil(length/10.57))
     const kind=fenceKind(k,spec,line.record)
+    if(shade&&(!opaqueTypes.has(kind)||line.stop||taura||/mesh|chain|wire|net|rail|gate|open/i.test(spec)))continue
     const bank=k===5&&bankEdge(b,line)
+    if(shade&&bank)continue
     const stock=kind==='stock'||kind==='electric'||kind==='barbed_wire'||
       kind==='split_rail'||kind==='post_and_rail'||kind==='knee_rail'
     let previous=-Infinity
     for(let i=0;i<n;i++){
       const x=ax+tx*length*(i+.5)/n,z=az+tz*length*(i+.5)/n
-      if(!b.covers(x,z)||unsuitable(b,x,z,.034))continue
+      const reach=shade&&shade.reach+length/(2*n)
+      if(shade?Math.max(Math.abs(x-b.cx),Math.abs(z-b.cz))>reach:!b.covers(x,z))continue
+      if(unsuitable(b,x,z,.034))continue
       if((k===4||k===6)&&wellesleyEdge(x,z))continue
       // The suspended Te Wānanga promenade owns these parapets.
       if(k===4&&x>1430&&x<1508&&z> -1533&&z< -1497)continue
@@ -1090,9 +1104,9 @@ function mapped(b,all,paths,lines=all.lines){
         if(u> -8.81&&u< -7.12&&v> -57&&v< -6||
           u> -43&&u< -40.5&&v> -64&&v<81)continue
       }
-      if((k===4||k===8||k===10)&&upperParapet(b,line,x,z))continue
+      if((shade||k===4||k===8||k===10)&&upperParapet(b,line,x,z))continue
       const motorway=motorwayWall(b,line,x,z)
-      if(motorway==='omit')continue
+      if(motorway==='omit'||shade&&motorway==='concrete')continue
       if(k===4&&x>430&&x<736&&z> -300&&z<390){
         // Both sides of the Lightpath and the K Road art panels are
         // already modelled at deck height. Never repeat them at grade.
@@ -1103,8 +1117,9 @@ function mapped(b,all,paths,lines=all.lines){
       if(k===6&&[-.4,0,.4].some(f=>nearCut(b.region,x+tx*length*f/n,z+tz*length*f/n,1.09)))continue
       const e=localEdge(b,x,z,tx,tz),half=length/(2*n)
       if(stationEdge(x,z))continue
+      if(shade&&(e.median||k===6&&inPlaza(x,z,4)))continue
       if(medianRail(b,line,x,z)){
-        pedestrianRail(b,e,half,all)
+        if(!shade)pedestrianRail(b,e,half,all)
         continue
       }
       const gap=freeIntervals(e,-half,half)
@@ -1122,15 +1137,20 @@ function mapped(b,all,paths,lines=all.lines){
       const mesh=(k===4||kind==='net')&&motorway!=='concrete'?
         meshFence(b.region,x,z,tx,tz,kind==='net'?'wire_mesh':spec,h):null
       const height=line.stop?.height??clamp(fenceHeight(k,h,kind,line.record,mesh),.34,3.874)
+      if(shade&&(mesh||height<.55))continue
       trimTraffic(b,e,gap,height,k===4||k===5,true)
-      const col=fenceTint(line.record)||(kind==='basalt'?from(rock,key):
+      const col=shade?null:fenceTint(line.record)||(kind==='basalt'?from(rock,key):
         kind==='timber'||kind==='sleeper'||kind==='slat'||stock?from(timber,key):
         kind==='picket'?from(whites,key):kind==='sheet'?0x90938b:
         kind==='wall'?0xc0b9a9:kind==='brick'||kind==='block'?wallTone(key,kind):lead)
-      b.at(x,0,z,e.yaw,()=>{
+      const emit=()=>{
         for(const [a,c] of gap.result()){
           const l=e.ground(a),m=e.ground((a+c)*.5),r=e.ground(c)
           if(Math.max(Math.abs(l-m),Math.abs(r-m))>.289*(c-a)+.23)continue
+          if(shade){
+            if(c-a>=.357)shade.runs.push({ax:x+tx*a,az:z+tz*a,bx:x+tx*c,bz:z+tz*c,kind,height})
+            continue
+          }
           if(bank){bankWall(b,e,a,c);continue}
           if(taura)bayRail(b,e,a,c,taura==='guard')
           else if(line.stop)hockeyStop(b,e,a,c,line,length*(i+.5)/n,half)
@@ -1164,7 +1184,9 @@ function mapped(b,all,paths,lines=all.lines){
             b.beam(a,e.ground(a)+height,c,e.ground(c)+height,0,k===8?.253:.057,.069,0x8c9393,'metal')
           }
         }
-      })
+      }
+      if(shade)emit()
+      else b.at(x,0,z,e.yaw,emit)
     }
   }
 }
@@ -1645,7 +1667,7 @@ export function frontageFences(b,pad=0){
 
 // Only opaque runs intercept sky light. Use the renderer's actual
 // pedestrian openings, not the extra gate area reserved for planting.
-export function boundaryRuns(b,pad=15){
+export function boundaryRuns(b,pad=15,shade=0){
   const peers=frontPeers(b,pad)
   const out=Array.from(courtyardWalls(b,pad))
   const r=b.size*.5+pad
@@ -1665,6 +1687,7 @@ export function boundaryRuns(b,pad=15){
   }
   for(const piece of secondaryScreens(b,all,paths,pad,peers))side(piece)
   for(const piece of propertySpans(b,all,paths,pad))side(piece)
+  if(shade)out.push(...mappedScreens(b,shade,all,paths))
   return out
 }
 

@@ -12,7 +12,12 @@ export function rimPoint(e,h,depth,t,pitched){
   const dz=depth*(l[1]+t*(r[1]-l[1]))
   const y=h(ax,az)
   const slope=pitched?clamp(2*(y-h(ax-dx*.5,az-dz*.5)),-.146,.08):0
-  return {x:ax,z:az,y,u:ax+dx,v:az+dz,outer:y+slope}
+  // A mitred corner can move sideways across the ridge. Extending the
+  // inner half-step through that crease would turn the edge upwards.
+  // A mono-pitch has no opposing plane, so its high edge can continue.
+  const rise=slope>0&&(h.style===1||h.style===2)&&Number.isFinite(h.peak)
+    ?Math.min(slope,Math.max(0,h.peak-y)):slope
+  return {x:ax,z:az,y,u:ax+dx,v:az+dz,outer:y+rise}
 }
 
 // A mitred fascia is generally longer than its wall. Project a span

@@ -1,5 +1,6 @@
 // Confirmed upright pairs and light banks. Auckland 2024 survey and
 // 2024–25 imagery, see scripts/auckland/field-frames.md for controls.
+import {hockeyMasts} from './streetscape-hockey-masts.js'
 import {groundAt} from './streetscape-height.js'
 
 // OSM way, ends [east,south,bar elevation,optional lower bar], tip
@@ -127,6 +128,7 @@ export function fieldBank(b,[x,z,X,Z,h,d,yaw,count=3,finish=1,grade]){
 }
 
 export function fieldEquipment(b){
+  hockeyMasts(b)
   for(const [,a,c,top,sleeve] of fieldFrames){
     if(b.covers(a[0],a[1]))frame(b,a,c[0],c[1],top,sleeve)
     if(b.covers(c[0],c[1]))frame(b,c,a[0],a[1],top,sleeve)

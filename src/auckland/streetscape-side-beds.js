@@ -3,11 +3,18 @@
 // Along and inward metres use the fitted base of the same wall record.
 import {laneStamp,structureStamp} from './architecture-plan-stamp.js'
 import {bandSurvey} from './architecture-band-plan.js'
+import {corners} from './architecture-rings.js'
 
 // KartaView contributor 40982 and Grab, 3590517, frames 281–287,
 // 22 August 2020. CC BY-SA 4.0. Laser controls in berm-profiles.md.
 const bronze=[1.098,.338,.827]
 const strips=new Map([
+  // Shelduck Way. KartaView 3595337 frames 64–66 and BA31_2735.
+  // This is the long return of the house, away from the entry.
+  [3747001,{sheet:[-7,-6],stamp:20524655,way:1230448574,lane:82125776,edge:6,
+    garden:[[.05,-1.786,3.15,-1.737,1.945,1.40],
+      [3.15,-1.737,9.70,-1.560,1.774,1.29],
+      [9.70,-1.560,13.17,-1.478,1.694,1.27]]}],
   // 3592545 frames 117–121 and the 2024 screen trace in linked-steps.md.
   [3703824,{sheet:[-8,-1],stamp:3779850655,way:472597425,lane:2542916460,screen:true}],
   [3743973,{sheet:[-7,-2],stamp:2054509639,way:88605589,lane:3414556168,
@@ -36,15 +43,26 @@ export function sideBed(m){
   if(m.s.i!==i||m.s.j!==j||structureStamp(m.r)!==q.stamp)return
   const p=bandSurvey(m.r)
   const lane=m.s.r.find(r=>r[0]===q.way)
-  if(!p||!lane||laneStamp(lane)!==q.lane)return
-  const base=p.sections.base
+  if(!lane||laneStamp(lane)!==q.lane)return
+  let base=p?.sections.base
+  // An unmodified survey ring can supply a directed edge without
+  // requiring a separate building model. Keep the same inward sign.
+  if(q.edge!=null){
+    const ring=corners(m.r[1],m.s)
+    if(!ring[q.edge])return
+    const [x,z]=ring[q.edge],[u,v]=ring[(q.edge+1)%ring.length]
+    const w=Math.hypot(u-x,v-z)
+    if(w<.068)return
+    base=[x,z,(u-x)/w,(v-z)/w]
+  }
+  if(!base)return
   const [x,z,c,s]=base
   const walls=(q.walls??[]).map(([a,h,d,k,kind,height,col,boards])=>({
     ax:x+c*a+s*h,az:z+s*a-c*h,bx:x+c*d+s*k,bz:z+s*d-c*k,kind,height,col,boards
   }))
-  const record={base,walls,garden:q.garden,stone:q.stone}
+  const record={base,walls,garden:q.garden,stone:q.stone,edge:q.edge}
   if(q.screen){
-    const deck=p.sections.screenDeck
+    const deck=p?.sections.screenDeck
     if(!deck)return
     const {trace,low,top,bays,colour,floor}=deck,y=m.r[2]*.1
     for(let i=0;i<bays.length;i++){

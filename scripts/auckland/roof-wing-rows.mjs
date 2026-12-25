@@ -55,12 +55,14 @@ import {stackRecords} from '../../src/auckland/architecture-stack-survey.js'
 import {crossPitches} from '../../src/auckland/architecture-terrace-pitches.js'
 import {measuredRow} from '../../src/auckland/architecture-row-pitch.js'
 import {facetPages} from '../../src/auckland/architecture-facet-data.js'
-import {extraFaces} from '../../src/auckland/architecture-extra-facets.js'
+import {extraFaces,extendedFaces} from '../../src/auckland/architecture-extra-facets.js'
 import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
 import {pairedFaces} from '../../src/auckland/architecture-paired-data.js'
-const changes=process.argv.includes('--changes')
+const extended=process.argv.includes('--extended')
+const changes=extended||process.argv.includes('--changes')
 const paired=changes||process.argv.includes('--paired')
-for(const key of Object.keys(dualSteps))delete dualSteps[key]
+for(const key of Object.keys(extendedFaces))delete extendedFaces[key]
+if(!extended)for(const key of Object.keys(dualSteps))delete dualSteps[key]
 if(!changes)for(const key of Object.keys(pairedFaces))delete pairedFaces[key]
 if(!paired){
   for(const key of Object.keys(extraFaces))delete extraFaces[key]
@@ -134,7 +136,8 @@ for(const key of keys){
     if(r[12]?.[0]===-32768||remaining&&bandSurvey(r))continue
     // The step survey can follow a more complex wall. A straight gable
     // fit still requires a clear rectangle with no existing pitch.
-    if(changes&&(levels>2||peak<40||peak>109||wall>85||path.length>48))continue
+    if(extended&&(r[12]?.length||levels>2||peak>112||wall>86||path.length>48))continue
+    if(changes&&!extended&&(levels>2||peak<40||peak>109||wall>85||path.length>48))continue
     if(!changes&&paired&&(path.length!==8||r[12]?.length||r[13]?.length))continue
     const row=!paired&&connected&&attachedCandidate(r)
     if(connected&&(!paired&&(wall<23*levels||peak-wall<6)||crossPitches[id]||stackRecords(s)?.has(id)))continue
