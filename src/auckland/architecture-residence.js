@@ -385,7 +385,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
     if(party!=null&&y+.376<party)continue
     if(clearWall&&!seen.visible){
       const {ground,entry}=p.observedWindows
-      const lower=j===0&&(entry?.repeat?entry===door?.observed:ground)
+      const lower=j===0&&(entry?.repeat||entry?.shaded?entry===door?.observed:ground)
       const conflict=lower&&((door&&windowBlocksEntry([p.observedWindows],e,door.t,Math.max(door.w,1.628)))||
         (garage&&windowBlocksEntry([p.observedWindows],e,garage.t,garage.w)))
       // A sloping roof can carry the end wall above the occupied rooms.
@@ -549,6 +549,22 @@ function returnCap(b,p,q){
   recess(b,p.receiver,q.x,c-.099,r-l,.043,d*.766,.419)
 }
 
+// The near fascia, its return and the shadowed underside project
+// above a registered sash. Use its own paint sample and measured span.
+function boxHood(b,p,l,r,d,a,c,tint){
+  const x=(l+r)*.5,cap=shade(tint,.742)
+  b.face('metal',cap,[l,c,d],[r,c,d],[r,c+.018,0],[l,c+.018,0])
+  b.face('paint',tint,[l,a,d],[r,a,d],[r,c,d],[l,c,d])
+  b.face('paint',tint,[l,a,0],[l,a,d],[l,c,d],[l,c+.018,0])
+  b.face('paint',tint,[r,a,d],[r,a,0],[r,c+.018,0],[r,c,d])
+  b.face('paint',tint,[l,a,0],[r,a,0],[r,a,d],[l,a,d],null,[.511,.511,.816,.816])
+  if(!b.level){
+    b.box(x,c-.009,d+.006,r-l+.016,.036,.018,cap,'metal')
+    b.box(x,a+.002,d-.018,r-l-.018,.016,.016,cap,'metal')
+  }
+  recess(b,p.receiver,x,a-.046,r-l,.078,d*.882,.461)
+}
+
 function openings(b,e,p,layout,plan,grade,high,street){
   const {base,garage,door,steps,decks,windows}=plan
   if(plan.cap)cappedFitting(b,p,...plan.cap,plan.cuts)
@@ -563,7 +579,8 @@ function openings(b,e,p,layout,plan,grade,high,street){
         Math.min(win.covered?2.977:3.438,win.storey),win.covered))return
       if(street&&p.bungalow)eyebrow(b,p,win,plan)
       if(street&&p.pavilion)sunBaffles(b,p,win,steps)
-      if(win.cap)returnCap(b,p,win)
+      if(win.boxHood)boxHood(b,p,...win.boxHood)
+      else if(win.cap)returnCap(b,p,win)
       if(win.inset)recessedWindow(b,p,win)
       else windowFrame(b,p,x,y,w,h,!b.level&&(street||e.w>2.52&&win.seed<.352),street?win:null)
     })

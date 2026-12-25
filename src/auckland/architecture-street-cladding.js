@@ -138,6 +138,8 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=nu
   // A partially hidden repeat is an estimate tied to the surveyed
   // entrance layout. Keep it outside the inventory of measured glass.
   if(lower&&entry?.repeat&&entry===q?.entry)slots=[...(slots||[]),entry.repeat]
+  const shaded=lower&&entry===q?.entry&&entry?.shaded
+  if(shaded)slots=shaded.slots
   if(lower&&q?.visible?.repeat)slots=[q.visible.repeat]
   if(!slots||p.roomSalt!=null||p.old||p.cottage||!face([q],e.x,e.z,e.u,e.v,.002))return
   // Keep a partially obscured companion out of the survey inventory.
@@ -163,6 +165,17 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=nu
     const win={x,y:(bottom+top)*.5,w,h:top-bottom,l:x-w*.5-.046,r:x+w*.5+.046,
       a:bottom-.041,c:top+.043,base:floor,storey:high-floor,inset:true,compact:!detail,
       t:x,step:w+.39,seed:noise(e.cx+x,e.cz,p.id+371),panes}
+    // Two lower lights and a box hood form one estimated run. Keep
+    // both out of the complete survey when only the heads were clear.
+    if(shaded){
+      const u=entry.u*.01,margin=.954
+      if(left*.01<u+margin&&right*.01>u-margin)return
+      if(!result.length){
+        const [l,r,depth,a,c,tint]=shaded.box
+        if(l<5||r>=u*100-70||l>left-10||r<right+10||a<top*100+9||c>100*high+3)return
+        win.boxHood=[l*.01-e.w*.5,r*.01-e.w*.5,depth*.01,a*.01,c*.01,tint]
+      }
+    }
     if(q.trim!=null)win.measuredFrame=q.trim
     if(divider)win.postHalf=divider*.01
     if(rails.length)win.rails=rails.map(t=>t*.01)

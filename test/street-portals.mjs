@@ -44,6 +44,10 @@ area(14355,13231,170)
 const block=new District(world,14315,13203,80,0,1),routes=[],solid=[]
 const stats={portals:0,walk:0,rise:0}
 const homes=new Map([...world.houses(14355,13231,80)].map(m=>[m.id,m]))
+const shades=new Map([
+ [4102694,[.14,2.50,.52,2.34,2.62]],
+ [4102688,[.11,2.59,.49,2.35,2.62]]
+])
 const checks=[
  [4100081,3.56,.32,.94,2.75,.51,2.33,2.48,undefined,[2.91,1.84]],
  [4100085,.91,.24],
@@ -127,6 +131,14 @@ for(const [id,u,y,w,head,back,low,high,glass=w-.2,bend] of checks){
   }
   if(reading.screened)assert(tr.some(t=>near(t.h,.56)&&near(t.a,2.59)&&near(t.c,2.74)&&
     near(t.l,.32)&&near(t.r,2.35)),'Measured hood '+id)
+  if(shades.has(id)){
+   const [left,right,depth,low,high]=shades.get(id)
+   const box=tr.filter(t=>near(t.l,left)&&near(t.r,right)&&near(t.h,depth))
+   assert(box.some(t=>t.name==='metal'&&near(t.d,0)&&near(t.a,high)&&near(t.c,high+.018)))
+   assert(box.some(t=>t.name==='paint'&&near(t.d,depth)&&near(t.a,low)&&near(t.c,high)))
+   assert(box.some(t=>t.name==='paint'&&near(t.d,0)&&near(t.a,low)&&near(t.c,low)))
+   assert(tr.some(t=>t.name==='housePane'&&t.l>left&&t.r<right&&t.c>low-.19&&t.c<low-.078))
+  }
   if(!level)solid.push(...b.finish().solids)
   stats.portals++
  }

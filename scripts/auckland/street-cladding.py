@@ -489,6 +489,67 @@ def screened_entry(row, source, photos, frames, record, upper):
             'canopy': [round(100*v) for v in (l, r, d, a, c)]}
 
 
+def shaded_windows(row, source, photos, frames, record, slots):
+    """Reconstruct only the visible parts of two hedge-obscured lights."""
+    pair = record['shaded']
+    top = slots.get('upper')
+    side = slots.get('companion')
+    if (not side or not top or len(top) != 1 or slots.get('ground') or
+            'fanlight' not in record or 'repeat' in record):
+        raise ValueError('Missing upper controls for hidden sills')
+    left, right, depth, low, high = pair['box']
+    edge, jamb, start, end, post, head = pair['wide']
+    x, rail, h, clear = pair['narrow']
+    (first, back), (last, other) = record['jambs']
+    span = (top[0][1]-top[0][0])*.01
+    l = jamb if edge == 'left' else jamb-span
+    r = l+span
+    v = x+(side[1]-side[0])*.01
+    if (back != other or not 0 < left < l < post-.25 < post+.25 < r < right < first-.20 or
+            not .23 < depth < .85 or not .15 < high-low < .45 or low < head+.093 or
+            high+.24 > top[0][2]*.01 or clear not in frames or edge not in ('left', 'right') or
+            not last+.43 < x or abs(side[0]*.01-x) > .13 or end-start < .20 or
+            abs(h-head) > .15 or not .22 < h-rail < .46):
+        raise ValueError('Inconsistent lower window estimates')
+    # At the near corner the fascia becomes darker, at the far
+    # corner lighter. Test the horizontal edges on the nearer plane.
+    strip = strip_reader(row, source, photos, frames)
+    front = back-depth
+    for inset, sign in ((front, -1), (back, 1)):
+        strip(inset, [right-.14, right+.14, low+.08, high-.04], sign, minimum=12)
+    for level in (low, high):
+        strip(front, [right-.40, right-.12, level-.14, level+.14], -1, True, 12)
+    sample = plane([*row[:11], front], [right-.83, right-.17, low+.08, high-.08], 100)
+    colours = np.stack([np.median(view(source['frames'][str(f)], sample, photos),
+                                  axis=(0, 1)) for f in frames])
+    if np.ptp(colours, axis=0).max() > 12:
+        raise ValueError('Inconsistent fascia colour')
+    rgb = reflectance(row, source, photos, frames, colours)
+    tint = int(np.rint(rgb.clip(16, 242)) @ [65536, 256, 1])
+
+    # Use the clearer jamb, then check both sides of the upright and
+    # the head of the pane next to the door. The other jamb is inferred.
+    strip(back, [jamb-.14, jamb+.14, start, end], -1 if edge == 'left' else 1)
+    for sign in (-1, 1):
+        u = post+sign*.04
+        strip(back, [u-.14, u+.14, head-.46, head-.10], sign)
+    strip(back, [post+.13, r-.11, head-.14, head+.14], 1, True)
+    # A vehicle can hide the horizontal bar below the upper light.
+    # Check its exposed jamb and head twice and the bar in a clear view.
+    strip(back, [x-.09, x+.19, rail+.08, h-.06], 1)
+    strip(back, [x+.11, v-.05, h-.14, h+.14], 1, True)
+    patch = plane([*row[:11], back], [x+.11, v-.05, rail-.15, rail+.15], 100)
+    tone = np.median(view(source['frames'][str(clear)], patch, photos) @ [.299, .587, .114], axis=1)
+    contrast = tone[4:]-tone[:-4]
+    if max(contrast[6:13]) < 15 or min(contrast[14:22]) > -15:
+        raise ValueError('Unresolved rail on the side light')
+    # Widths and the approximate sill transfer from the upper pair.
+    sill = round(100*head)-(top[0][3]-top[0][2])
+    return {'box': [round(100*t) for t in (left, right, depth, low, high)]+[tint],
+            'slots': [[round(100*l), round(100*r), sill, round(100*head), [round(100*post)], []],
+                      [round(100*x), round(100*v), sill, round(100*h), [], [round(100*rail)]]]}
+
+
 def verify_entry(row, source, photos, frames, record):
     """The two edges of a dark entrance can lie on different returns."""
     strip = strip_reader(row, source, photos, frames)
@@ -840,6 +901,8 @@ def compile_walls(data, photos):
                         slots['entry'] = screened_entry(row, source, photos, frames, record, slots.get('upper'))
                     else:
                         slots['entry'] = verify_entry(row, source, photos, *entry)
+                    if 'shaded' in record:
+                        slots['entry']['shaded'] = shaded_windows(row, source, photos, frames, record, slots)
                     if 'repeat' in record:
                         slots['entry']['repeat'] = estimated_repeat(row, source, photos, frames,
                                                                     record['repeat'], slots)

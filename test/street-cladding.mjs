@@ -172,6 +172,17 @@ for(const [id,,i,j,,raw] of streetCladding){
     const p=q.wall
     const trim=p.observedWindows?.trim
     if(trim!=null)planes.push({e,trim})
+    const entry=p.observedWindows?.entry
+    if(entry?.shaded){
+      const {box,slots}=entry.shaded
+      const verify=(reading,grade=0,line=e,top=2.73)=>measuredWindows(p,line,.1,top,()=>grade,true,true,reading)
+      assert.equal(verify(layout.door?.observed)?.length,slots.length)
+      assert.equal(verify({...entry}),undefined)
+      assert.equal(verify(entry,1.3),undefined)
+      assert.equal(verify(entry,0,{...e,x:e.x+.05}),undefined)
+      assert.equal(verify(entry,0,e,box[4]*.01-.1),undefined)
+      for(const slot of slots)records.push([e,[slot],slot])
+    }
     if(p.observedWindows?.ground){
       const slots=p.observedWindows.ground
       records.push([e,slots])
@@ -328,7 +339,7 @@ for(const page of pages){
 }
 console.log(total)
 assert(total.ground>=9)
-assert(total.estimated>=4)
+assert(total.estimated>=12)
 assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)
 // The unbound row above still has a single wall. A registered change
