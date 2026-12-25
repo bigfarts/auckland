@@ -1,3 +1,4 @@
+import {loadingUV,padHeight} from './architecture-loading-plan.js'
 import {fitLightWells} from './terrain-daylight.js'
 
 // Offset in metres to the back of the shoulder and measured level
@@ -73,8 +74,11 @@ export function fitMotorwayBanks(fw){
       if(!map.has(key))map.set(key,[])
       map.get(key).push(edge)
     }
-    const x0=Math.min(a.x,b.x)-4,z0=Math.min(a.z,b.z)-4
-    const x1=Math.max(a.x,b.x)+4,z1=Math.max(a.z,b.z)+4
+    // A full-height yard remains level to the cap. Include the five
+    // metre maximum trench, plus the shoulder through the bend.
+    const halo=b.pad?6.4:4
+    const x0=Math.min(a.x,b.x)-halo,z0=Math.min(a.z,b.z)-halo
+    const x1=Math.max(a.x,b.x)+halo,z1=Math.max(a.z,b.z)+halo
     for(let x=Math.floor(x0/20);x<=Math.floor(x1/20);x++){
       for(let z=Math.floor(z0/20);z<=Math.floor(z1/20);z++)add(cells,x*32768+z)
     }
@@ -115,6 +119,26 @@ export function fitMotorwayBanks(fw){
     if(railing)previous=a
     if(id===699022942&&side<0)inner=a
   }
+  // The loading pad sits well above the Ellerslie merge. Join its
+  // retaining face across the coincident single/four lane stations.
+  if(fw.ellerslie){
+    let last
+    for(const [id,first,end] of [[478029718,12,48],[1533831671,0,9]]){
+      const route=fw.routes.get(id)
+      for(let i=first;i<=end;i++){
+        const k=route.first+i,p=fw.station(k),d=p.left+.185
+        const [u,v]=loadingUV(p.x+d*p.nx,p.z+d*p.nz)
+        const strength=ease((u+19.56)/13)*ease((115.3-u)/20.4)
+        const h=padHeight(u,v)-(p.y+p.bank*d-.166)
+        const q=tie(p,d,h*strength)
+        q.pad=true
+        connect(last,q,1,true)
+        last=q
+        p.cutMask=(p.cutMask||0)|2
+        fw.shoulders.set(k,p)
+      }
+    }
+  }
   // Lower carriageway takes over the inside wall at the skew portal.
   const low=fw.routes.get(144870703)
   if(low&&inner)for(let i=50;i<=68;i++){
@@ -143,15 +167,16 @@ export function installMotorwayBanks(fw,s,put){
 export function cutSupport(banks,x,z){
   const near=banks?.cells.get(grid(x,z))
   if(!near)return 0
-  let best=13,weight=0
+  let best=41,weight=0
   for(const e of near){
     const dx=x-e.a.x,dz=z-e.a.z
     const t=Math.max(0,Math.min(1,(dx*e.dx+dz*e.dz)/(e.len*e.len)))
     const d=(dx-t*e.dx)**2+(dz-t*e.dz)**2
-    if(d>=best)continue
+    if(d>=best||!e.b.pad&&d>=13)continue
     best=d
     const rise=mix(e.a.hi-e.a.lo,e.b.hi-e.b.lo,t)
-    weight=dx*e.nx+dz*e.nz<0?0:ease((3.4-Math.sqrt(d))/1.86)*ease((rise-.19)/.47)
+    const reach=e.b.pad?ease((6.4-Math.sqrt(d))/.83):ease((3.4-Math.sqrt(d))/1.86)
+    weight=dx*e.nx+dz*e.nz<0?0:reach*ease((rise-.19)/.47)
   }
   return weight
 }

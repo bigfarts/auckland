@@ -1,3 +1,4 @@
+import {fitEllerslie} from './terrain-ellerslie.js'
 import {fitHarbourApproach} from './terrain-harbour.js'
 import {fitMotorwayBanks,cutSupport} from './terrain-link-walls.js'
 import {fitGullyRamps,gullyExit} from './terrain-gully.js'
@@ -45,6 +46,7 @@ export class Freeways{
         }
     }
     this.shoulders=junctionShoulders(this)
+    fitEllerslie(this)
     fitHarbourApproach(this)
     fitJunctions(this)
     fitGullyRamps(this)
@@ -219,13 +221,14 @@ export class Freeways{
         // A grass verge is raised by 132 mm over the asphalt datum.
         // Meet both finishes within a few cm of the 52 mm road deck.
         const tangent=y+(b.y-a.y)*end/d
-        contact+=(tangent-.02)*w
+        const lip=tangent-.02-(a.clearance||0)
+        contact+=lip*w
         // The verge of the upper carriageway can be closer to a grid
         // point than the lower shoulder in a tight median. Keep that
         // weighted contact level beneath the lower running surface.
         if(side<.79&&Math.abs(end)<1.28){
           const taper=ease((.79-side)/.86)*ease((1.28-Math.abs(end))/1.24)
-          seal=Math.min(seal,tangent-.02+(1-taper)*.77)
+          seal=Math.min(seal,lip+(1-taper)*.77)
         }
         coverage+=w
         strength=Math.max(strength,amount)

@@ -1,3 +1,4 @@
+import {loadingApron} from './architecture-loading-plan.js'
 import {hockeyApron} from './architecture-hockey-apron.js'
 import {hockeyPaths} from './streetscape-hockey-paths.js'
 import {teamPaving} from './streetscape-team-areas.js'
@@ -337,6 +338,7 @@ export function raster(b,size,groundHeight=null){
   teamPaving(g,deck,b,pad)
   hockeyPaths(g,deck.concrete,b,pad)
   hockeyApron(g,deck.concrete,b,pad)
+  loadingApron(g,deck.concrete,b,pad)
   sportPaving(g,b,pad)
   if(b.level<2)stationBed(g,b,PATH)
   trackMask(g,b)

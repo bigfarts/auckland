@@ -825,6 +825,33 @@ Also check the two close meshes for post collisions and walk ten
 runs in both directions. The registration stores derived dimensions
 only. The source survey and imagery credits above apply.
 
+Under the sheets at 6E and 6C Crows Road and 2 and 6 Patrick Rice
+Drive, 95, 70, 148 and 200 near-ground echoes respectively support
+low surfaces. Their convex hulls cover 68.5%, 75.3%, 86.3% and
+88.1% of the projected pads. Require the majority of the paired
+rays on each sheet to lie within the proposed surface. Draw the
+enclosed pads with the existing grade-following finish. They have
+no street connection. Their colour, precise limits and hardscape
+type are estimates in shadow. Keep the support tests and signed
+wall and address checks on the same records.
+
+At 8C Crows Road a level deck abuts the rear return. Within its
+main rectangle, 151 paired low echoes have a median elevation of
++0.37 m relative to the house datum. Keep the modelled surface at
++0.36 m above that datum and clear of the falling terrain. On its
+outer edge, 13 echoes agree within 11.5 cm of a flight from −0.49 m
+at V 2.61 to the deck at V 3.84. Fit five equal rises of 17 cm
+over four treads. Nine returns follow the guard near U 5.39 m.
+The rail top is about a metre above the deck. The precise stair
+count, decking, edge trim, balusters and brace positions remain
+estimates. Keep a gap at the landing and draw the posts with their
+feet on the support surface.
+
+Run `node test/covered-landing.mjs`. It compares all tread heights
+against both close meshes and the walk index. It then traverses
+the footpath, the passage beside the house, stairs and top turn
+at three lateral offsets in both directions.
+
 ### Swanson rooftop arrays
 
 The same 75 mm photographs show pale frame lines and darker modules

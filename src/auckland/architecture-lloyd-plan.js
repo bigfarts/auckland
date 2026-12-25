@@ -54,23 +54,46 @@ export const deck=13.245,edge=18.72,rim=7.94,rise=.4
 export const toe=v=>v>0?12.12:12
 export const going=v=>(toe(v)-rim)/6
 export const raised=13.555
+// One intermediate tread on both sides of the higher entrance.
+export const lipInner=2.53,lipOuter=2.81,middleLevel=(deck+raised)*.5
 export const eastLevel=u=>raised-(u-edge)*.0835
 export const westLevel=u=>deck-(-u-edge)*.104
 export const aisle=u=>u<2.78||Math.abs(u-10.04)<.582
+
+// LAZ levels break at the back of the upper connection. The three
+// short round projections appear on the aerial. No use is assigned.
+export const padBack=-37.16,padFront=-29.08,padStart=-28.76,padBreak=-32.07
+export const landingLevel=u=>westLevel(padStart)+.048*(padStart-Math.max(padBreak,u))
+export const fixtures=[[-34.49,-2.26,.92],[-33.83,.42,.96],[-30.29,-2.37,.92]]
+export const bankRoots=[[26.97,2.42],[28.88,-3.38]]
+export const flare=25.13,flareEnd=28.47,bankEnd=30.09
+export const bankWidth=u=>1.76+Math.min(u,flareEnd)-flare
 
 // Follow the surveyed spine of the planted ramp. The crossing at
 // u=20.63 and both pitch aprons stay on the original low terrain.
 const unit=t=>Math.max(0,Math.min(1,t))
 export function lloydGrade(sheet,x,z,y){
   const [u,v]=localLloyd(x,z)
+  if(u< -27&&u>padBack-2.35&&Math.abs(v)<5.5&&lloydSite(sheet)){
+    // Put the coarse ground below the real landing. Match the lip
+    // where the rear walkway meets the raised lawn.
+    const w=unit((u-padBack+2.35)/1.51)*unit((-27-u)/1.36)*unit((5.5-Math.abs(v))/1.66)
+    return y+w*(Math.min(y,landingLevel(u)-.198)-y)
+  }
   if(u<24.85||u>53.6||Math.abs(v)>7.48||!lloydSite(sheet))return y
   const wide=unit((u-26.1)/5.1)
   const width=2.67+wide*(v<0?4.81:3.02)
-  const w=unit((width-Math.abs(v))/(width-1.40))*unit((u-24.85)/1.83)*unit((53.6-u)/3)
-  return y+w*(Math.max(y,eastLevel(u)-.163)-y)
+  // Under the trees the top extends to ±4.2 m in the survey.
+  const shoulder=unit((u-27.66)/2.16)*unit((37-u)/5.4)
+  const w=unit((width-Math.abs(v))/(width-1.40-2.76*shoulder))*unit((u-24.85)/1.83)*unit((53.6-u)/3)
+  // Leave the coarse grass vertices just beneath the deck, including
+  // the last metre where the footway enters the service loop.
+  const level=eastLevel(u)-.201
+  const bed=y+w*(Math.max(y,level)-y)
+  return bed+unit((2.82-Math.abs(v))/1.17)*unit((53.6-u)/1.44)*(Math.min(bed,level)-bed)
 }
 
-export const nearLloyd=(x,z)=>x>13304&&x<13368&&z>5786&&z<5863
+export const nearLloyd=(x,z)=>x>13304&&x<13368&&z>5777&&z<5863
 function registered(x,z,world){
   return nearLloyd(x,z)&&lloydSite(world?.at?.(x,z))
 }
@@ -79,13 +102,18 @@ export function lloydFloor(x,z,world,h){
   const [u,v]=localLloyd(x,z),a=Math.abs(u),w=Math.abs(v)
   const low=h!=null&&h<11.84
   if(a>edge){
-    if(u>0&&u<=52.1&&w<=(u<=26.14?1.76:1.28)&&(!low||u>24.62))return eastLevel(u)
-    if(u<0&&u>=-28.76&&w<=.77&&(!low||u< -24.27))return westLevel(u)
+    if(u>0&&u<=52.1&&(!low||u>24.62)){
+      const width=u<flare?1.76:u<=bankEnd?bankWidth(u):1.28
+      if(w<=width)return eastLevel(u)
+    }
+    if(u<0&&u>=padStart&&w<=.77&&(!low||u< -24.27))return westLevel(u)
+    if(u>=padBack&&u<padStart&&(u<=padFront?v>=-2.96&&v<=3.18:w<=.77))return landingLevel(u)
     return
   }
   if(w<=rim){
     if(low&&(a<1.5||a>18.32))return
-    return u>=16.14&&w<2.64?raised:deck
+    if(u>=16.14&&w<lipOuter)return w<lipInner?raised:middleLevel
+    return deck
   }
   if(w>toe(v)||a<1.5||a>18.38)return
   const half=aisle(a)?2:1
@@ -96,6 +124,11 @@ export function lloydBlocked(x,z,r,h,world){
   if(!registered(x,z,world))return false
   const [u,v]=localLloyd(x,z),a=Math.abs(u),w=Math.abs(v)
   if(a<16.14+r&&w<5.51+r)return true
+  if(u>=flare&&u<=bankEnd+r){
+    const margin=u<flareEnd?.18+Math.SQRT2*r:.21+r
+    const offset=bankWidth(u)-w
+    if(offset>=-r*1.415&&offset<=margin)return true
+  }
   if(h!=null&&h<11.84){
     // Keep the two street-level footways open under the access spans.
     if(u>24.62-r&&u<26.14+r&&w<1.87+r||u< -24.27+r&&u> -28.76-r&&w<.82+r)return true
@@ -103,7 +136,7 @@ export function lloydBlocked(x,z,r,h,world){
     return false
   }
   if(a>=edge-r&&a<=edge+r&&w>=(u>0?1.61:.68)-r&&w<rim+r)return true
-  if(u>edge&&u<=26.14&&Math.abs(w-1.66)<.09+r)return true
+  if(u>edge&&u<flare&&Math.abs(w-1.66)<.09+r)return true
   if(u< -edge&&u>=-28.76&&Math.abs(w-.72)<.06+r)return true
   if(a<1.5+r&&Math.abs(w-7.82)<r+.055)return true
   return false

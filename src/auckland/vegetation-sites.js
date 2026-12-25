@@ -31,6 +31,7 @@ import {slopeRoot,ledgeTrees} from './vegetation-escarpment.js'
 import {coastalSupport} from './vegetation-tidal.js'
 import {terracePalms} from './market-planters.js'
 import {civicTrees} from './vegetation-civic.js'
+import {lloydTrees,lloydCrown} from './vegetation-lloyd.js'
 import {courtTrees} from './architecture-party-court.js'
 import {onSharedStreet,streetGrates} from './vegetation-promenades.js'
 import {freyReturn,freyCanopy} from './vegetation-freyberg.js'
@@ -378,7 +379,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
       const rooted=headlandTree(corrected)
       if(!rooted||campusHardscape(rooted.x,rooted.z,stemRadius(rooted)+.23))continue
       const tree=clearFootbridge(rooted)
-      if(tree&&!occupiesRail(world,tree.x,tree.z,tree.y,tree.h,stemRadius(tree)))yield deckTree(tree)
+      if(tree&&!occupiesRail(world,tree.x,tree.z,tree.y,tree.h,stemRadius(tree)))yield deckTree(lloydCrown(world,tree))
     }
   }
   yield* planterPalms(site,r)
@@ -388,6 +389,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
   yield* drurySaplings(site,r)
   yield* streetGrates(site,r)
   yield* courtTrees(site,r)
+  yield* lloydTrees(site,r)
   yield* freyCanopy(site,r)
   yield* kiwiCanopy(site,r)
   yield* cookCanopy(site,r)

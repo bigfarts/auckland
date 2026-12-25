@@ -1,3 +1,5 @@
+import {raisedPatio} from './architecture-raised-patio.js'
+
 // A transparent patio cover is supported by a beam and individual
 // uprights. The outer frame is common to the stepped banks. The first
 // bar on either side of a step continues up the side of that step.
@@ -5,7 +7,9 @@ export function patioScreen(b,q,point,datum){
   const {ends,from,to,plane:[a,c,d],bars:[start,pitch,n],seats,metal,glass}=q
   // Rotate the whole frame by a quarter turn for side patios.
   // Always preserve the handedness, including at the opposing eave.
-  const high=(u,w,h=0)=>point(q.turn?[q.turn*w,-q.turn*u]:[u,w],a+c*u+d*w+h)
+  const local=(u,w,h)=>point(q.turn?[q.turn*w,-q.turn*u]:[u,w],h)
+  const high=(u,w,h=0)=>local(u,w,a+c*u+d*w+h)
+  if(q.deck)raisedPatio(b,q.deck,local,datum,metal)
   const full=b.level<2
   for(const [i,w] of from.entries()){
     const l=ends[i],r=ends[i+1]
@@ -33,8 +37,9 @@ export function patioScreen(b,q,point,datum){
   b.line(...high(ends[0],to,-.041),...high(end,to,-.041),.134,.128,metal)
   for(const u of seats){
     const [x,y,z]=high(u,axis,-.206)
-    const base=b.ground(x,z)
-    const foot=Math.max(base,datum)
+    const onDeck=q.deck&&u>=q.deck.flight[1]
+    const base=onDeck?datum+q.deck.top:b.ground(x,z)
+    const foot=q.turn?base:Math.max(base,datum)
     const angle=high(u+1,axis)
     b.at(x,0,z,Math.atan2(z-angle[2],angle[0]-x),()=>{
       b.box(0,(y+base)*.5-.051,0,.11,y-base+.102,.112,metal,'paint',.76)

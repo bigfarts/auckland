@@ -19,7 +19,29 @@ const framed={top:1.31,jamb:.084,clearance:.089,edge:0x292e2e,
 // The crossing starts at the inner end of the apron. Its second point
 // supplies a heading toward the street, not an inferred kerb location.
 // Additional strips and fence runs share that frame and may turn corners.
+// Paired walks stop at a separate mapped pedestrian route. The mask
+// continues to the kerb so neither a second path nor a kerb cut is needed.
+// threshold, gate and end are in the signed roof frame.
+function onFoot(stamp,threshold,gate,end,links){
+  return {sheet:[-7,-7],stamp,kind:2,threshold,road:links[0][0],links,
+    gate,clearance:[...gate,...end,.49],walk:[[...gate,.474],[...end,.474]],garden:[]}
+}
+const northWalk=[[549102203,1549229547],[1409918864,3465038210]]
 const surveys=new Map([
+  [-700682828141,onFoot(471462606,[-15.43,5.66],[-15.95,8.91],[-16.13,13.43],northWalk)],
+  [-700682834149,onFoot(3321151602,[-10.76,4.56],[-10.68,8.91],[-10.68,13.61],northWalk)],
+  [-700682838951,onFoot(2588538314,[-8.98,4.55],[-9.09,8.91],[-9.1,13.65],northWalk)],
+  [-700682843754,onFoot(555503335,[-.50,4.56],[-.4,8.91],[-.4,13.87],northWalk)],
+  [-700682848557,onFoot(2562463983,[1.29,4.57],[1.34,8.91],[1.34,13.92],northWalk)],
+  [-700682854559,onFoot(3039921444,[9.78,4.59],[9.9,8.91],[9.9,14.14],northWalk)],
+  [-700682859362,onFoot(92251475,[11.61,4.58],[11.53,8.91],[11.53,14.19],northWalk)],
+  [-700682868962,onFoot(3210497995,[16.91,5.7],[16.91,8.91],[16.86,15.38],northWalk)],
+  // On the two flank walls the paving and side path are visible.
+  // The exact doorway and connection behind the screens are estimates.
+  [-700682822151,onFoot(541219539,[-22.04,-3.25],[-24.06,-3.25],[-26.18,-3.27],
+    [[463782528,2530073098],[1409918863,601902548]])],
+  [-700682864170,onFoot(2468595349,[22.61,-3.83],[24.47,-3.86],[26.92,-3.97],
+    [[842679920,155826250],[1230448661,352873662]])],
   // The rear court has its own crossing beside the drive of the
   // street-facing house. Retain the measured bend and the open turn.
   [-698191194445,{
@@ -597,6 +619,83 @@ const surveys=new Map([
       [6.026,-5.724,11.965,-5.58,'wall',1.555,0xa09d99,{plain:true}],
       [11.965,-5.58,11.96,-3.021,'wall',1.457,0xa09d99,{plain:true}],
       [11.95,-1.536,11.94,-.087,'wall',1.457,0xa09d99,{plain:true}]]
+  }],
+  // Twin Parks and Melgran. The coloured apron narrows or splays
+  // at a single kerb crossing. Walks reserve the route to the current
+  // door without painting lines through a wider slab or grass margin.
+  [-180292182511,{
+    sheet:[16,18],stamp:1583898033,road:460139116,links:[[460139116,372481602]],
+    base:[19247.9,22028.46,-0.89502774,0.44601047],threshold:[0,0],gate:[-6.13,-7.41],
+    crossing:[-6.13,-7.41,-6.03,-12.54,1.51,concrete,2.43],
+    drives:[[-6.23,-0.18,-6.16,-7.57,1.512,aggregate],
+      [-7.79,-2.07,-2.36,-2.07,1.895,aggregate]],
+    side:[[-2.61,-2.821,1.831,-2.821,1.108,aggregate]],
+    walk:[[0.12,-2.944,0.566],[-6.13,-3.02,0.565],[-6.15,-9.6,0.58]],turf:true
+  }],
+  [-180292253879,{
+    sheet:[16,18],stamp:3674994624,road:460139116,links:[[460139116,372481602]],
+    base:[19299.5,21991.0,-0.64505208,0.76413861],threshold:[0,0],gate:[-2.18,-8.38],
+    crossing:[-2.18,-8.38,-3.15,-13.3,2.08,concrete,2.58],
+    drives:[[-7.07,-4.551,2.96,-4.551,2.322,concrete],
+      [-2.11,-5.65,-2.16,-8.48,2.408,concrete]],
+    side:[[-0.024,-1.217,-0.04,-2.511,0.569,concrete]],
+    walk:[[-0.02,-3.17,0.57],[-2.104,-5.66,0.56],[-2.413,-10.97,0.526]],turf:true
+  }],
+  [-180292368588,{
+    sheet:[16,18],stamp:1256596324,road:460139116,links:[[460139116,372481602]],
+    base:[19375.284,21902.032,-0.65588162,0.75486376],threshold:[0,0],gate:[3.794,-7.244],
+    crossing:[3.794,-7.244,3.61,-12.55,1.479,concrete,2.966],
+    drives:[[3.864,-1.26,3.788,-7.42,1.47,aggregate],
+      [-8.04,-3.547,5.69,-3.547,1.306,aggregate]],
+    side:[[1.32,-2.024,5.73,-2.024,0.773,aggregate],
+      [0,-1.176,0.026,-2.572,0.546,aggregate]],
+    walk:[[0.034,-3.55,0.54],[3.81,-3.55,0.58],[3.696,-9.88,0.559]],turf:true
+  }],
+  [-180292383975,{
+    sheet:[16,18],stamp:1953026049,road:460139116,links:[[460139116,372481602]],
+    base:[19387.009,21888.17,-0.58123819,0.81373347],threshold:[0,0],bay:[5.171,-0.023],gate:[3.514,-7.038],
+    crossing:[3.514,-7.038,2.969,-12.6,1.543,concrete,2.827],
+    drives:[[5.12,-0.711,3.523,-7.22,1.575,aggregate],
+      [-4.438,-2.532,6.57,-2.532,1.503,aggregate]],
+    side:[[4.35,-0.62,4.36,-3.108,2.306,aggregate]],
+    walk:[[-0.036,-2.621,0.534],[4.566,-2.83,0.553],[3.116,-9.292,0.545]],turf:true
+  }],
+  [-180292350325,{
+    sheet:[16,18],stamp:1699487682,road:629450350,links:[[629450350,3759658797]],
+    base:[19379.5,21847.0,0.03996804,-0.99920096],threshold:[0,0],gate:[6.921,-5.023],
+    crossing:[6.921,-5.023,7.025,-10.47,1.78,concrete,2.78],
+    drives:[[6.318,6.04,6.561,-3.991,2.625,concrete],
+      [6.831,-3.37,6.89,-5.21,2.095,concrete]],
+    side:[[7.482,12.42,7.659,5.31,0.923,concrete],
+      [0.013,-2.545,4.825,-2.555,1.341,concrete],
+      [-3.964,-1.405,0.086,-1.353,0.52,concrete]],
+    walk:[[0.02,-2.269,0.517],[6.437,-2.616,0.54],[6.89,-6.96,0.546]],turf:true
+  }],
+  [-180292245329,{
+    sheet:[16,18],stamp:2871285029,road:629450345,links:[[629450345,1964605564]],
+    base:[19294.02,21856.82,1.0,0.0],threshold:[0,0],gate:[-1.001,-6.068],
+    crossing:[-1.001,-6.068,-1.115,-10.342,1.427,concrete,1.762],
+    drives:[[-1.335,-2.398,-1.217,-6.014,2.418,concrete]],
+    side:[[-0.115,-1.101,-0.211,-2.462,0.577,concrete]],
+    walk:[[-0.099,-3.374,0.52],[-1.102,-4.154,0.549],[-1.102,-7.542,0.539]],turf:true
+  }],
+  [-180292270528,{
+    sheet:[16,18],stamp:1735473303,road:629450345,links:[[629450345,1964605564]],
+    base:[19316.056,21858.6,1.0,0.0],threshold:[0,0],gate:[-6.855,-3.741],
+    crossing:[-6.855,-3.741,-6.798,-6.832,1.31,concrete,2.579],
+    drives:[[-6.726,-0.185,-6.786,-2.172,2.22,aggregate],
+      [-6.8,-2.14,-6.842,-3.873,1.159,aggregate]],
+    walk:[[0.222,-4.754,0.546]],turf:true
+  }],
+  [-180292353110,{
+    sheet:[16,18],stamp:1551692986,road:629450350,links:[[629450350,3759658797]],
+    base:[19380.5,21831.5,0.0,-1.0],threshold:[0,0],gate:[6.65,-4.617],
+    crossing:[6.65,-4.617,6.864,-9.513,1.699,concrete,2.946],
+    drives:[[6.646,5.395,6.771,-3.684,2.787,concrete],
+      [6.51,-3.128,6.661,-4.809,1.96,concrete]],
+    side:[[7.848,15.747,8.014,5.18,1.167,concrete],
+      [-2.758,-2.506,4.28,-2.512,1.514,concrete]],
+    walk:[[0.009,-2.51,0.58],[6.419,-2.63,0.516],[6.72,-6.116,0.567]],turf:true
   }],
   [3728310,{
     stamp:1314846987,road:35156381,gate:[-12.23,3.65],

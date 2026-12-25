@@ -43,18 +43,31 @@ Pair each visible tactile apron with the one across the road, projecting the pad
 
 A signed `seal` range identifies the first and last corrected segments, counted from one. Within the range the pedestrian floor also tests the real seal when the traffic width extends onto the verge. Key the range to the accepted source row, since another clip can share its road ID. This retains the traffic graph and the independently surveyed floor of the ramps. The regression test checks both sides of all five crossings, the physical tactile meshes, stale registrations and the unchanged eastern clip.
 
+## Melgran Avenue and eastern Twin Parks Rise
+
+Continue on sheet `16_18` with 7.5 cm blocks and the 15 cm overview of BB32_1000_1741 and BB32_1000_1841 from the same Auckland survey. Preserve the shared western road chords and seal collars with `15_18` on Twin Parks Rise, Melgran Avenue and Captain Rings Drive. A complete 3D sheet has its own registration. The guide includes the earlier correction west of the seam and checks each of seven source paths before fitting the eastern group. The service drives have a separate road class in the guide, including one without a name.
+
+* Follow Twin Parks Rise 460139116 through Captain Rings Drive 634041280 and Arawai Terrace 634041279. The signed road surface is about 8 m wide. Beyond Melgran Avenue 629450345, follow the northern section 629450350 through the turn past Huahua Crescent 629450357. Here it narrows to about 6 m between the kerbs. Restore the walks at the returns. Retain existing junction identities and routing widths.
+* The unnamed lane 1009503933 and the public approach at Melgran share a graph junction, but the lane mouth is offset by about 4.5 m. Follow the observed throat into the shared intersection. Trace the continuous pale concrete across that driveway, Arawai and Huahua. Cut the lips on the line of each sidewalk without adding a tactile crossing. The exact apron slope and materials are estimated.
+* Use the bright strips, triangles, visible dashes and paired public ramps only on the two painted approaches. The AT Give Way record beside the Arawai entrance remains in place. It had also caused a projected bar across the through road, where the photograph shows bare asphalt. Suppress that paint on the matched arm only. No new sign positions were inferred.
+
+For the AT comparison sample the old local clips at half-metre intervals. Use stations 141.6 to 264.85 m on 460139116, 0 to 65 m on 629450350, 128 to 207 m on 629450345 and 207 to 252.95 m on 634041280, excluding each upper bound. AT objects 38839, 38840, 38848, 23362 and 5781 give median distances to the previous and corrected axes of 3.07 to 0.52 m, 2.90 to 0.08 m, 1.50 to 0.94 m and 0.17 to 0.78 m respectively. On Captain Rings Drive the AT line was closer to the old centreline. Both visible gutters and the painted approach put the road farther south.
+
+Check this discrepancy directly against the image. Sample 3.1 m strips at half-metre intervals along each new clip. Use paired asphalt to gutter gradients, include 0.30 m for each channel and require both sides to have visible contrast. Reject widths more than 0.20 m from the local span. On Captain Rings Drive, stations 205 to 244 m yield 75 accepted strips. Their median midpoint separation is 0.64 m from the previous centreline, 0.54 m from AT and 0.03 m from the fitted line. On the longer, badly shifted Twin Parks section at stations 150 to 260 m, 180 strips yield 3.48 m, 0.48 m and 0.03 m respectively. The strips overlap and use the same imagery as the fit. These numbers measure consistency within that imagery. They do not establish absolute survey precision.
+
 
 ## Verification
 
 The road vector and driveway anchors use 5 cm local coordinates. Both edges of the seal and the island use 2 cm local coordinates. The guide uses integer world metres. Every changed group carries checks of its source paths and complete affected rings. Later mismatches leave the existing geometry untouched. The terrain and tree commands below rebuild only the named survey sheets while retaining adjoining records.
 
 ```sh
-cells=-2_-14,15_18
+cells=-2_-14,15_18,16_18
 node scripts/auckland/terrain-footways.mjs --keys="$cells"
 node scripts/auckland/canopy-changes.mjs --cells="$cells"
 node scripts/auckland/night-lamps.mjs --cells="$cells"
 node test/street-axes.mjs
 node test/street-priority.mjs
+node test/melgran.mjs
 node test/local-roads.mjs
 node test/road-profiles.mjs
 node test/vegetation-outlook.mjs

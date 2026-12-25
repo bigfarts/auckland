@@ -519,6 +519,11 @@ function cast(b,a,c,sign,height,pad,step,block,slot,half){
 
 export function createKerbs(b,kerbs,mask,res,items,paths,cuts,height,inlets){
   const channels=accesses(items,paths,cuts),patches=[],sites=[],frames=[]
+  // Drop both lips where a measured sidewalk continues across a lane.
+  // Use the normal rolled apron without adding tactile warning tiles.
+  const walks=b.region?.at?.(b.cx,b.cz)?.throughWalks
+  if(walks)for(const [ax,az,bx,bz,width] of walks)
+    channels.push({ax,az,bx,bz,half:width*.5})
   pocketDrops(b,channels)
   const stone=height&&items.some(hasStone)
   const step=height?groundStep(b):0

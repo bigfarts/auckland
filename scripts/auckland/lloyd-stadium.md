@@ -43,6 +43,45 @@ Keep the east foot of the seating approximately 0.17 m inside its
 surveyed extent to preserve the full width of the through path.
 The rear handrail and soffit profiles are inferred. The interior is closed.
 
+## Upper approaches
+
+Use the same stadium frame and BA32 4528 returns for both landings.
+The aerial pixel centres are in NZTM2000. Subtract 1,756,000 from
+easting and subtract northing from 5,919,600 to get the viewer's
+horizontal coordinates. Project onto the local stadium axes.
+
+* In the 7.5 cm ortho, trace the rear pad from −37.16 to −29.08 m
+  along the centreline and from −2.96 to +3.18 m across it. Its
+  short, narrower lip meets the bridge at −28.76 m. The 429 returns
+  inside the rectangle have a median elevation of 12.325 m. The
+  rear portion is nearly level and the front slopes into the bridge.
+  Three round projections have similar highlights and shadows. The
+  first two have six and two returns above 12.78 m respectively. Both
+  reach about 13.3 m. The third shows no elevated return, so its
+  height is an estimate from its appearance. Their use, construction
+  and exact trim are unknown.
+* At the entrance the surrounding gallery is about 31 cm below the
+  central plinth. Two shots under the eave at transverse coordinates
+  −2.631 m and +2.565 m read 13.434 and 13.398 m. Neighbouring shots
+  2.507 and 2.852 m from the centreline read 13.534 and 13.249 m.
+  Use two equal rises with an estimated 28 cm intermediate tread.
+  The exact corners are hidden by the eave.
+* At the eastern landing, Sika's entrance photo shows two pale
+  returns with rails. The independent fits on either side use 16 and
+  20 points. Their median offsets along minus absolute across are
+  23.43 and 23.36 m. The shared 45° layout starts at 25.13 m and
+  meets the outer banks at 28.47 m. The final turn under the
+  planting, rear of the parapets, planting bed finish and rail
+  brackets are estimates. The lower concourse follows the aerial
+  outside the rising banks.
+* Keep all three original stems and their crown family. Fit the
+  heights and spans without merging the neighbouring crowns. Four
+  further local peaks coincide with smaller crowns in the summer
+  ortho. Each of the seven centres has 32–67 class 5 samples above
+  13.65 m within 1.4 m. The walking tree tops are within 28 cm of
+  the local 97th percentiles. Their exact species, shapes and the
+  bases hidden beneath foliage are inferred.
+
 ## Replay
 
 Place `BA32_4528.laz` in `$LAS` as described in [turf lights](turf-lights.md).
@@ -51,6 +90,7 @@ survey helpers. It does not fetch data.
 
 ```sh
 node test/lloyd-stadium.mjs
+node test/lloyd-grove.mjs
 node test/turf-lights.mjs
 node test/team-areas.mjs
 node test/dugouts.mjs
@@ -59,14 +99,19 @@ python3 scripts/auckland/lloyd-stadium.py "$LAS"
 ```
 
 The JavaScript check rebuilds all three walking levels and the real
-packed block. It casts 10,350 vertical rays per level and tests 11,587
-walker positions, including both edges of the mapped walks, the lower
-crossings, the entrance ramps and the upper deck.
+packed block. It casts 10,350 roof rays and 1,423 approach rays per
+level. Of 50,033 walker positions, 37,096 cross the whole route
+in both directions from the rear pad, past the lounge on either
+side and down the long ramp. The other checks cover the mapped
+walks, lower crossings, seats and landings. The grove check places
+the real foliage vertices above the walk, with at least 2.31 m
+clearance over its central 2.38 m at every detail level.
 
 The Python comparison uses the highest intersected model surface at
 each 2024 return. Missing intersections count as failures in the
 15 cm column. Median errors use intersected samples only. This checks
-agreement with the same survey that informed the model. Photographs
+agreement with the same survey that informed the model. The former upper pad has only a terrain surface,
+which falls outside this building-only comparison. Photographs
 independently check the shape and use of the spaces.
 
 | Surface | Within 15 cm before | Within 15 cm now | Median error now |
@@ -76,7 +121,9 @@ independently check the shape and use of the spaces.
 | Both banks, walking | 0 / 2,233 | 1,774 / 2,233 | 4.8 cm |
 | Both banks, packed | 0 / 2,233 | 1,694 / 2,233 | 5.2 cm |
 | Entrance, walking | 11 / 529 | 515 / 529 | 5.4 cm |
-| Entrance, packed | 0 / 529 | 513 / 529 | 6.3 cm |
+| Entrance, packed | 0 / 529 | 517 / 529 | 5.6 cm |
+| Upper pad, walking | 0 / 429 | 423 / 429 | 3.0 cm |
+| Upper pad, packed | 0 / 429 | 420 / 429 | 3.5 cm |
 | Rear span, both | 0 / 103 | 91 / 103 | 2.5–2.8 cm |
 
 The distant mesh retains the six seat levels and simplifies the

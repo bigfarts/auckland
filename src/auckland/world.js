@@ -1,6 +1,7 @@
 import {lloydGrade} from './architecture-lloyd-plan.js'
 import {pergolaGrade} from './architecture-pergola-plan.js'
 import {platformGrade} from './architecture-bandstands-plan.js'
+import {loadingGrade} from './architecture-loading-plan.js'
 import {hockeyGrade} from './architecture-hockey-apron.js'
 import {courtGrade} from './architecture-court-flight.js'
 import {atSavage,savageGrade,savageID,savageBlocked} from './savage-plan.js'
@@ -152,7 +153,9 @@ export class Region{
     const baseHeight=s&&s.retaining!==null?retainedTerrain(this,s,x,z,grade):grade
     const full=s?.ledges?baseHeight+ledgeOffset(s.ledges,x,z):baseHeight
     const h=s?.trackIndex?approachGrade(this,x,z,full):full
-    if(s&&x>13341&&x<13370&&z>5833&&z<5866)return lloydGrade(s,x,z,h)
+    if(s&&(x>13341&&x<13370&&z>5833&&z<5866||
+      x>13304&&x<13324&&z>5777&&z<5797))return lloydGrade(s,x,z,h)
+    if(s&&x>5532&&x<5649&&z>5398&&z<5489)return loadingGrade(s,x,z,h)
     if(s&&x> -3686&&x< -3661&&z> -12383&&z< -12358)return hockeyGrade(s,x,z,h)
     if(s&&x> -490&&x< -479&&z> -19069&&z< -19056)return courtGrade(s,x,z,h)
     if(s&&x>3486&&x<3553&&z>4396&&z<4431)return pergolaGrade(s,x,z,h)

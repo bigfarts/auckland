@@ -8,6 +8,7 @@ import {neighboursPages} from './architecture-neighbours-data.js'
 import {passagePages} from './architecture-passage-data.js'
 import {rebuiltPages} from './architecture-rebuilt-data.js'
 import {surveyAdditions} from './architecture-survey-additions.js'
+import {slopePages} from './architecture-shared-slope.js'
 import {pitchStamp} from './architecture-hips.js'
 import {bindStep} from './architecture-stepped-plan.js'
 import {passageStamp,bindPassageStep,vicinityStamp} from './architecture-passage-stamp.js'
@@ -116,7 +117,8 @@ export function registeredProjection({r,s}){
 }
 
 export function installAdditions(i,j,objects,groups=[]){
-  const page=surveyAdditions[i+'_'+j]
+  const key=i+'_'+j,standalone=surveyAdditions[key],joint=slopePages[key]
+  const page=standalone&&joint?[...standalone,...joint.slice(2)]:standalone??joint
   if(!page)return
   const seen=new Set()
   for(const [,group] of groups)for(const r of group)seen.add(r[0])
@@ -165,7 +167,8 @@ function rebuild(page,objects,hasRoof,additions=null){
 export function rebuiltOutlook(i,j,p,n,size,prior){
   const key=i+'_'+j
   const rebuilt=appendOutlook(rebuiltPages[key],p,n,size,prior)
-  return appendOutlook(surveyAdditions[key],p,n,size,rebuilt)
+  const single=appendOutlook(surveyAdditions[key],p,n,size,rebuilt)
+  return appendOutlook(slopePages[key],p,n,size,single)
 }
 
 function replaceSites(rows,data,objects){

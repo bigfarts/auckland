@@ -1,3 +1,4 @@
+import {extraLoading} from './architecture-loading-plan.js'
 import {byronHouse} from './architecture-byron.js'
 import {spencerTower} from './architecture-spencer.js'
 import {sentinelTower} from './architecture-sentinel.js'
@@ -503,8 +504,9 @@ function unpack(i,j,b){
   const taurarua=i===3&&j===-1
   let extra
   const stand=missingStand(i,j,p,n,len)
+  const loading=extraLoading(i,j,p,n,len,shapeHash)
   const maintenance=extraMaintenance(i,j,p,n,len,shapeHash)
-  if(roofs||flyover||taurarua||stations||sites||covers||stand||maintenance){
+  if(roofs||flyover||taurarua||stations||sites||covers||stand||maintenance||loading){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
     if(roofs)for(const q of roofs){
@@ -533,6 +535,7 @@ function unpack(i,j,b){
       packedCourtRoofs(delta,covers,sheet,p,n,len,rows)
     }
     if(stand)packedStand(delta,stand)
+    if(loading)building(delta,sheet,loading)
     if(maintenance)building(delta,sheet,maintenance)
     extra=delta.finish()
   }

@@ -74,5 +74,55 @@ def shade(site, pulses, origin, basis, base, covered, walls):
     start, pitch, count = site["bars"]
     assert ends[0] < start+pitch < start+(count-1)*pitch < ends[1]
     plane = [round(float(x), 7) for x in (h, sign*v, sign*u)]
-    return {"turn": sign, "plane": plane, "ends": ends, "to": lip*sign, "bars": site["bars"],
-            "seats": seats, "metal": site["metal"], "glass": site["glass"], "from": [back*sign]}
+    screen = {"turn": sign, "plane": plane, "ends": ends, "to": lip*sign, "bars": site["bars"],
+              "seats": seats, "metal": site["metal"], "glass": site["glass"], "from": [back*sign]}
+    if "pad" in site:
+        # Keep an at-grade surface only where a broad bed of near-ground
+        # returns reaches the exposed apron and is clear of adjacent walls.
+        x, z, a, b, kind = site["pad"]
+        slab = sh.box(min(x, z), a, max(x, z), b)
+        assert b > a and sign*(z-x) > 1.8 and kind in (1, 2)
+        assert slab.intersection(walls).area < .01
+        assert slab.intersection(exposed).area > .72 * exposed.area
+        grade = np.isin(pulses[:, 3], [1, 2, 3, 4, 6]) & (np.abs(y) < .42)
+        base = grade & sh.contains_xy(slab, *coords.T)
+        hull = sh.MultiPoint(coords[base]).convex_hull
+        print("pad", int(base.sum()), round(hull.area/slab.area, 3))
+        assert base.sum() > 30 and abs(np.median(y[base])) < .20
+        assert hull.area > .56 * slab.area
+        assert sh.contains_xy(slab, *coords[valid].T).sum() > .72*len(valid)
+        screen["pad"] = site["pad"]
+    if "deck" in site:
+        assert "pad" not in site
+        deck = site["deck"]
+        l, r, wall, side, edge = deck["bounds"]
+        toe, crown, low, count = deck["flight"]
+        assert l < toe < crown < r and .9 < edge-side < 2.3
+        top = deck["top"]
+        rise, run = (top-low)/count, (crown-toe)/(count-1)
+        assert .115 < rise < .194 and .22 < run < .41
+        # The top is a broad low level visible through the canopy, not
+        # the nearest terrain echo across the drop. Verify using the
+        # paired returns, excluding furniture above the proposed deck.
+        x, z = sign*coords[:, 1], sign*coords[:, 0]
+        _, _, indexes = np.intersect1d(pulses[valid, 6], pulses[later, 6], return_indices=True)
+        on = np.where(later)[0][indexes]
+        level = (x[on] > l) & (x[on] < r) & (z[on] > wall) & (z[on] < side)
+        floor = y[on[level]]
+        assert len(floor) >= 90 and abs(np.median(floor)-top) < .04
+        assert np.mean(np.abs(floor-top) < .11) >= .8
+        assert (query[valid] @ fit.x).min()-top > 2.26
+
+        # Pulse support along the narrow exposed side. Do not extend
+        # the platform to the ground beside this flight.
+        safe = ~np.isin(pulses[:, 3], [7, 18])
+        stairs = safe & (z > side+.03) & (z < edge-.03) & (x > toe-.31) & (x < crown+.26)
+        index = np.clip(np.floor((x-toe)/run)+1, 0, count).astype(int)
+        along = stairs & (np.abs(y-low-index*rise) < .115)
+        assert np.bincount(index[along], minlength=count+1).min()
+        rail = safe & (np.abs(z-edge) < .135) & (x > crown) & (x < r)
+        rail &= np.abs(y-deck["rail"]) < .19
+        assert rail.sum() >= 6 and np.ptp(x[rail]) > .72*(r-crown)
+        print("deck", len(floor), round(np.median(floor), 3), along.sum(), rail.sum())
+        screen["deck"] = deck
+    return screen

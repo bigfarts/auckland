@@ -65,6 +65,8 @@ function record(s,r,local,pulseHips,lowerWing,pulsePlan,pulseProfile){
         assert.deepEqual(shade.from,[a*t])
         assert.deepEqual(shade.ends,t>0?[l,r]:[-r,-l])
         assert.deepEqual(shade.bars,screen.bars)
+        assert.deepEqual(shade.pad,screen.pad)
+        assert.deepEqual(shade.deck,screen.deck)
         assert(shade.plane[2]<0&&shade.plane.every(Number.isFinite))
       }
       const wings=bands.reduce((n,b)=>n+count(b),0)

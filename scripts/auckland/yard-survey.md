@@ -516,6 +516,46 @@ The location of a paved connector to that door is unverified. Test the
 public footpath, the actual road crossing, the side passage around the
 tree and the detached garage entrance with `node test/heybridge.mjs`.
 
+## Twin Parks Rise and Melgran Avenue
+
+See [street centrelines and kerbs](street-axes.md) for the adjoining road correction.
+The eight driveways use the 7.5 cm Auckland Council and LINZ urban imagery for
+2024–25, BB32_1000_1841, CC BY 4.0. The collection does not identify individual
+exposure dates. Each frame starts at the existing door. U follows the slab
+frontage, W runs inland and the kerb lies at negative W. Use the structure,
+threshold, garage where present, and the corrected road signature together.
+If any changes, leave the approach to the ordinary solver. Each opening follows
+the photographed crossing to the first seal transition.
+
+| Building | Street | Kerb width in metres | Private side of the walk |
+| --- | --- | ---: | --- |
+| −180292182511 | Twin Parks Rise | 4.86 | Turn towards the parking bay beside the house |
+| −180292253879 | Twin Parks Rise | 5.16 | Skewed crossing into a broad court |
+| −180292368588 | Twin Parks Rise | 5.93 | Narrow drive opening onto a transverse strip |
+| −180292383975 | Twin Parks Rise | 5.65 | Turn towards the existing garage |
+| −180292350325 | Twin Parks Rise | 5.56 | Long return and apron beside the north side |
+| −180292353110 | Twin Parks Rise | 5.89 | Side drive and separate narrow front strip |
+| −180292245329 | Melgran Avenue | 3.52 | Short forecourt and narrow verge crossing |
+| −180292270528 | Melgran Avenue | 5.16 | Wide bay narrowing before the sidewalk |
+
+Trace the driveway edges separately on both sides of the footway. Back the
+crossing into the private slab so the two touch without introducing a second
+kerb cut. As a check, sample each splayed crossing at 75 mm intervals, ending
+at the kerb. Discard a 19 cm boundary strip. At each of the eight sites over
+98% of the remaining sample has an 8-bit RGB mean above 136 and a green
+excess below 13 relative to the red and blue mean. The photo also shows
+the individual paved returns beside the buildings. The exact surface mix,
+joints, portions hidden under parked vehicles or eaves, and short links
+between the modelled stairs and visible slabs are estimates. Do not paint
+a walkway through the grass beside the separated bay on Melgran Avenue.
+
+Run `node test/twin-aprons.mjs` to check each crossing, both edges of the paving,
+stale road and building records, and walks in both directions with fixtures
+and vehicle clearance. These registrations leave the inferred roofs and
+entrance positions unchanged. Two adjoining pairs of houses each represented
+by a merged shell need separate building evidence and have been excluded.
+
+
 ## Replay
 
 Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to

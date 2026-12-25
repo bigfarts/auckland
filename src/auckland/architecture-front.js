@@ -12,6 +12,7 @@ import {structureStamp} from './architecture-plan-stamp.js'
 import {adjoiningShells} from './architecture-opening-clearance.js'
 import {countedHome} from './architecture-counted-floors.js'
 import {newDevelopment} from './architecture-renewed.js'
+import {storeySurvey} from './architecture-stepped-plan.js'
 import {garageRow} from './architecture-garage-rows.js'
 import {yardOpening} from './architecture-yard-opening.js'
 import {gardenEntry} from './architecture-garden-entry.js'
@@ -249,6 +250,20 @@ function courtSide(region,m,lines,kind,neighbours,prior,address){
   return fit
 }
 
+// A shared roof can have road-facing paths at the ends of each unit,
+// even where the closest named road runs past an adjacent gable. The
+// path estimates a door station. Keep tagged entrances authoritative.
+function sharedApproach(region,m,lines,near,kind,neighbours){
+  if(m.r[6]!==2||!near||!newDevelopment(m.r))return
+  const target=storeySurvey(m.r)?.sections.sharedWalk
+  if(!target||hasEntry(m)||measuredSides(m))return
+  const [index,offset]=target,e=lines[index]
+  if(!e||e.w*.5<Math.abs(offset)*.01+.748)return
+  const door={...opening(e,offset*.01,1.075),inferred:true}
+  const fit=entryPositions(region,m,lines,e,door,null,kind,neighbours)
+  if(fit.front===e&&fit.door&&Math.abs(fit.door.t-door.t)<.01)return fit
+}
+
 const layouts=new WeakMap()
 export function frontage(b,m,lines=undefined){
   if(ridgeSite(m.r)||bandSite(m.r)||boatSurvey(m.r)||storagePlan(m.r))return null
@@ -311,7 +326,8 @@ export function frontage(b,m,lines=undefined){
   const no=a&&(a.street===road?.name||!road)&&Math.hypot(a.x-m.x,a.z-m.z)<Math.hypot(m.c-m.a,m.d-m.b)*.5+11
   const neighbours=shed?null:adjoiningShells(region,m,m.r[2]*.1)
   const court=m.r[6]===1&&(m.id>0||m.id< -1e11)&&courtyardEntry(region,m,lines,front,near,door,kind,neighbours)
-  let fitted=court||entryPositions(region,m,lines,front,door,garage,kind,neighbours)
+  let fitted=court||sharedApproach(region,m,lines,near,kind,neighbours)||
+    entryPositions(region,m,lines,front,door,garage,kind,neighbours)
   if(!court&&newDevelopment(m.r))fitted=courtSide(region,m,lines,kind,neighbours,fitted,a)||fitted
   const result={...fitted,...treatment,neighbours,near,kerb,period:kind,
     number:no?a.number:'',street:road?.name||a?.street||'',suburb:a?.suburb||''}

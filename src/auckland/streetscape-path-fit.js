@@ -13,7 +13,7 @@ export function variableSeal(road){
   return !!range&&road.vertex>=range[0]*2&&road.vertex<=range[1]*2
 }
 
-export function fitSurveyRuns(objects,{ways,rings=[],blades=[],crossings=[],ramps=[],cornerBars=[]}){
+export function fitSurveyRuns(objects,{ways,rings=[],blades=[],crossings=[],ramps=[],cornerBars=[],throughWalks=[]}){
   if(!objects?.r||rings.length&&!objects.c)return false
   const jobs=[]
   for(const [id,stamp,name,change] of ways){
@@ -53,6 +53,7 @@ export function fitSurveyRuns(objects,{ways,rings=[],blades=[],crossings=[],ramp
     slot[0][1]=u
     slot[0][2]=w
   }
+  if(throughWalks.length)objects.throughWalks=throughWalks
   if(cornerBars.length)objects.cornerBars=(objects.cornerBars??[]).concat(cornerBars)
   // A paired drop and continuous concrete return establish a crossing,
   // even when the original footway layer has no separate point there.
@@ -67,12 +68,12 @@ export function fitSurveyRuns(objects,{ways,rings=[],blades=[],crossings=[],ramp
 }
 
 // The minimap operates independently of the 3D sheets. Accept the
-// corrected group only when the complete simplified graph matches.
+// corrected group only when every original line and class matches.
 export function fitGuideRuns({roads,roadNames},surveys){
   for(const {guide} of Object.values(surveys)){
-    if(!guide||!guide.every(([slot,code,name,path])=>{
+    if(!guide||!guide.every(([slot,code,name,path,,kind=7])=>{
       const r=roads?.[slot]
-      return r?.[0]===7&&r[2]===code&&r[3]===0&&roadNames?.[code]===name&&
+      return r?.[0]===kind&&r[2]===code&&r[3]===0&&roadNames?.[code]===name&&
         r[1].length===path.length&&path.every((n,k)=>n===r[1][k])
     }))continue
     for(const [slot,,,,p] of guide)roads[slot][1]=p.slice()

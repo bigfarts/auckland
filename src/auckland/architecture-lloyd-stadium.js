@@ -1,6 +1,8 @@
 import {frame} from './architecture-frame.js'
-import {lloydAxis,lloydPoint,isLloyd,deck,edge,rim,toe,going,rise,raised,eastLevel,westLevel}
+import {lloydAxis,lloydPoint,isLloyd,deck,edge,rim,toe,going,rise,raised,eastLevel,westLevel,flare,padStart,
+  middleLevel,lipInner,lipOuter}
   from './architecture-lloyd-plan.js'
+import {landings} from './architecture-lloyd-landings.js'
 import {lloydRoof,top} from './architecture-lloyd-roof.js'
 
 const signs=[-1,1]
@@ -144,7 +146,7 @@ function terraces(f){
 }
 
 function runway(f,east){
-  const dir=east?1:-1,u0=dir*edge,u1=east?26.14:-28.76,w=east?1.76:.77
+  const dir=east?1:-1,u0=dir*edge,u1=east?flare:padStart,w=east?1.76:.77
   const level=east?eastLevel:westLevel
   const a=level(u0),b=level(u1)
   top(f,floorTone,[u0,a,-w],[u0,a,w],[u1,b,w],[u1,b,-w])
@@ -181,9 +183,10 @@ function runway(f,east){
     }
   }
   if(east){
-    f.box((16.14+edge)/2,deck,0,edge-16.14,raised-deck,5.28,0xb8c0c1,floorTone)
-    top(f,0x8a9093,[u1,b,-1.28],[u1,b,1.28],[52.1,level(52.1),1.28],[52.1,level(52.1),-1.28])
-    f.box(25.39,foot,0,1.53,b-foot-.145,3.51,concrete)
+    const x=(16.14+edge)/2
+    f.box(x,deck,0,edge-16.14,middleLevel-deck,lipOuter*2,0xb8c0c1,floorTone)
+    f.box(x,middleLevel,0,edge-16.14,raised-middleLevel,lipInner*2,0xb8c0c1,floorTone)
+    f.box((24.62+flare)/2,foot,0,flare-24.62,b-foot-.145,3.51,concrete)
   }
 }
 
@@ -195,6 +198,7 @@ export function lloydStadium(b,r){
   supports(b,f)
   runway(f,true)
   runway(f,false)
+  landings(b,f)
   lloydRoof(b,f)
   return true
 }

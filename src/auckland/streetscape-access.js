@@ -30,6 +30,7 @@ import {trunkInPath} from './vegetation-measured.js'
 import {crossingObservation,reading} from './streetscape-vehicle-survey.js'
 import {backLanes} from './streetscape-back-lanes.js'
 import {surveyedYard} from './streetscape-yard-survey.js'
+import {storeySurvey} from './architecture-stepped-plan.js'
 import {measuredApproach} from './streetscape-measured-approaches.js'
 import {measuredPedestrianGate} from './streetscape-foot-gates.js'
 import {sharedApproach} from './streetscape-shared-approach.js'
@@ -696,6 +697,24 @@ const dismantled=new Set([3955093,3955052,3955053,3955074,3955075,
   3955033,3955034,3954652,3955030,3954591,3954674,3954592,-766847904,
   -1221674363,3686981,3687315,-931360678,-159264474136])
 function plan(b,m){
+  const q=frontPlan(b,m)
+  if(!q?.paths||q.allPaths||m.r[6]!==1)return q
+  const section=storeySurvey(m.r)?.sections
+  const pad=section?.lightRoof?.pad
+  if(pad){
+    // An at-grade surface below an open side roof. Use the same
+    // rectangular finish and planting mask as a measured rear patio.
+    // It cannot introduce a new entry, driveway or kerb crossing.
+    const [a,d,l,r,driveTone]=pad,v=(l+r)*.5
+    const [x,z,c,s]=section.base
+    q.paths.push({ax:x+c*a-s*v,az:z+s*a+c*v,bx:x+c*d-s*v,bz:z+s*d+c*v,
+      half:(r-l)*.5,driveTone,drive:false,joined:true,slot:true,
+      enclosed:true,observed:true,fullPaving:true})
+  }
+  return q
+}
+
+function frontPlan(b,m){
   if(m.id===-906971178||m.r[6]===9&&serviceRole(m.id)==='toilets')return
   const split=separateFront(m)
   if(split)return frontageAt(b,split,frontage(Object.create(b),split))

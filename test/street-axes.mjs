@@ -221,5 +221,23 @@ function shared(s,id,ids){
   assert(garage?.fullPaving&&garage.half===1.56)
   assert(Math.hypot(garage.bx-18990.75,garage.bz-21884.22)<.02)
 }
+{
+  // The guide is assembled before either terrain sheet is required.
+  // Verify all branches, including the unnamed service drive.
+  const mapped=cartography(guide)
+  for(const [x,z,slots] of [
+    [19272,21993,[20884,30092]],[19295,21970,[20884,30091]],
+    [19213,22026,[20884,30091]],[19358,21898,[20884,29867,42922]],
+    [19378,21875,[20884,29870]],[19388,21861,[29870,29872]],
+    [19390,21720,[29870,29872]]
+  ]){
+    for(const slot of slots)assert(guide.roads[slot][1].some((u,i,p)=>!(i%2)&&u===x&&p[i+1]===z))
+  }
+  for(const [x,z,name]of [
+    [19345.9,21911.1,'Twin Parks Rise'],[19393.1,21830,'Twin Parks Rise'],
+    [19319,21871,'Melgran Avenue'],[19250,21967,'Captain Rings Drive'],
+    [19309,21982,'Arawai Terrace'],[19411,21869,'Huahua Crescent']
+  ])assert.equal(nearestStreet(mapped,x,z,2)?.name,name)
+}
 assert(total.step<.137)
 console.log('Street axes',total)

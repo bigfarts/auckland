@@ -70,13 +70,16 @@ try{
     paths.length=inks.length=0
     if(size)raster(new District(world,13350-size/2,5800-size/2,size,level,1),96)
     else roadPage(bytes,128,!!level)
-    assert.deepEqual(inks,size?[deck.old,deck.old,deck.concrete,deck.concrete,'rgb(29,204,236)']:
-      ['#00ba00','#00ba00','#00cf00','#00cf00'])
+    assert.deepEqual(inks,size?[deck.old,deck.old,deck.concrete,deck.old,deck.concrete,deck.concrete,'rgb(29,204,236)']:
+      ['#00ba00','#00ba00','#00cf00','#00ba00','#00cf00','#00cf00'])
     footprints??=paths.slice()
-    assert.deepEqual(paths,footprints.slice(0,size?5:4))
+    assert.deepEqual(paths,footprints.slice(0,size?7:6))
   }
 }finally{globalThis.OffscreenCanvas=saved}
-const [blue,concourse,landing,green,training]=footprints
+const [blue,concourse,ramp,rear,landing,green,training]=footprints
+assert(within(ramp,26,46)&&within(ramp,51,46)&&!within(ramp,39,48))
+assert(within(rear,-31,47)&&!within(rear,-40,46)&&!within(rear,-31,49.5))
+assert(within(concourse,43,39)&&within(concourse,43,52)&&!within(concourse,43,45))
 assert(within(concourse,0,32)&&within(concourse,0,60))
 assert(!within(concourse,0,29)&&!within(concourse,0,62)&&!within(concourse,25,46))
 for(let u=-16;u<=16;u+=.25){
@@ -165,5 +168,5 @@ for(const p of profile[0])for(const side of [-.44,0,.44])for(const dir of [-1,1]
 }
 assert(worst<.2,worst)
 if(process.argv.includes('--surface'))
-  console.log(JSON.stringify({footprints,eastPitch,westPitch,xyz:surface[0],steps:profile[0]}))
+  console.log(JSON.stringify({footprints:[blue,concourse,landing,green,training],eastPitch,westPitch,xyz:surface[0],steps:profile[0]}))
 else console.log(free,'open positions, maximum change',worst.toFixed(3),'m')

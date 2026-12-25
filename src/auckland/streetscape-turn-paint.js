@@ -35,6 +35,20 @@ export function observedRamp(world,x,z){
 }
 
 export function turnPaint(g,sheet,b){
+  // Private lanes can meet a public road across the concrete walk.
+  // Stay inside the registered seal clip in both surface atlases.
+  if(sheet?.throughWalks)for(const [x,z,,,,p] of sheet.throughWalks){
+    if(b&&Math.max(Math.abs(x-b.cx),Math.abs(z-b.cz))>b.size*.5+19)continue
+    const ox=b?0:sheet.x,oz=b?0:sheet.z
+    g.save()
+    g.fillStyle=b?'#00db00':'#00cf00'
+    g.beginPath()
+    g.moveTo(p[0]-ox,p[1]-oz)
+    for(let i=2;i<p.length;i+=2)g.lineTo(p[i]-ox,p[i+1]-oz)
+    g.closePath()
+    g.fill()
+    g.restore()
+  }
   if(!sheet?.pavedCentres&&!sheet?.cornerBars)return
   const plans=measured(sheet)
   for(const plan of sheet.cornerBars?plans.concat(sheet.cornerBars):plans){

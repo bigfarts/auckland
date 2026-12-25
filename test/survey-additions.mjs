@@ -439,6 +439,19 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       assert(!world.blocked(px,pz,.48),'Blocked spawn '+id)
       const edge=frontagePlan(b,m)
       assert(edge?.paths?.length)
+      if(patio?.pad){
+        const [a,d,l,r,tone]=patio.pad,v=(l+r)*.5
+        const {base:[ox,oz,c,s]}=storeySurvey(m.r).sections
+        const pad=edge.paths.find(q=>q.enclosed&&q.observed)
+        assert(pad&&!pad.drive&&pad.joined&&pad.slot&&pad.fullPaving&&!pad.maskOnly)
+        assert.equal(pad.driveTone,tone)
+        assert.equal(pad.half,(r-l)*.5)
+        assert(Math.hypot(pad.ax-ox-c*a+s*v,pad.az-oz-s*a-c*v)<.001)
+        assert(Math.hypot(pad.bx-ox-c*d+s*v,pad.bz-oz-s*d-c*v)<.001)
+        for(const u of [a,d])for(const z of [l,r]){
+          assert(!world.blocked(ox+c*u-s*z,oz+s*u+c*z,.16,q=>q.id!==m.id))
+        }
+      }
       if(control.lowerWing?.drips){
         assert.deepEqual([f.number,f.street],['4','Repehina Road'])
         assert(f.wing?.garage&&f.slab&&edge.drive?.observed&&edge.foot?.observed)

@@ -20,6 +20,7 @@ import {millEnvelope} from './architecture-support.js'
 import {closedHeight,siloSurvey} from './architecture-silo-plan.js'
 import {loaderSite,terminalTop} from './architecture-loader-plan.js'
 import {workshop,workshopHeight,workshopHost} from './architecture-port-workshop-plan.js'
+import {loadingID,loadingPlan,loadingColumn} from './architecture-loading-plan.js'
 import {maintenancePlan,maintenanceColumn} from './architecture-maintenance-plan.js'
 import {cargoOffice,cargoHeight} from './architecture-port-office-plan.js'
 import {station,straddleStation} from './architecture-straddle-plan.js'
@@ -166,6 +167,14 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
         const c=Math.min(high,h-1)
         for(let k=a;k<=c;k++)grid[index+k*N]=k===high?finish:building
       }
+    }
+    if(fid===loadingID&&loadingPlan(r)){
+      polygon(s.x,s.z,.1,[path],index=>{
+        const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+        const [base,top]=loadingColumn(x,z)
+        block(base?id(base):0,id(top))(index)
+      })
+      continue
     }
     if(fid===-1050249811&&maintenancePlan(r)){
       polygon(s.x,s.z,.1,[path],index=>{

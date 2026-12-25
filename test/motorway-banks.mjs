@@ -5,8 +5,9 @@ import {retain} from '../src/auckland/streetscape-cut.js'
 import {gridSampler} from '../src/auckland/paving.js'
 import assert from 'node:assert/strict'
 
-const {area,world}=district()
+const {area,world,get}=district()
 area(507,-411,388)
+world.tiles.set('4_4',get('4_4'))
 const fw=world.motorways
 const f=v=>Math.round(v*1e3)/1e3
 
@@ -42,7 +43,8 @@ function terrain(level){
     return read(x,z)
   }
   let tests=0,walls=0,peak=-Infinity,lowest=Infinity
-  for(const [id,start,stop] of [[625622342,12,72],[699022942,0,57],[144870703,28,61],[520944722,113,133],[699022941,0,38],[991365126,14,42],[699022942,64,87]]){
+  for(const [id,start,stop] of [[625622342,12,72],[699022942,0,57],[144870703,28,61],[520944722,113,133],[699022941,0,38],[991365126,14,42],[699022942,64,87],
+    [478029718,13,48],[1533831671,0,12],[1533831670,173,207]]){
     const r=fw.routes.get(id)
     for(let i=start;i<Math.min(stop,r.count-1);i++){
       const a=fw.station(r.first+i),b=fw.station(r.first+i+1)

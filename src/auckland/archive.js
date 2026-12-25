@@ -1,3 +1,4 @@
+import {loadingID,registerLoading} from './architecture-loading-plan.js'
 import {openLloydGate} from './architecture-lloyd-gate.js'
 import {registerLloyd} from './architecture-lloyd-plan.js'
 import {registerHockeyCentre} from './architecture-hockey-centre-plan.js'
@@ -267,6 +268,9 @@ function readSheet(raw,integrated,roofData,gradeData,footways,keepSource){
     for(const r of objects.r)if(r[0]===1270345791&&r[2]===930)r[2]=1142
   }
   objects.b=objects.b.filter(r=>{
+    // The earlier road mesh crossed the loading canopy. Reconsider
+    // only the signed outline beside the corrected merge.
+    if(i===4&&j===4&&r[0]===loadingID)return registerLoading(r,objects.r)
     if(removed.has(r[0])||pakuranga&&formerPakuranga(r[0]))return false
     // Several long, low canopies registered as houses in the survey.
     // Keep domestic gates, garden edging and plantings off the stairs.

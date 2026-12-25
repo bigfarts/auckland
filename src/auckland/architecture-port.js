@@ -1,5 +1,7 @@
 import {lloydID} from './architecture-lloyd-plan.js'
 import {lloydStadium} from './architecture-lloyd-stadium.js'
+import {loadingID} from './architecture-loading-plan.js'
+import {loadingYard} from './architecture-loading-yard.js'
 import {hockeyShedID} from './architecture-hockey-shed-plan.js'
 import {hockeyShed} from './architecture-hockey-shed.js'
 import {hockeyCentreID} from './architecture-hockey-centre-plan.js'
@@ -32,6 +34,7 @@ import {hockeyCentre} from './architecture-hockey-centre.js'
 
 export function portStructure(b,m,y){
   const {id}=m
+  if(id===loadingID&&loadingYard(b,m.r))return true
   if(id===hockeyShedID&&hockeyShed(b,m.r))return true
   if(id===lloydID&&lloydStadium(b,m.r))return true
   if(id===hockeyCentreID&&hockeyCentre(b,m.r))return true

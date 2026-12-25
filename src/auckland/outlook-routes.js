@@ -1,3 +1,4 @@
+import {loadingApron} from './architecture-loading-plan.js'
 import {hockeyApron} from './architecture-hockey-apron.js'
 import {hockeyPaths} from './streetscape-hockey-paths.js'
 import {teamPaving} from './streetscape-team-areas.js'
@@ -119,6 +120,7 @@ export function roadPage(raw,n,integrated=false){
   if(s.i===21&&s.j===-6)domainPaint(g,{roadWhite:'#ffed00',tar:'#d70000'},null,0,s)
   if(s.i===11&&s.j===4)teamPaving(g,{old:'#00ba00',concrete:'#00cf00'},null,0,s)
   if(s.j===-11&&(s.i===-3||s.i===-4))hockeyPaths(g,'#00cf00',null,0,s)
+  if(s.i===4&&s.j===4)loadingApron(g,'#00cf00',null,0,s)
   if(s.j===-11&&s.i===-4)hockeyApron(g,'#00cf00',null,0,s)
   courtPaint(g,s,true)
   ridgePaving(g,s,true)
