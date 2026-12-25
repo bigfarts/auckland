@@ -1,3 +1,4 @@
+import {previousCentre} from './architecture-placement.js'
 import {pick,withSeed} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
 import {retractableShell} from './architecture-retractable.js'
@@ -103,7 +104,8 @@ export function homes(b){
   for(const m of b.region.houses(b.cx,b.cz,b.size*.5)){
     // The Anzac entrance equipment room shares the residence's signature.
     if(m.id===3972670||m.id===-1041821932||m.id===3920959)continue
-    withSeed(hash(m.x,m.z,m.id),()=>building(b,m))
+    const centre=previousCentre(m)
+    withSeed(hash(centre.x,centre.z,m.id),()=>building(b,m))
   }
   localShopfronts(b)
   sharedFurniture(b)

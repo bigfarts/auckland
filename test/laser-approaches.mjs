@@ -19,6 +19,8 @@ const samples=[
   // Building, garage sill, crossing at the title boundary, public width,
   // whether the garage occupies a different face from the main door
   [-1424563938,-8445.53,-26541.10,-8442.03,-26543.15,3.12,true],
+  [-886342454,-4198.427,-27728.051,-4205.314,-27725.027,3.28,true],
+  [-1106772411,-4218.345,-27690.234,-4210.072,-27693.433,4.62,false],
   [-886342453,-4190.773,-27707.327,-4197.25,-27705.647,3.08,false],
   [-1106772409,-4224.451,-27706.783,-4218.199,-27709.912,4.78,false],
   [-886342452,-4182.883,-27685.758,-4188.8,-27682.8,2.96,true],
@@ -36,6 +38,8 @@ function postClear({x,z,r},p){
 }
 const posts=new Map([
   [-1424563938,[-8442.42,-26546.88]],
+  [-886342454,[-4206.94,-27728.07]],
+  [-1106772411,[-4212.92,-27695.12]],
   [-886342453,[-4199.37,-27706.81]],
   [-1106772409,[-4220.12,-27714.45]],
   [-886342452,[-4191.22,-27683.81]],
@@ -100,11 +104,11 @@ for(const [id,x,z,cx,cz,w,offset] of samples){
     }
     const lip=result.gardenSteps?.find(p=>p.lip&&Math.hypot(p.x-g.x,p.z-g.z)<.55)
     assert(lip&&Math.abs(lip.half-g.w*.5)<.2,'missing garage apron '+id)
-    if(id===-886342452){
+    if(id===-886342452||id===-1106772411){
       const shade=new District(world,m.x-20,m.z-20,40,level,1)
       terraceShade(shade,m,lines,m.r[2]*.1)
       const {solids,parts}=shade.finish()
-      assert.equal(solids.length,2)
+      assert.equal(solids.length,id===-1106772411?4:2)
       assert(solids.every(([x,z])=>!world.blocked(x,z,.13)))
       assert(parts.every(p=>p.p.every(Number.isFinite)))
     }

@@ -1,6 +1,7 @@
 // Frontage details are local reconstructions. Building outlines set the
 // scale and period, roads and paths set the edge and gate openings. Never
 // fence over a mapped drive, footpath, entrance or an adjoining street.
+import {previousCentre} from './architecture-placement.js'
 import {puhiRail} from './maungawhau-puhi.js'
 import {tauraFence,bayRail} from './terrain-taurarua-rails.js'
 import {followsStones} from './maungawhau-court-plan.js'
@@ -66,8 +67,10 @@ function geology(e){
   return {slope,base:clamp(rise*1.57,.0,.557),steep:slope>.106}
 }
 function palette(b,e,f){
-  const key=hash(e.x,e.z,f.m.id)
-  const roll=noise(f.m.x,f.m.z,934)
+  const point=f.seedPoint??e
+  const key=hash(point.x,point.z,f.m.id)
+  const centre=previousCentre(f.m)
+  const roll=noise(centre.x,centre.z,934)
   const {steep,base}=geology(e)
   const legacy=f.f.period==='villa'||f.f.period==='bungalow'
   const modern=f.f.period==='modern'||f.f.period==='terrace'
@@ -125,16 +128,16 @@ function palette(b,e,f){
     }
     return {kind,h,col,key,legacy,steep,base,opening}
   }
-  const open=noise(e.x,e.z,237)<(legacy?.14:modern?.324:.269)
+  const open=noise(point.x,point.z,237)<(legacy?.14:modern?.324:.269)
   const kind=steep&&stone&&roll<.531?'basalt':open&&steep?'wall':open?'open':
     legacy?(roll<.47?'picket':roll<.644?'wall':roll<.773?'brick':roll<.91?'basalt':'timber'):
     modern?(roll<.412?'slat':roll<.58?'wall':roll<.711?'block':roll<.845?'steel':'timber'):
     roll<.253?'timber':roll<.376?'picket':roll<.53?'wall':roll<.703?'slat':
       roll<.834?'brick':stone||roll<.923?'basalt':'block'
-  const value=noise(e.x,e.z,88)
+  const value=noise(point.x,point.z,88)
   const wall=kind==='brick'||kind==='block'||kind==='basalt'||kind==='wall'
-  const rail=wall&&noise(e.x,e.z,47)<(legacy?.519:kind==='wall'?.173:.335)?
-    .388+noise(e.x,e.z,111)*.211:0
+  const rail=wall&&noise(point.x,point.z,47)<(legacy?.519:kind==='wall'?.173:.335)?
+    .388+noise(point.x,point.z,111)*.211:0
   const h=kind==='picket'?.842+value*.346:wall?
     clamp(.483+.423*value+base+rail,.572,1.298+rail*.546):
     kind==='steel'?.964+value*.322:1.053+.523*value

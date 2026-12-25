@@ -104,7 +104,9 @@ for(const {plans} of Object.values(verandas))for(const {id,stamp,sections} of pl
 const paired=new Map([
   [-886342452,{sides:[0,2,4],opposite:true}],
   [-886342453,{sides:[0,1,2,3,4]}],
-  [-1106772409,{sides:[4,5,6],joints:[0]}]
+  [-1106772409,{sides:[4,5,6],joints:[0]}],
+  [-886342454,{sides:[2],joints:[1],opposite:true}],
+  [-1106772411,{sides:[4,6],joints:[0]}]
 ])
 for(const item of read('oblique-fronts')){
   const {id,sources}=item
@@ -126,7 +128,7 @@ for(const item of read('oblique-fronts')){
     assert(link.protocol==='https:'&&name&&!/["'<>]/.test(page))
     return [name,link.href]
   })
-  extras.push({id,stamp,segments,pages,opposite})
+  extras.push({id,stamp,segments,pages,opposite,single:sources.length===1||undefined})
 }
 rows.sort((a,b)=>a[0]-b[0])
 assert.equal(rows.length,new Set(rows.map(q=>q[0])).size)

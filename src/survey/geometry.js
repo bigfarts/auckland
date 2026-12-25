@@ -1,3 +1,4 @@
+import {placement} from '../auckland/architecture-placement.js'
 import {corners} from '../auckland/architecture-rings.js'
 import {structureStamp} from '../auckland/architecture-plan-stamp.js'
 import {landmark} from '../auckland/architecture-landmarks.js'
@@ -52,7 +53,9 @@ export function footprint(r,s){
   // The atlas reports the crest of the roof that is actually drawn.
   const height=shed?shed.peak-base:section?.stepped?sectionPeak(section.sections.roofs):
     section?.sections.peakHeight??shop?.crest??recoverRoof(r)[4]*.1
-  return {id,stamp:structureStamp(r),name:landmark(null,null,id)?.name,owner:s.i+'_'+s.j,
+  const moved=placement(r)
+  const offset=moved&&{dx:moved.dx,dz:moved.dz}
+  return {id,offset,stamp:structureStamp(r),name:landmark(null,null,id)?.name,owner:s.i+'_'+s.j,
     ...pathBounds(path),path,holes,area:Math.max(0,area(path)-holes.reduce((n,q)=>n+area(q),0)),
     height,base}
 }

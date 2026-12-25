@@ -15,6 +15,7 @@ import {gardenEntry} from './architecture-garden-entry.js'
 import {drivewayEntry} from './architecture-driveways.js'
 import {courtyardEntry} from './architecture-courts.js'
 import {entryPositions} from './architecture-threshold.js'
+import {placement,placementEdge} from './architecture-placement.js'
 import {facadeModel} from './architecture-primary.js'
 import {localCharacter,characterPeriod,characterDetails} from './architecture-character.js'
 import {commercialUse} from './architecture-retail-use.js'
@@ -191,6 +192,8 @@ export function frontage(b,m,lines=undefined){
     const byName=region.roadAt(m.x,m.z,Math.min(36,near.d+13),r=>street(r)&&r.name===a.street)
     if(byName)near=byName
   }
+  const origin=placement(m.r)
+  if(origin)for(const e of lines)e.seedEdge=placementEdge(origin,e)
   const front=bestWall(lines,near)
   const {cx,cz,nx,nz,w}=front
   const road=near?.road
@@ -204,11 +207,12 @@ export function frontage(b,m,lines=undefined){
   if(shed){
     if(w>2.76&&m.r[3]>20)garage=opening(front,0,Math.min(w-.45,4.9))
   }else if(w>1.79){
+    const seed=front.seedEdge??front
     const size=villa?1.24:1.075
     const drive=w>5.75&&!villa&&!bungalow?region.roadAt(cx+nx*2.4,cz+nz*2.4,6,r=>r.k===21):null
-    let side=drive?Math.sign((drive.x-cx)*nz-(drive.z-cz)*nx)||1:noise(cx,cz,m.id+6)<.5?-1:1
+    let side=drive?Math.sign((drive.x-cx)*nz-(drive.z-cz)*nx)||1:noise(seed.cx,seed.cz,m.id+6)<.5?-1:1
     const hasGarage=!villa&&!bungalow&&w>5.75&&m.r[3]>=25&&
-      noise(cx,cz,m.id+3)<(drive?.87:modern?.53:kind==='brick'?.23:.08)
+      noise(seed.cx,seed.cz,m.id+3)<(drive?.87:modern?.53:kind==='brick'?.23:.08)
     let t=0
     if(hasGarage){
       // A single surveyed crossing can identify the side of an inferred
@@ -216,11 +220,11 @@ export function frontage(b,m,lines=undefined){
       // house type that would not have a garage in the first place.
       const zone=!drive&&m.r[6]===1&&garageSides.get(m.id)
       if(zone&&Math.abs(zone)===structureStamp(m.r))side=Math.sign(zone)
-      const span=w>=9.7&&noise(cx,cz,m.id+86)<.61?4.92:2.65
+      const span=w>=9.7&&noise(seed.cx,seed.cz,m.id+86)<.61?4.92:2.65
       garage=opening(front,side*(w*.5-span*.5-.42),span)
       if(!drive&&!zone)garage.inferred=true
       t=-side*clamp(span*.5-w*.11+.59,0,(w-size)*.5-.35)
-    }else if(!treatment.cottage&&w>5.56&&(!villa||noise(cx,cz,m.id+29)<.47)){
+    }else if(!treatment.cottage&&w>5.56&&(!villa||noise(seed.cx,seed.cz,m.id+29)<.47)){
       t=side*Math.min(w*(bungalow?.26:.18),2.8)
     }
     door=opening(front,t,size)

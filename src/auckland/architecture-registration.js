@@ -25,7 +25,7 @@ import {registeredPages} from './architecture-registration-data.js'
 import {shapeHash} from './architecture-clearance.js'
 import {applyInstitution} from './architecture-institution-use.js'
 import {applyReconciliation} from './architecture-reconcile.js'
-import {infillPage,alignmentPage,readRegistration} from './architecture-infill.js'
+import {infillPage,alignmentPage,offsetPage,readRegistration} from './architecture-infill.js'
 
 export function surveyBuildings(i,j,rows){
   // Sparse array slots acquire nulls in JSON, notably before slot 14
@@ -45,7 +45,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const current=applyRanges(page,i,j,p,n,size,prior)
   const filled=applyRanges(infillPage(i,j),i,j,p,n,size,current)
   const aligned=applyRanges(alignmentPage(i,j),i,j,p,n,size,filled)
-  const active=applyRanges(retiredRanges[i+'_'+j],i,j,p,n,size,aligned)
+  const shifted=applyRanges(offsetPage(i,j),i,j,p,n,size,aligned,true)
+  const active=applyRanges(retiredRanges[i+'_'+j],i,j,p,n,size,shifted)
   const clear=applyRanges(accessRanges[i+'_'+j],i,j,p,n,size,active)
   const overhead=applyRanges(overheadRanges[i+'_'+j],i,j,p,n,size,clear)
   const crowns=applyRanges(crownRanges[i+'_'+j],i,j,p,n,size,overhead)

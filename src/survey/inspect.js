@@ -31,8 +31,10 @@ function streetPhotos(f,layer){
   if(record?.pages){
     const refs=record.pages.map(([title,url])=>'<a href="'+url+
       '" target="_blank" rel="noopener noreferrer">'+title+'</a>')
-    return '<div class="source-photos"><span>Angled views</span>'+refs.join('')+'</div>'+
-      '<p>Two photographs locate the front walls and windows.'+
+    const heading=record.single?'Street photograph':'Angled views'
+    return '<div class="source-photos"><span>'+heading+'</span>'+refs.join('')+'</div>'+
+      (record.single?'<p>One photograph and laser survey points locate the visible openings. The recessed doorway is partly hidden.':
+        '<p>Two photographs locate the front walls and windows.')+
       (record.opposite?' The photos come from a neighbouring listing.':'')+
       ' Rear openings and paint colours are estimates.</p>'
   }
@@ -59,8 +61,12 @@ function observations(f,coords,layer){
   const readings=density?'The survey has too few readings to estimate a height.':
     number(e.high)+' of '+number(e.valid)+' readings reach at least 1.6 m above ground.'
   const height=density||e.height==null?'—':e.height.toFixed(1)+' m'
-  const sourceNote=e.agreement==='close'?'The model follows the linked LINZ outline.':
-    e.agreement==='different'?'The linked LINZ outline and the model differ in shape.':
+  const shift=f.offset
+  const station=(v,low,high)=>v?Math.round(100*Math.abs(v))+' cm '+(v<0?low:high):''
+  const moved=shift&&[station(shift.dx,'west','east'),station(shift.dz,'north','south')].filter(Boolean).join(' · ')
+  const sourceNote=shift?'The shape is unchanged. The overlap compares the adjusted position with the original LINZ outline.':
+    e.agreement==='close'?'The model follows the linked LINZ outline.':
+    e.agreement==='different'?'The model differs from the linked LINZ outline.':
     e.agreement==='invalid'?'An outline could not be measured.':'No comparable LINZ outline is linked.'
   const walls=e.walls?number(e.walls)+' '+(e.walls===1?'wall':'walls')+' · '+number(e.windows)+' '+(e.windows===1?'window':'windows'):'No wall records'
   const reference=e.landmark?'<p>The 3D viewer adds landmark geometry to the mapped plan.</p>':''
@@ -68,7 +74,10 @@ function observations(f,coords,layer){
     '<dl class="rows">'+row('Median height',height)+row('Edge drops',e.pairs?e.edges+' of '+e.pairs+' pairs':'—')+'</dl>')+
     section('Footprint',outline,'<dl class="rows">'+row('Plan source',current)+
       (measured?row('Compared with',source[e.source]+date):'')+
-      (e.difference==null?'':row('Max. sampled gap',e.difference.toFixed(2)+' m'))+'</dl>')+
+      (moved?row('Adjusted by',moved):'')+
+      (e.difference==null?'':row('Max. sampled gap',e.difference.toFixed(2)+' m'))+'</dl>'+
+      (moved?'<p>Laser roof edges and aerial photos support a shift of the whole building.'+
+        (layer==='outline'?' The dashed line shows its previous position.':'')+'</p>':''))+
     '<section class="source"><h3>Model detail</h3><dl class="rows">'+
       row('Roof',style(layers.roof,e)[0])+row('Photo evidence',walls)+'</dl>'+streetPhotos(f,layer)+reference+'</section>'+
     '<details><summary>Survey record'+icon('down')+'</summary><p>'+sourceNote+'</p><dl class="rows">'+

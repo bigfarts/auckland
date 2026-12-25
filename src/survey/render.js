@@ -221,6 +221,19 @@ export function draw(canvas,v,data,options){
   }
   if(!hidden)for(const f of hover===focus?[focus]:[hover,focus]){
     if(!f||!v.close||!inBox(f,v))continue
+    if(f===focus&&f.evidence&&layer===layers.outline&&f.offset){
+      ctx.save()
+      ctx.translate(-f.offset.dx,-f.offset.dz)
+      outline(ctx,f)
+      ctx.setLineDash([5/v.scale,4/v.scale])
+      ctx.strokeStyle='#091f28da'
+      ctx.lineWidth=3.4/v.scale
+      ctx.stroke()
+      ctx.strokeStyle='#fff'
+      ctx.lineWidth=1.7/v.scale
+      ctx.stroke()
+      ctx.restore()
+    }
     outline(ctx,f)
     ctx.fillStyle=f===focus?'#ffc2384a':'#fdfefa59'
     ctx.fill('evenodd')

@@ -21,6 +21,9 @@ const {alignmentPages:history}=await import(url(join(root,file)))
 const {readRegistration}=await import(url(join(root,'architecture-infill.js')))
 const changes=JSON.parse(readFileSync(opts.moves))
 const replacements=opts.ridges?JSON.parse(readFileSync(opts.ridges)):[]
+// Only an independently surveyed replacement perimeter can justify an
+// otherwise sub-threshold translation of the old ring into its local frame.
+const contours=new Map((opts.contours?JSON.parse(readFileSync(opts.contours)):[]).map(q=>[q.id,q]))
 const fits=new Map(replacements.map(row=>[row.id,row]))
 assert.equal(fits.size,replacements.length)
 const clear={},ids=new Set(),sheets=new Map()
@@ -29,7 +32,8 @@ for(const [key,id,stamp,east,south] of changes){
   assert([id,stamp,east,south].every(Number.isSafeInteger))
   assert(id<0&&id>=-2147483647&&!ids.has(id))
   ids.add(id)
-  assert(Math.hypot(east,south)>9&&Math.hypot(east,south)<31)
+  const distance=Math.hypot(east,south)
+  assert(distance>7&&distance<31)
   if(!sheets.has(key)){
     const raw=gunzipSync(Buffer.from(readFileSync(join(baseline,'Auckland-data','sheets',key+'.js'),'utf8').split('"')[3],'base64'))
     sheets.set(key,JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b)
@@ -39,6 +43,12 @@ for(const [key,id,stamp,east,south] of changes){
   assert(!r[10]?.length&&!r[11]?.length&&!r[13]?.length&&!r[14]?.length)
   assert(!readRegistration(history[key])?.slice(2).some(q=>q[3]?.[0]===id),'Already aligned '+id)
   const next=r[1].map((v,k)=>v+(k%2?south:east))
+  if(distance<=9){
+    const q=contours.get(id)
+    assert(q?.elevation&&q.sources?.length&&q.walls?.length>=4&&q.edge.length===q.walls.length&&
+      q.walls.length*2!==next.length&&q.stamp===structureStamp([id,next,r[2]]),
+      'Short translation requires a matching surveyed contour for '+id)
+  }
   ;(clear[key]??=[]).push([id,r[1],next])
 }
 mkdirSync(join(work,'merged'),{recursive:true})

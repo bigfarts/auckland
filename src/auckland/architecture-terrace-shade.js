@@ -1,10 +1,12 @@
-// A louvred shade sits over an open patio. Treat the frame as a light
-// structure, separate from the house, with room to walk below the blades.
+// A shade sits over an open patio. Treat the frame as a light structure,
+// separate from the house, with room to walk below the canopy.
 import {structureStamp} from './architecture-plan-stamp.js'
 
 const shades=new Map([
   // Structure, wall, along from/to, depth, top above datum, blade count,
   // optional second row of uprights measured out from the wall.
+  // Continuous canopies have no blades.
+  [-1106772411,[1039920808,0,1.78,7.77,4.16,2.78,0,.21]],
   [-1106772409,[1715976007,0,2.06,6.18,3.30,2.46,23,.19]],
   [-886342452,[159503219,6,9.94,15.77,3.08,2.59,29]]
 ])
@@ -27,8 +29,8 @@ export function terraceShade(b,m,lines,low){
       }
     }
     for(const v of [.052,d-.053])b.box(0,-.083,v,w-.172,.166,.104,white,'paint')
-    if(b.level){
-      b.box(0,-.068,d*.5,w-.171,.05,d-.204,silver,'paint')
+    if(b.level||!n){
+      b.box(0,-.068,d*.5,w-.171,.05,d-.204,n?silver:white,'paint')
       return
     }
     const step=(w-.172)/n

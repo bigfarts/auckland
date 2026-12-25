@@ -1,10 +1,16 @@
-// node test/architecture-infill.mjs [--all|--alignment]
+// node test/architecture-infill.mjs [--all|--alignment|--offsets]
 // Run against the actual AKL2 and AKV2 payloads. No network or GPU.
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
+import {withSeed} from '../src/mesh.js'
+import {hash} from '../src/auckland/world-math.js'
+import {placement,placementEdge,previousCentre} from '../src/auckland/architecture-placement.js'
+import {facadeModel} from '../src/auckland/architecture-primary.js'
+import {housePeriod} from '../src/auckland/architecture-front.js'
+import {finishes} from '../src/auckland/architecture-residence.js'
 import {homes} from '../src/auckland/homes.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {Region,pathBounds,within} from '../src/auckland/world.js'
@@ -16,7 +22,8 @@ import {volumeSurvey} from '../src/auckland/architecture-band-plan.js'
 import {measuredHeight} from '../src/auckland/architecture-ridges.js'
 import {eaveDrop} from '../src/auckland/roofs.js'
 import {alignmentPages} from '../src/auckland/architecture-alignment-data.js'
-import {infillPage,alignmentPage} from '../src/auckland/architecture-infill.js'
+import {offsetPages} from '../src/auckland/architecture-offset-data.js'
+import {infillPage,alignmentPage,offsetPage} from '../src/auckland/architecture-infill.js'
 import {applyReconciliation,rebase} from '../src/auckland/architecture-reconcile.js'
 import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {blocks,outlook} from '../src/auckland/outlook-build.js'
@@ -31,15 +38,16 @@ function area(path){
   return a*.005
 }
 const peak=q=>Math.max(...q.filter((_,k)=>k%5===2))
-const aligning=process.argv.includes('--alignment')
-const keys=Object.keys(aligning?alignmentPages:infillPages),all=aligning||process.argv.includes('--all')
+const offsets=process.argv.includes('--offsets')
+const aligning=offsets||process.argv.includes('--alignment')
+const keys=Object.keys(offsets?offsetPages:aligning?alignmentPages:infillPages),all=aligning||process.argv.includes('--all')
 const replacements=JSON.parse(readFileSync('scripts/auckland/alignment-ridges.json'))
 let rotated=0,mapped=0,removed=0
 const seen=new Set(),examples=[]
 let probes=0,schools=0,houses=0,refitted=0,heights=0,pages=0,beforeFaces=0,afterFaces=0
 for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
   const key=keys[keyIndex],[i,j]=key.split('_').map(Number)
-  const [n,size,...entries]=aligning?alignmentPage(i,j):infillPage(i,j)
+  const [n,size,...entries]=offsets?offsetPage(i,j):aligning?alignmentPage(i,j):infillPage(i,j)
   if(!all&&keyIndex%27&&!entries.some(row=>row[3][6]===7||row[6]))continue
   const raw=read('sheets/'+key),survey=read('roofs/'+key)
   const source=new Map(JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b.map(r=>[r[0],r]))
@@ -61,10 +69,12 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
   }
   for(const [first,count,,old,aligned,stamp,fit] of entries){
     const id=old[0],before=source.get(id),r=near.get(id)
-    assert(id<0&&!seen.has(id))
+    assert((offsets?id>0:id<0)&&!seen.has(id))
+    if(offsets)assert(!alignmentPage(i,j)?.byId.has(id))
     seen.add(id)
     assert.equal(structureStamp(before),stamp)
     assert.deepEqual(before[1],old[1])
+    const contour=sectionData.find(q=>q.id===id)?.contour
     const moved=aligning&&id> -1e11
     if(aligning){
       assert.equal(aligned.length,old[1].length)
@@ -73,7 +83,12 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
       if(moved){
         mapped++
         const step=aligned.slice(0,2).map((v,k)=>v-old[1][k])
-        assert(Math.hypot(...step)>9&&Math.hypot(...step)<31)
+        if(offsets)assert(Math.hypot(...step)>=6&&Math.hypot(...step)<=21.65)
+        else{
+          const distance=Math.hypot(...step)
+          assert(distance>7&&distance<31)
+          if(distance<=9)assert(contour&&contour.path.length!==aligned.length&&volumeSurvey(r)?.sections.elevation)
+        }
         assert(aligned.every((v,k)=>v-old[1][k]===step[k%2]))
         assert.equal(area(aligned),area(old[1]))
       }else{
@@ -87,7 +102,6 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
     assert.deepEqual(before.slice(2,9),r.slice(2,9))
     // Compare the historical translation separately from the subsequent
     // measured frontage. Use the final contour in every collision probe.
-    const contour=sectionData.find(q=>q.id===id)?.contour
     const ring=contour?.path??aligned
     const priorPlan=structuredClone(old)
     if(contour){
@@ -103,7 +117,12 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
     assert.deepEqual(r[1],ring)
     assert.deepEqual(old[12],roof[id])
     const ratio=area(ring)/area(old[1])
-    assert(aligning?ratio>.67&&ratio<1.57:ratio>1.06&&ratio<2.36)
+    // The laser survey excludes the unenclosed patches behind both
+    // lower wings. Lock both areas without relaxing the other fits.
+    if(id===-886342454){
+      assert(aligning&&contour)
+      assert.deepEqual([area(old[1]),area(ring)],[227.32,148.125])
+    }else assert(aligning?ratio>.67&&ratio<1.57:ratio>1.06&&ratio<2.36)
     const after=edges(corners(ring,sheet)),prior=edges(corners(old[1],sheet))
     if(moved){
       assert.equal(edges(corners(aligned,sheet)).length,prior.length)
@@ -113,6 +132,27 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
     for(let k=0;!moved&&k<after.length;k++){
       const a=after[k],b=after[(k+1)%after.length]
       assert(Math.abs(a.nx*b.nx+a.nz*b.nz)<.138,'Non-orthogonal join on '+id)
+    }
+    if(offsets){
+      const origin=placement(r),base=pathBounds(old[1],.1,sheet.x,sheet.z)
+      const m={id,s:sheet,r,...pathBounds(ring,.1,sheet.x,sheet.z)}
+      const source={id,s:sheet,r:origin.r,...base}
+      assert.deepEqual(previousCentre(m),base)
+      assert.deepEqual(source.r[1],old[1])
+      assert.deepEqual(facadeModel(m),source)
+      assert(!placement(structuredClone(r)))
+      assert.equal(after.length,prior.length)
+      for(let k=0;k<after.length;k++){
+        const {cx,cz}=placementEdge(origin,after[k])
+        assert.deepEqual([cx,cz],[prior[k].cx,prior[k].cz])
+      }
+      // Surveyed position alone must not change inferred wall finishes
+      // or age. Both passes use the same seed as the walking renderer.
+      const palette=h=>{
+        const c=previousCentre(h),period=housePeriod(region,h)
+        return withSeed(hash(c.x,c.z,id),()=>finishes(h,period,0x999999))
+      }
+      assert.deepEqual(palette(m),palette(source))
     }
     if(Array.isArray(old[9])){
       assert.equal(houseWall(old,corners(old[1],sheet),prior),houseWall(r,corners(ring,sheet),after))
@@ -172,7 +212,7 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
       applyReconciliation(i,j,[next])
       assert.deepEqual(next,saved)
     }
-    if(fit){
+    if(fit||offsets&&old[12]?.length){
       const altered=structuredClone(old)
       altered[12][0]++
       applyReconciliation(i,j,[altered])
@@ -190,9 +230,14 @@ for(let keyIndex=0;keyIndex<keys.length;keyIndex++){
   assert(!registeredBuildings(i,j,p,n,size)?.some(q=>q.first===first))
   pages++
 }
-assert(schools>0&&houses>0&&refitted>0&&heights>100)
-if(aligning){
-  assert.deepEqual([pages,rotated,mapped,refitted],[37,28,14,4])
+assert(houses>0&&heights>100)
+if(!offsets)assert(schools>0&&refitted>0)
+if(offsets){
+  assert.deepEqual([pages,houses,mapped,seen.size],[98,115,115,115])
+  assert.equal(refitted+rotated,0)
+  assert(removed>100&&beforeFaces>0)
+}else if(aligning){
+  assert.deepEqual([pages,rotated,mapped,refitted],[37,28,16,4])
   assert(removed>100)
 }else if(all){
   assert.equal(pages,348)

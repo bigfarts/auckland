@@ -22,7 +22,8 @@ export function windowRuns(id,period,e,door,garage,street=true,cottage=false,pav
   const terrace=period==='terrace',modern=period==='modern'||terrace
   const parts=clearParts(e.w,door,garage)
   const result=[]
-  const choice=noise(e.cx,e.cz,id+519)
+  const centre=e.seedEdge??e.surveyEdge?.seedEdge??e
+  const choice=noise(centre.cx,centre.cz,id+519)
   // Keep modes consistent across the same room stack. An entrance divides
   // the ground storey into a smaller service side and a larger living bay.
   const offset=door?.t||0
@@ -40,7 +41,7 @@ export function windowRuns(id,period,e,door,garage,street=true,cottage=false,pav
     const windows=[]
     for(let k=0;k<count;k++){
       const lead=large&&k===(offset>0?count-1:0)
-      const seed=noise(e.cx+k,e.cz+segment,id+371)
+      const seed=noise(centre.cx+k,centre.cz+segment,id+371)
       const space=clamp((seed-.5)*.076,-.051,.041)
       const ratio=lead?(villa?.571:bungalow?.841:modern?.786:.773):
         villa?.528:bungalow?.741:modern?.682:.643

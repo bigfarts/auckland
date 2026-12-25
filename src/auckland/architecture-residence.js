@@ -53,6 +53,7 @@ import {joinReturns} from './architecture-dripline.js'
 import {shelter,soffit,wallReturn} from './architecture-overhang.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
 import {coordinatedPaint} from './architecture-home-colour.js'
+import {placement,placementEdge,previousCentre} from './architecture-placement.js'
 import {facadeModel} from './architecture-primary.js'
 import {datedDetails} from './architecture-history.js'
 
@@ -135,7 +136,7 @@ function boot(b,skin,x,z,c,s,w,d){
 function chimney(b,m,lines,skin,p){
   const measured=m.r[13]
   if(!skin.style||p.shed||p.modern&&!measured)return
-  const seed=noise(m.x,m.z,m.id+82)
+  const centre=previousCentre(m),seed=noise(centre.x,centre.z,m.id+82)
   if(!measured&&seed>(p.old?.486:p.brick?.286:.221))return
   // Preserve the original inferred flue position. A newly separated
   // return is not evidence for a second stack or one on the lean-to.
@@ -300,7 +301,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
   if(p.shed||e.w<1.235||storey<1.53)return fitDoor(result,p,high,eaves,detail)
   const old=p.old
   let bay=false
-  const reference=e.surveyEdge??e
+  const reference=e.surveyEdge?.seedEdge??e.seedEdge??e.surveyEdge??e
   const service=noise(reference.cx,reference.cz,p.id+197)
   const front=layout?.front
   const toward=front?e.nz*front.nx-e.nx*front.nz:0
@@ -737,6 +738,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const baseFinish=finishes(m,period,roofColour)
   const source=facadeModel(m)
   const p=datedDetails(source,baseFinish)
+  const origin=placement(m.r)
+  if(origin)for(const e of lines)e.seedEdge=placementEdge(origin,e)
   p.neighbours=layout?.neighbours
   joineryPalette(p)
   const bands=under==null&&bandSurvey(m.r)
@@ -825,7 +828,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const wingFace=wing&&wing.x===e.x&&wing.z===e.z
     const eaves=full&&!inset&&!combined&&(main||wingFace)?
       {e:rim,skin,over:depth,low,high:height,water,header,cuts:pitchStations(rim,skin,header),offset:0}:null
-    const reference=e.surveyEdge??e
+    const reference=e.surveyEdge?.seedEdge??e.seedEdge??e.surveyEdge??e
     const accent=!local?.wall&&!p.mappedWall&&p.modern&&!main&&w>=1.14&&noise(reference.cx,reference.cz,p.id+403)<.413
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(reference.cx,reference.cz,p.id),()=>{
       const l=-w*.5,r=w*.5,bottom=Math.min(level-.209,height-.546)

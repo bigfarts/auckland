@@ -3,6 +3,8 @@
 // supported by measured eaves. The source archive stays immutable.
 import {gunzipSync} from '../../vendor/three/fflate.module.js'
 import {infillPages} from './architecture-infill-data.js'
+import {rememberPlacement} from './architecture-placement.js'
+import {offsetPages} from './architecture-offset-data.js'
 import {alignmentPages} from './architecture-alignment-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {sectionData} from './architecture-section-data.js'
@@ -25,6 +27,9 @@ export function infillPage(i,j){
 export function alignmentPage(i,j){
   return planPage(i+'_'+j,alignmentPages)
 }
+export function offsetPage(i,j){
+  return planPage(i+'_'+j,offsetPages)
+}
 function planPage(key,source){
   const raw=source[key]
   if(!raw)return
@@ -40,9 +45,10 @@ function planPage(key,source){
 
 export function applyInfill(i,j,rows,rebase){
   const page=infillPage(i,j),aligned=alignmentPage(i,j)
-  if(!page&&!aligned)return
+  const offsets=offsetPage(i,j)
+  if(!page&&!aligned&&!offsets)return
   for(const r of rows){
-    const edit=page?.byId.get(r[0])||aligned?.byId.get(r[0])
+    const edit=page?.byId.get(r[0])||aligned?.byId.get(r[0])||offsets?.byId.get(r[0])
     if(!edit||structureStamp(r)!==edit[5])continue
     const [,,,source,path,,refit]=edit
     if(r[10]?.length||r[13]?.length||r[14]?.length||
@@ -52,6 +58,8 @@ export function applyInfill(i,j,rows,rebase){
     // to the replacement origin and may include newly measured ridges.
     const shape=source[12]
     if(r[12]?.length&&(r[12].length!==shape?.length||r[12].some((v,k)=>v!==shape[k])))continue
+    const next=path.slice()
+    if(offsets?.byId.get(r[0])===edit)rememberPlacement(i,j,r,next)
     if(shape){
       r[9]??=''
       r[10]??=[]
@@ -59,7 +67,7 @@ export function applyInfill(i,j,rows,rebase){
       r[12]=refit?refit.slice():shape
       if(!refit)rebase(r,path)
     }
-    r[1]=path.slice()
+    r[1]=next
     const measure=contours.get(r[0])
     if(measure&&structureStamp(r)===measure.prior&&measure.planes.length===r[12]?.length&&
        r[12].every((n,k)=>Math.abs(n-measure.planes[k])<.00001)){

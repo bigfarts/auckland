@@ -1,4 +1,4 @@
-// Replay the two opposing frontages on the actual walk meshes.
+// Replay the surveyed frontages on the actual walk meshes.
 // Coordinates follow each survey's local U,W,H frame in metres.
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
@@ -13,6 +13,12 @@ import {height} from './terrace-rays.mjs'
 
 const {area,world}=district()
 const sides=[
+  {id:-886342454,entry:2.57,bay:6.49,width:4.82,
+    glass:[[-.88,1.2,-1.64,.28,2.34],[-.8,1.14,-.72,4.11,4.98]],
+    under:[[6.42,2.48,3.41],[6.43,5.10,4.05]]},
+  {id:-1106772411,entry:.805,bay:-2.76,width:4.47,post:[.267,.461],
+    glass:[[2.19,4.37,.4,.21,2.52],[2.19,4.37,.4,3.28,5.16],[-3.01,-1.41,2.67,3.88,5.07]],
+    under:[[-2.5,2.39,3.135],[-3.82,5.02,3.84]]},
   {id:-886342453,entry:7.56,bay:11.32,width:5.01,post:[8.28,.16],
     glass:[[1.19,3.69,.22,.88,2.40],[1.19,3.69,.22,3.93,5.23],
       [6.51,7.48,1.13,4.03,5.10],[9.82,10.76,1.13,4.03,5.10]],
@@ -38,13 +44,18 @@ for(const {id,entry,bay,width,post,glass,under} of sides){
   for(const level of [0,1,2]){
     const b=new District(world,m.x-.05,m.z-.05,.1,level,1)
     const f=frontage(b,m)
-    assert(f.slab&&f.garage&&f.door)
+    const garage=f.garage??f.wing?.garage
+    assert(f.slab&&garage&&f.door)
     assert(Math.abs(local(f.door.x,f.door.z)[0]-entry)<.04)
-    assert(Math.abs(local(f.garage.x,f.garage.z)[0]-bay)<.04&&f.garage.w===width)
+    assert(Math.abs(local(garage.x,garage.z)[0]-bay)<.04&&garage.w===width)
     homes(b)
     const {parts,solids}=b.finish()
     const posts=solids.map(([X,Z])=>local(X,Z))
-    assert(posts.some(([u,w])=>Math.hypot(u-post[0],w-post[1])<.02))
+    if(post)assert(posts.some(([u,w])=>Math.hypot(u-post[0],w-post[1])<.02))
+    if(id===-1106772411&&level<2){
+      assert.equal(posts.filter(([u,w])=>w>16&&Math.abs(u)<3.5).length,4)
+      assert(!world.blocked(x+18*s,z-18*c,.42))
+    }
     if(id===-1106772409&&level<2){
       assert.equal(posts.filter(([u,w])=>w>15&&u>5&&u<10).length,4)
       assert(!world.blocked(x+7*c+17*s,z+7*s-17*c,.33))
@@ -71,4 +82,4 @@ for(const {id,entry,bay,width,post,glass,under} of sides){
     }
   }
 }
-console.log('Two opposing facades, three walk levels, seven window groups and four under-eave samples')
+console.log('Four facades, three walk levels, twelve window groups and eight under-eave samples')

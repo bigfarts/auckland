@@ -3,12 +3,25 @@
 // metres along the wall, metres outward and the slab's half-width.
 // See scripts/auckland/laser-approaches.md for measured and inferred parts.
 import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
+import {registeredElevation} from './architecture-band-plan.js'
 import {hasEntry} from './architecture-entrances.js'
 import {entryPositions} from './architecture-threshold.js'
 import {sealDistance} from './road-footprint.js'
 import {trunkInPath} from './vegetation-measured.js'
 
 const plans=new Map([
+  [-1106772411,{
+    stamp:1039920808,road:460290607,lane:2092126189,
+    front:4,door:2.85,garage:[4,-.715,4.47],
+    pad:[2.85,9.09,2.32],crossing:[2.96,8.87,12.34,2.31],post:[5.55,6.81],
+    platform:[590,717,91]
+  }],
+  [-886342454,{
+    stamp:641706327,road:460290607,lane:2092126189,
+    front:2,door:1.45,garage:[4,.054,4.82],
+    pad:[3.02,7.77,2.70],crossing:[2.88,7.52,13.97,1.64],link:[.75,5.21],post:[-.56,7.72],
+    platform:[310,473,95]
+  }],
   [-886342453,{
     stamp:4224198091,road:460290607,lane:2092126189,
     front:4,door:-2.631,garage:[4,1.129,5.01],
@@ -71,8 +84,16 @@ function slab(world,id,e,s,d,end,half,joined){
 export function slabEntry(world,m,lines,f){
   const p=plans.get(m.id)
   if(!p||hasEntry(m)||p.stamp!==structureStamp(m.r)||m.r[6]!==1||!f.door||f.court||f.wing||f.units||
-    f.front!==lines[p.front]||f.near?.road.id!==p.road||laneStamp(f.near.road.r)!==p.lane)return
-  const [index,t,w]=p.garage,e=lines[index],front=f.front
+    f.near?.road.id!==p.road||laneStamp(f.near.road.r)!==p.lane)return
+  const [index,t,w]=p.garage,e=lines[index],front=lines[p.front]
+  if(front!==f.front){
+    // Projecting rooms can hide the door from a longest-wall guess.
+    // Only registered, forward-facing entrances can move off the
+    // provisional garage side. Keep any previously measured opening.
+    const faces=registeredElevation(m.r)?.faces
+    if(!front||e!==f.front||!f.garage?.inferred||!faces?.[p.front]?.door||!faces[index]?.garage||
+      e.nx*front.nx+e.nz*front.nz<.99)return
+  }
   if(!e||Math.abs(t)+w*.5+.21>e.w*.5)return
   const {period,neighbours}=f
   const preferred=opening(front,p.door,f.door.w)

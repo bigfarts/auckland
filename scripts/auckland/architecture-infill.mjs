@@ -9,6 +9,7 @@
 // Copy WORK/architecture-infill-data.js to src/auckland after validation.
 // For the later orientation and placement survey use --align=1 and
 // --refits=WORK/planes.json. See plan-alignment.py for the input gates.
+// For translations with aerial controls use --offset=1 as in offset-survey.md.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
@@ -19,8 +20,8 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 const args=Object.fromEntries(process.argv.slice(2).map(v=>v.replace(/^--/,'').split('=')))
 assert(args.baseline&&args.work,'Specify --baseline=APP and --work=WORK')
 const baseline=resolve(args.baseline),work=resolve(args.work)
-const aligning=args.align==='1'
-const kind=aligning?'alignment':'infill'
+const offsets=args.offset==='1',aligning=offsets||args.align==='1'
+const kind=offsets?'offset':aligning?'alignment':'infill'
 const tmp=join(work,'reg')
 const read=file=>JSON.parse(readFileSync(file,'utf8'))
 const source=name=>import(pathToFileURL(join(baseline,'src',name+'.js')).href)
@@ -47,7 +48,22 @@ const {structureStamp}=await source('auckland/architecture-plan-stamp')
 const {hasEntry}=aligning?await source('auckland/architecture-entrances'):{}
 const {solarPage}=aligning?await source('auckland/architecture-solar'):{}
 const {surveyedEaves}=aligning?await source('auckland/architecture-eaves'):{}
-const {infillPage}=aligning?await source('auckland/architecture-infill'):{}
+// Don't displace an opening, a paired neighbour or a surveyed return.
+const locked=new Set()
+if(offsets){
+  for(const [,id] of read(join(tmp,'reg-report.json')).overrides)locked.add(id)
+  for(const name of ['garden-data','unserved-data','driveway-data','entry-bays','lane-apron-data','garage-data']){
+    const {default:rows}=await source('auckland/architecture-'+name)
+    for(const [id,q] of rows){
+      locked.add(id)
+      if(name==='unserved-data'&&q.length>1)locked.add(q[1])
+    }
+  }
+  const {observedFaces}=await source('auckland/architecture-band-plan')
+  for(const [id] of observedFaces)locked.add(id)
+}
+const {bandSurvey,surveyedProjection}=offsets?await source('auckland/architecture-band-plan'):{}
+const {infillPage,alignmentPage}=aligning?await source('auckland/architecture-infill'):{}
 const {retiredPlans}=aligning?await source('auckland/architecture-overlap-data'):{}
 
 const fits=read(args.refits||new URL('./infill-refits.json',import.meta.url))
@@ -107,7 +123,21 @@ for(const [key,v] of Object.entries(registeredPages)){
         infillPage(i,j)?.byId.has(id)||retiredPlans[key]?.some(q=>q[0]===id||q[3]===id)){
         skip('measured feature');continue
       }
-      assert(id<0&&p.length===path.length&&p.every(Number.isInteger))
+      if(offsets){
+        if([2,3,4,6,7,8].some(k=>r[k]!==old.get(id)[k])){
+          skip('updated heights or type');continue
+        }
+        if(locked.has(id)||alignmentPage(i,j)?.byId.has(id)||bandSurvey(r)||surveyedProjection(r)){
+          skip('overlapping survey');continue
+        }
+        if(path.some((v,k)=>!(k%2)&&Math.hypot(v-path[(k+2)%path.length],path[k+1]-path[(k+3)%path.length])<=2.5)){
+          skip('short return');continue
+        }
+        assert([1,2].includes(r[6])&&moved)
+        const distance=Math.hypot(p[0]-path[0],p[1]-path[1])
+        assert(distance>=6&&distance<=21.65)
+      }else assert(id<0)
+      assert(p.length===path.length&&p.every(Number.isInteger))
       if(moved){
         // Never reshape a mapped ring or weaken an existing shared wall.
         assert(p.every((v,k)=>v-path[k]===p[k%2]-path[k%2]))
@@ -128,7 +158,7 @@ for(const [key,v] of Object.entries(registeredPages)){
       shape=fit.after
       fitted.push([id,r[12],shape])
     }
-    colour(s,old.get(id),r,p,shape||r[12])
+    colour(s,old.get(id),r,offsets?path:p,shape||r[12])
     // Keep the registration prefix identical to normal historical rows.
     // Remaining columns hold the replacement contour and optional planes.
     result.push(shape?[first,count,digest,r,p,stamp,shape]:[first,count,digest,r,p,stamp])

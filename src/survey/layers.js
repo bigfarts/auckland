@@ -7,7 +7,7 @@ export const layers={
     mixed:['Mixed readings',...apricot],low:['Little height',...rose],sparse:['Too few readings',...ash]
   }},
   outline:{title:'LINZ outlines',key:e=>e.agreement,items:{
-    close:['Close match',...mint],different:['Shape differs',...apricot],
+    close:['Close match',...mint],different:['Outline differs',...apricot],
     invalid:['Invalid outline',...rose],unknown:['No comparison',...ash]
   }},
   roof:{title:'Roof geometry',key:e=>e.roof,items:{

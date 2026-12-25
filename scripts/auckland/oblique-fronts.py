@@ -1,4 +1,4 @@
-"""Fit two oblique photos to surveyed control points. No images or textures are required.
+"""Fit oblique photos to surveyed control points. No images or textures are required.
 
 Run python3 scripts/auckland/oblique-fronts.py [observations.json].
 Measurements are local to each site's laser registration. U is along the
@@ -37,8 +37,31 @@ def calibrate(spec):
     return lambda p: project(result.x, p[None, :])[0] / scale
 
 
+def on_walls(site, camera):
+    # With one view the depth cannot be recovered. Use only independently
+    # constrained wall planes, checking spans against the recorded frames.
+    assert len(site["sources"][0]["controls"]) >= 8
+    for name, (axis, plane, pixels, widths) in site["planes"].items():
+        assert axis in (0, 1) and len(pixels) == 2 * len(widths)
+        assert any(abs(wall[axis] - plane) < .01 for wall in site["walls"]) or any(
+            abs(joint[2+axis] - plane) < .01 for joint in site["joints"])
+        uv = []
+        for target in pixels:
+            def loss(q):
+                return camera(np.insert(q, axis, plane)) - target
+
+            result = least_squares(loss, [1., 2.4])
+            assert result.success and np.linalg.norm(result.fun) < .01
+            uv.append(result.x)
+        print(name, ("W" if axis == 0 else "U"), "H", np.round(uv, 2).tolist())
+        for (a, _), (b, _), width in zip(uv[::2], uv[1::2], widths):
+            assert abs(b - a - width) < .18
+
+
 def register(site):
     cameras = [calibrate(v) for v in site["sources"]]
+    if len(cameras) == 1:
+        return on_walls(site, cameras[0])
     assert len(cameras) >= 2
     scales = np.asarray([v["scale"] for v in site["sources"]])[:, None]
     residuals = []

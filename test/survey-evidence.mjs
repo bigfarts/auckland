@@ -27,7 +27,7 @@ function count(category,label){
   group[label]=(group[label]||0)+1
 }
 let packet,cache
-const observed=new Map([[3728302,1],[-156254832326,9],[-156254765136,6],[-886342452,6],[-886342453,7],[-1106772409,3],[3977988,4],[3967222,6],[4032728,2],[4075709,3],[4075724,6]])
+const observed=new Map([[3728302,1],[-156254832326,9],[-156254765136,6],[-886342452,6],[-886342453,7],[-1106772409,3],[-886342454,2],[-1106772411,3],[3977988,4],[3967222,6],[4032728,2],[4075709,3],[4075724,6]])
 const references=new Set(photographs.map(q=>q[0]))
 assert.equal(references.size,photographs.length)
 for(const {id,pages} of additionalWalls)if(pages)references.add(id)
@@ -80,6 +80,7 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
       if(record.pages){
         assert.ok(record.pages.length)
         assert.equal(new Set(record.pages.map(q=>q[1])).size,record.pages.length)
+        if(q.id===-1106772411)assert(record.single)
         if(q.id===-1106772409){
           assert.deepEqual(record.lines.at(-1),[-4225.297,-27705.38,-4227.045,-27708.777])
           const [x,z,u,v]=record.glass.at(-1)

@@ -177,13 +177,15 @@ try{
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       for(const [id,where,street,pattern] of [
         [-886342453,'-4190,-27715','13',/5 walls · 7 windows/],
-        [-1106772409,'-4232,-27707','16',/4 walls · 3 windows/]
+        [-1106772409,'-4232,-27707','16',/4 walls · 3 windows/],
+        [-1106772411,'-4226,-27690','18',/3 walls · 3 windows/]
       ]){
         views.search='here='+where+'&id='+id+'&layer=street&scale=12'
         await page.goto(views.href)
         await ready()
         await record.locator('.source-photos').waitFor({state:'attached'})
         assert.match(await record.textContent(),pattern)
+        if(street==='18')assert.match(await record.textContent(),/partly hidden/)
         assert.doesNotMatch(await record.textContent(),/neighbouring listing/)
         assert.equal(await photos.count(),1)
         assert(new URL(await photos.first().getAttribute('href')).pathname.includes('/'+street+'-couldrey-crescent/'))
@@ -192,6 +194,22 @@ try{
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       }
       assert(!assets.some(t=>hosts.includes(new URL(t).hostname)))
+      views.search='here=-4195,-27732&id=-886342454&layer=street&scale=11'
+      await page.goto(views.href)
+      await ready()
+      await record.locator('.source-photos').waitFor({state:'attached'})
+      assert.match(await record.textContent(),/2 walls · 2 windows/)
+      assert.match(await record.textContent(),/neighbouring listing/)
+      assert.equal(await photos.count(),2)
+      views.search='here=3518.53,-58617.4&id=3859444&layer=outline&scale=12'
+      await page.goto(views.href)
+      await ready()
+      assert.match(await record.textContent(),/160 cm west · 30 cm north/)
+      assert.match(await record.textContent(),/dashed line/)
+      assert.doesNotMatch(await record.textContent(),/differ in shape/)
+      if(phone)await page.locator('#expand').tap()
+      await capture(phone?'translated-phone':'translated')
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       assert.deepEqual(errors,[])
     }catch(e){
       console.error(errors,await page.locator('#summary').textContent().catch(()=>''));await capture('failed')

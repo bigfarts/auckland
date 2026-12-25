@@ -1,6 +1,6 @@
 # Red Beach roof sections
 
-These profiles use the same [translated outlines and laser tiles](alignment-returns.md) as the [driveway checks](laser-approaches.md). The [angled photo registration](oblique-fronts.md) adds measured elevations on the first and last two buildings. See [Couldrey Crescent](couldrey-elevations.md) for the two later registrations. Each roof is a set of surveyed slopes in metres. U follows the selected outer edge in the normalised outline, W goes inward, and heights are relative to the archived building datum. First take the lower of the competing planes within each rectangular section. Where multiple sections overlap, keep their upper envelope. Side junctions close the steps between storeys.
+These profiles use the same [translated outlines and laser tiles](alignment-returns.md) as the [driveway checks](laser-approaches.md). The [angled photo registration](oblique-fronts.md) adds measured elevations on five buildings. See [Couldrey Crescent](couldrey-elevations.md) and [two neighbouring houses](couldrey-neighbours.md) for their calibration and limitations. Each roof is a set of surveyed slopes in metres. U follows the selected outer edge in the normalised outline, W goes inward, and heights are relative to the archived building datum. First take the lower of the competing planes within each rectangular section. Where multiple sections overlap, keep their upper envelope. Side junctions close the steps between storeys.
 
 | OSM way | Basis edge | Datum | Shape supported by 2024 elevations and 2024–25 imagery |
 |---|---|---|---|
@@ -9,6 +9,8 @@ These profiles use the same [translated outlines and laser tiles](alignment-retu
 | [1106771052](https://www.openstreetmap.org/way/1106771052) | 1 | 14.1 m | A shallow single plane falls 8.7 cm per metre along U, with a separate lower side cover at about 2.68 m. |
 | [886342453](https://www.openstreetmap.org/way/886342453) | 2 | 12.4 m | Central intersecting gables, a hip over the garage, a small hip at the entrance and a separate low rear return. |
 | [1106772409](https://www.openstreetmap.org/way/1106772409) | 4 | 12.2 m | Two adjacent upper sheets with the same fall. The garage and rear projection sit under independent lower slopes. |
+| [886342454](https://www.openstreetmap.org/way/886342454) | 2 | 12.1 m | A main hip with an offset high return above the entrance. The low left wing, entry roof and right garage have separate eaves. |
+| [1106772411](https://www.openstreetmap.org/way/1106772411) | 8 | 13.0 m | A street gable intersects the hipped upper volume over a lower garage. The rear patio canopy sits outside the occupied outline. |
 
 Initial plane groups came from repeated three-point fits to classified building returns, checked against the aerial ridges. Robust least squares then refined the slopes. Group boundaries were chosen from changes in measured elevation and orientation. A spatial holdout of about one in five 70 cm squares of first returns checks the final fit. Using the same acquisition to select the sections makes this a consistency test. Vertical wall hits, eave overhang and sharp changes between levels can still produce large individual residuals, particularly at the first house. Retaining the mapped ground rings also means that two short rear returns over partly open ground at Onekura and Kuparu are approximate.
 
@@ -18,7 +20,7 @@ Data © Regional Software Holdings Ltd, Auckland Council and Toitū Te Whenua La
 
 The [control file](roof-sections.json) includes fitted rectangles and plane estimates, normalised wall coordinates, the section indices reaching each edge and directed joints. Joint coordinates run so that the normal `(dw, -du)` points toward the lower cover. The angled survey can update a continuous wall and its garage and entry coordinates. Changes in eave height affect only the wall above that course. The method clips away hidden pitches, splits shared edges before skyline quantisation and carries the same exposed slopes through to the roof heights used to fit openings. A change to the source outline, ground level, roof, type or storey count invalidates the section record.
 
-The regular tiling on two Couldrey roofs and the long ridges on the other three roofs suggest tile and sheet respectively. These materials and the visible colours remain interpretations. Doors and windows outside the photographed walls remain estimates. The lower slab and threshold locations use the separate [driveway survey](laser-approaches.md).
+The regular tiling on three Couldrey roofs and the long ridges on four other roofs suggest tile and sheet respectively. These materials and the visible colours remain interpretations. Doors and windows outside the photographed walls remain estimates. The lower slab and threshold locations use the separate [driveway survey](laser-approaches.md).
 
 ## Reproduction
 
@@ -36,7 +38,7 @@ node test/couldrey-elevations.mjs
 node test/architecture-infill.mjs --alignment
 ```
 
-Pass an optional project root with the source from commit `33d3d070` after the checks file to replay the earlier geometry. The original three profiles gave these absolute height errors across 808 reserved first returns. The later pair has a [separate comparison](couldrey-elevations.md).
+Pass an optional project root with the source from commit `33d3d070` after the checks file to replay the earlier geometry. The original three profiles gave these absolute height errors across 808 reserved first returns. The later houses have separate comparisons for [13 and 16](couldrey-elevations.md) and [11 and 18](couldrey-neighbours.md).
 
 | Model | Median | Mean | 95th percentile | Within 15 cm |
 |---|---:|---:|---:|---:|

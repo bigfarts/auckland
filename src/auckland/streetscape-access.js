@@ -17,6 +17,7 @@ export {vehicleAccess,usableRoad,vergeDepth,footwaySides,footwayOffset,vergeLane
 import {edenAccess,edenFronts} from './streetscape-eden.js'
 import {albanCourt} from './streetscape-alban.js'
 import {displayCourt} from './streetscape-display-court.js'
+import {placement} from './architecture-placement.js'
 import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {crossingObservation,reading} from './streetscape-vehicle-survey.js'
@@ -796,6 +797,19 @@ function frontageAt(b,m,f,unit,lane=false){
   const lot=m.r[6]===9||edenFronts.has(m.id)?null:lotFront(world,x,z,tx,tz,nx,nz,path,depth,guess)
   const rim=lot?.d??guess
   const edge={m,f,unit,shared,road,x,z,tx,tz,nx,nz,path,rim,lot,depth,paths:[]}
+  // Reconstruct only the old random seed for an unsurveyed boundary.
+  // Actual walls, ground, openings and parcel checks stay at the new site.
+  const origin=placement(m.r)
+  if(origin&&!past&&!unit&&front.seedEdge){
+    const u=front.seedEdge
+    const offset=(u.cx-ax)*tx+(u.cz-az)*tz
+    const span=Math.abs((u.cx-ax)*tz-(u.cz-az)*tx)-half
+    const px=ax+tx*offset+nx*half,pz=az+tz*offset+nz*half
+    const width=shared?0:vergeDepth(world,px,pz,road,sign)
+    const nominal=width?width+1.24:clamp(span*.287,1.32,4.84)
+    const station=lotFront(world,px,pz,tx,tz,nx,nz,width,span,nominal)?.d??nominal
+    edge.seedPoint={x:px+nx*station,z:pz+nz*station}
+  }
   if(unit?.steps?.court?.gate)return gateAccess(edge)
   if(unit?.steps?.veranda?.grass){
     // Preserve a path through the grass without adding a paved strip,
