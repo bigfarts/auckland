@@ -75,6 +75,75 @@ function daylight(b,q,width,depth,seed){
   }
 }
 
+// Photo-identified closed housings. The folded lid is the widest part,
+// inside the registered plan, with an inset body and no fan graphics.
+function closedHousing(b,q,w,d,y,seed){
+  const close=b.level===0
+  const shell=(inset,h,foot=false)=>{
+    const u=w-inset,v=d-inset
+    const at=(x,z)=>foot?q.surface(x,z,h):q.point(x,h,z)
+    return [at(-u,v),at(u,v),at(u,-v),at(-u,-v)]
+  }
+  const light=.89+(seed%13)*.009
+  const patina=[light*.94,light,light*.93,light*.89]
+  function fold(a,c,material,tint,low,high){
+    for(let k=0;k<4;k++){
+      const j=(k+1)%4,p=patina[k],s=patina[j]
+      b.face(material,tint,a[k],a[j],c[j],c[k],null,[low*p,low*s,high*s,high*p])
+    }
+  }
+
+  // Form the plinth over the supporting plane only on a gentle fall.
+  // On a fold, continue the casing into the roof below the low corner.
+  let foot
+  if(q.curve<.042){
+    const seat=q.curve+.006
+    const turn=shell(.026,seat+.021,true)
+    foot=shell(.061,seat+.053,true)
+    if(close)fold(shell(.004,seat,true),turn,'paint',0x575d5b,.44,.87)
+    fold(close?turn:shell(.004,seat,true),foot,'paint',0x808782,.87,.24)
+  }else foot=shell(.061,q.a-.086)
+
+  const course=shell(.061,y-.103)
+  const lip=shell(.047,y-.067)
+  const hem=shell(0,y-.056)
+  const cap=shell(close?.014:0,close?y-.004:y)
+  if(close){
+    // Return each corner over the next face. A rolled seam catches
+    // light alongside a few millimetres of shadow at the break.
+    for(let k=0;k<4;k++){
+      const j=(k+1)%4
+      const dx=course[j][0]-course[k][0],dz=course[j][2]-course[k][2]
+      const length=Math.hypot(dx,dz)
+      const along=(ring,distance,out)=>ring[k].map((a,i)=>a+(ring[j][i]-a)*distance/length+
+        (i===0?-dz:i===2?dx:0)*out/length)
+      const left=along(foot,.029,.003),leftTop=along(course,.029,.003)
+      const right=along(foot,.038,0),rightTop=along(course,.038,0)
+      b.face('metal',0xaeb4b3,foot[k],left,leftTop,course[k],null,[.33,.52,.96,.81])
+      b.face('paint',0x646b69,left,right,rightTop,leftTop,null,[.26,.39,.88,.71])
+      b.face('paint',0x606663,course[k],leftTop,rightTop)
+      b.face('paint',0x606663,right,left,foot[k])
+      b.face('paint',0x9da6a4,right,foot[j],course[j],rightTop,null,
+        [.44,.31,patina[j]*.92,patina[k]*.76])
+    }
+  }else fold(foot,course,'paint',0xa3aba9,.36,.92)
+  fold(course,lip,'paint',0x6f7774,.86,.37)
+  fold(lip,hem,'paint',0x3f484a,.47,.63)
+  if(close){
+    const edge=shell(0,y-.013)
+    fold(hem,edge,'metal',0xa8afae,.77,.96)
+    fold(edge,cap,'metal',0xbac1be,.96,1)
+    const centre=q.point(0,y,0)
+    for(let k=0;k<4;k++){
+      const j=(k+1)%4
+      b.face('metal',0xc4c9c4,cap[k],cap[j],centre,null,null,[patina[k]*.83,patina[j]*.83,1])
+    }
+  }else{
+    fold(hem,cap,'metal',0xa8afae,.77,.96)
+    b.face('metal',0xc7cbc7,...cap,null,patina)
+  }
+}
+
 function cabinet(b,q,width,depth,height,seed,sealed=false){
   const far=b.level===3
   if(far&&width*depth<7.7&&height<2.24)return
@@ -85,6 +154,7 @@ function cabinet(b,q,width,depth,height,seed,sealed=false){
   const lid=sealed?0xc9cecc:aluminium[(seed>>>9)%5]
   const wall=width*depth>62&&height>1.94
   const y=Math.max(q.b+.285,q.center+height)
+  if(sealed&&b.level<2)return closedHousing(b,q,w,d,y,seed)
   const l=q.a-.171
   const boundary=(a,b,y)=>[at(-a,y,b),at(a,y,b),at(a,y,-b),at(-a,y,-b)]
   const bottom=boundary(w,d,l),top=boundary(w,d,y)
@@ -102,19 +172,6 @@ function cabinet(b,q,width,depth,height,seed,sealed=false){
   }
   if(far){
     b.face('paint',wall?lid:0x687072,...top)
-    return
-  }
-  if(sealed&&b.level<2){
-    // Closed lids have a turned-down seam with a dark gap below it.
-    const seat=boundary(w+.012,d+.012,y-.092)
-    const edge=boundary(w+.029,d+.029,y-.073)
-    const cap=boundary(w+.029,d+.029,y+.019)
-    b.face('metal',lid,...cap)
-    for(let k=0;k<4;k++){
-      const j=(k+1)%4
-      b.face('paint',0x505456,seat[k],seat[j],edge[j],edge[k])
-      b.face('metal',lid,edge[k],edge[j],cap[j],cap[k])
-    }
     return
   }
   const fans=!sealed&&!wall&&(seed%7!==1||height<1.95)

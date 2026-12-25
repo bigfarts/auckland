@@ -183,8 +183,9 @@ function cladding(b,e,low,top,p,sel,foot){
     for(let i=low+.89;i<top-.42;i+=2.16)b.box(x,i,.11,.162,.049,.126,smoke)
   }
 }
-// Also used when testing clearances against mapped equipment on sheds.
-// Keep the same locations whether or not a photovoltaic survey is loaded.
+// Historical keep-outs for the photovoltaic survey and its reproducibility
+// checks. Neither the regular pitch nor the centreline implies a real unit.
+// Only draw roof plant supported by the records in architecture-rooftop.
 export function workshopVents(m,skin,seed,place){
   if(m.r[10]?.length||m.r[13]?.some((v,i)=>i>0&&i%5===0&&v>0))return
   if(skin.folded||skin.style===4||skin.peak-skin.wall>6.215)return
@@ -200,22 +201,6 @@ export function workshopVents(m,skin,seed,place){
     const x=t*c-v*s,z=t*s+v*c
     if(inside(x,z))place(x,z,Math.atan2(-s,c),seed%3===1)
   }
-}
-function vents(b,m,skin,p){
-  if(b.level===2)return
-  workshopVents(m,skin,p.seed,(x,z,yaw,cabinet)=>{
-    b.at(x,skin(x,z),z,yaw,()=>{
-      if(cabinet){
-        b.box(0,.139,0,1.416,.514,1.711,shade(p.metal,.834))
-        b.box(0,.462,0,1.014,.414,1.084,zinc,'batten')
-        b.box(0,.721,0,1.205,.138,1.169,p.metal)
-      }else{
-        b.pipe([0,-.243,0],[0,.459,0],.207,zinc,'paint',.188,8)
-        b.pipe([0,.446,0],[0,.762,0],.321,p.metal,'paint',.284,8)
-        b.pipe([0,.741,0],[0,.906,0],.323,zinc,'paint',.081,8)
-      }
-    })
-  })
 }
 function signList(b,m){
   const names=customers(b,m).filter(q=>q.name&&q.name.length<=52).map(q=>q.name)
@@ -411,6 +396,5 @@ export function workshop(b,m,lines,base,skin,p){
     })
     fascia(b,e,y,skin,finish.cladding,finish.metal,true,!skin.style,'batten',.281)
   }
-  vents(b,m,skin,finish)
   return true
 }
