@@ -359,6 +359,15 @@ def resolve(site, source, index, controls, laser=None):
         learn = inner & (bucket < 4)
         checked = inner & (bucket == 4)
         fid = site["id"] - slot * 1_000_000_000_000
+        if "pulseHips" in site:
+            from survey_returns import solve
+            assert len(shapes) == kind == 1 and levels in (1, 2) and valid.all()
+            bottom, wall, peak, pitch, split, controls[fid], visible = solve(
+                site, poly, xy, dem, h, inner, rotation(site["angle"]), laser or source / "laser")
+            swatch = tint(site, xy[visible] + (h - dem)[visible, None] * site["lean"])
+            ring = np.rint(np.array(poly.exterior.coords[:-1]) * 10).astype(int).ravel().tolist()
+            result.append([fid, ring, bottom, wall, peak, swatch, kind, levels, 1, "", [], [], pitch, [], [], split])
+            continue
         if "lowerWing" in site:
             from survey_wing import solve
             assert len(shapes) == kind == 1 and levels == 2 and valid.all()

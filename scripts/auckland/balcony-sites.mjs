@@ -7,7 +7,7 @@ import {hasEntry} from '../../src/auckland/architecture-entrances.js'
 import {measuredSides} from '../../src/auckland/architecture-street-cladding.js'
 import {district} from '../../test/district.mjs'
 import {District} from '../../src/auckland/batch.js'
-import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
+import {balconyStamp} from '../../src/auckland/architecture-balcony-survey.js'
 import {residence} from '../../src/auckland/architecture-residence.js'
 import {previousCentre} from '../../src/auckland/architecture-placement.js'
 import {corners,edges} from '../../src/auckland/roofs.js'
@@ -43,16 +43,19 @@ for(const [index,key] of keys.entries()){
   if(cover&&!cover.length)continue
   const s=get(key),plots=[]
   for(const r of s.b){
-    if((r[6]!==1&&r[6]!==2)||r[3]<39||r[3]>113||r[7]>3||r[11]?.length||bandSurvey(r)||!dwelling(r))continue
-    plots.push(r)
+    if((r[6]!==1&&r[6]!==2)||r[3]<39||r[3]>113||r[7]>3||r[11]?.length||!dwelling(r))continue
+    const group=bandSurvey(r)
+    if(!group||group.stepped)plots.push([r,group])
   }
   if(!plots.length)continue
   area(s.x+600,s.z+600,799)
   const spans=[]
-  for(const r of plots){
+  for(const [r,group] of plots){
     const id=r[0],m={id,r,s,...pathBounds(r[1],.1,s.x,s.z)}
     if(cover&&(hasEntry(m)||measuredSides(m)||
       !cover.some(([a,b,c,d])=>a<m.c&&b<m.d&&c>m.a&&d>m.b)))continue
+    const stamp=balconyStamp(m,group??null)
+    if(stamp==null)continue
     const outline=corners(r[1],s),lines=edges(outline)
     count++
     if(!lines.some(e=>e.w>3.657))continue
@@ -61,7 +64,7 @@ for(const [index,key] of keys.entries()){
     b.list=[]
     withSeed(hash(centre.x,centre.z,id),()=>residence(b,m,outline,lines,r[2]*.1,null,col))
     sampled++
-    if(b.list.length)spans.push([id,structureStamp(r),r[2],r[3],r[4],r[6],r[7],b.list])
+    if(b.list.length)spans.push([id,stamp,r[2],r[3],r[4],r[6],r[7],b.list])
   }
   if(spans.length)console.log(JSON.stringify([key,spans]))
   sent+=spans.length

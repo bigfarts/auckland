@@ -1,4 +1,4 @@
-// node test/roof-facets.mjs [--all] [--cells]
+// node test/roof-facets.mjs [--all] [--cells | --paired]
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
 import {archived} from '../scripts/auckland/roof-halls-mesh.mjs'
@@ -7,7 +7,8 @@ import {applyFacets} from '../src/auckland/architecture-facet-plan.js'
 import {facetPages} from '../src/auckland/architecture-facet-data.js'
 import {facetTag,shallowFacets} from '../src/auckland/architecture-facet-planes.js'
 import {cellFaces} from '../src/auckland/architecture-cell-facets-data.js'
-import {readCellFaces,cellFacetPage} from '../src/auckland/architecture-cell-facets.js'
+import {pairedFaces} from '../src/auckland/architecture-paired-data.js'
+import {readCellFaces,cellFacetPage,pairedFacetPage} from '../src/auckland/architecture-cell-facets.js'
 import {encodeFaces} from '../scripts/auckland/roof-cell-table.mjs'
 import {pitchStamp} from '../src/auckland/architecture-hips.js'
 import {corners,edges,openingHeight,eaveDrop} from '../src/auckland/roofs.js'
@@ -30,10 +31,11 @@ for(const [dx,dz] of [[0,0],[-23147.2,15103.6]]){
 
 const {get}=district(),all=process.argv.includes('--all')
 const ids=new Set()
-const cells=process.argv.includes('--cells')
-const table=cells?cellFaces:facetPages
+const paired=process.argv.includes('--paired')
+const cells=paired||process.argv.includes('--cells')
+const table=paired?pairedFaces:cells?cellFaces:facetPages
 const direct=new Set(Object.values(facetPages).flatMap(p=>p.slice(2).map(q=>q[3][0])))
-const subset=cells?['3_5','10_5','0_3','-1_3']:['18_22','11_12','-10_3','2_-5','6_10']
+const subset=paired?['-2_-6','1_8','9_31','9_10']:cells?['3_5','10_5','0_3','-1_3']:['18_22','11_12','-10_3','2_-5','6_10']
 if(cells){
   assert.equal(cellFacetPage(900,900),undefined)
   assert.throws(()=>readCellFaces('gA=='),/Truncated/)
@@ -43,7 +45,7 @@ let planes=0,probes=0,fixtures=0
 for(const [key,record] of Object.entries(table)){
   const [i,j]=key.split('_').map(Number)
   if(!all&&!subset.includes(key))continue
-  const page=cells?cellFacetPage(i,j):record
+  const page=paired?pairedFacetPage(i,j):cells?cellFacetPage(i,j):record
   if(cells)assert.equal(encodeFaces(page),record)
   delete table[key]
   const s=get(key)
@@ -84,6 +86,12 @@ for(const [key,record] of Object.entries(table)){
     assert.equal(data[0],facetTag)
     assert(data.every(Number.isSafeInteger))
     assert(data[2]>=1&&data[2]<=15)
+    if(paired){
+      assert(data[2]<=2&&[1,2].includes(r[6]))
+      assert.equal(r[1].length,8)
+      assert(r[7]>=1&&r[7]<=3)
+      assert.deepEqual(data.slice(3+3*data[2]),[(1<<data[2])-1])
+    }
     planes+=data[2]
     const masks=data.slice(3+3*data[2])
     assert(masks.length>0&&masks.length<=8)
@@ -107,7 +115,14 @@ for(const [key,record] of Object.entries(table)){
   stale[a+Math.floor(b/2)]^=1
   assert(!previous(i,j,stale,n,size).some(q=>q.r?.[0]===r[0]&&q.r[12]?.[0]===facetTag))
 }
-if(cells){
+if(paired){
+  assert(ids.has(3886358)&&ids.has(4050971))
+  if(all){
+    assert.equal(ids.size,2152)
+    assert.equal(planes,3865)
+    assert.equal(fixtures,0)
+  }
+}else if(cells){
   assert(ids.has(3915117)&&ids.has(3946766))
   if(all){
     assert.equal(ids.size,3595)

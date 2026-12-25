@@ -1,7 +1,8 @@
-// Auckland 2024 BB32 1221. The grain bins are closed to grade. The
+// Auckland 2024 BB32 1221 and 1530. The grain bins are closed to grade. The
 // beams crossing their centres belong to a separate transfer gallery.
-// Heights are NZVD2016. See scripts/auckland/grain-bins.md.
+// Heights are NZVD2016. See scripts/auckland/grain-bins.md and feedmill.md.
 import {frame} from './architecture-frame.js'
+import {feedmill} from './architecture-feedmill-plan.js'
 import {tankBody} from './architecture-tanks.js'
 
 const steel=0x89959b,pale=0xb9c4c6,dark=0x657078
@@ -33,27 +34,63 @@ function trestle(f,b,l,r,a,d){
   f.box((l+r)*.5,47.96,(a+d)*.5,r-l+.35,.23,d-a+.35,dark,steel,true)
 }
 
-function gallery(f,a,c,off,top){
+function gallery(f,a,c,off,top,deck=48.22){
   const dx=c[0]-a[0],dz=c[1]-a[1],len=Math.hypot(dx,dz)
   const point=(k,y,u)=>[a[0]+k*dx+u*dz/len,y,a[1]+k*dz-u*dx/len]
   const run=(y,v,w,col,d=w)=>f.line(point(0,y,v),point(1,y,v),w,col,d)
-  run(48.22,0,.23,dark,1.98)
+  run(deck,0,.23,dark,1.98)
   run(top-.24,off,.48,pale,.76)
   const steps=Math.ceil(len/1.58)
   for(const side of [-.94,.94]){
-    run(47.89,side,.22,steel,.15)
+    run(deck-.33,side,.22,steel,.15)
     if(f.far)continue
-    run(49.34,side,.057,steel)
-    if(!f.coarse)run(48.83,side,.046,steel)
+    run(deck+1.12,side,.057,steel)
+    if(!f.coarse)run(deck+.61,side,.046,steel)
     for(let k=0;k<=steps;k++){
       const t=k/steps
-      f.line(point(t,48.19,side),point(t,49.35,side),.065,steel)
+      f.line(point(t,deck-.03,side),point(t,deck+1.13,side),.065,steel)
       if(!f.coarse&&k<steps){
-        f.line(point(t,k%2?48.22:47.86,side),point(t+1/steps,k%2?47.86:48.22,side),.065,dark)
+        f.line(point(t,k%2?deck:deck-.36,side),point(t+1/steps,k%2?deck-.36:deck,side),.065,dark)
       }
     }
   }
-  for(let k=0;k<=steps;k+=2)f.line(point(k/steps,48.28,off),point(k/steps,top-.36,off),.129,steel)
+  for(let k=0;k<=steps;k+=2)f.line(point(k/steps,deck+.06,off),point(k/steps,top-.36,off),.129,steel)
+}
+
+function feedTransfer(b){
+  const axes=[...feedmill.origin,feedmill.angle],f=frame(b,axes,0)
+  const deck=38.17
+  gallery(f,[-21.83,-15.43],[25.51,-15.43],-.41,39.02,deck)
+  gallery(f,[-10.31,-15.51],[-10.32,26.34],.44,39.93,deck)
+  gallery(f,[-17.95,26.2],[11.12,26.2],.36,40.29,deck)
+  for(const [x,z] of [[13.4,-15.38],[-10.11,-15.38],[-10.15,8.13]]){
+    f.box(x,37.4,z,1.35,.74,1.44,steel,pale,true)
+  }
+  for(const x of [-11.43,.66])f.box(x,33.18,26.14,.61,4.88,.61,steel,pale,true)
+  f.box(-10.22,38.29,-15.39,1.92,1.85,2.34,steel,pale)
+  f.box(-10.37,38.29,26.16,2.4,2.31,3.25,steel,pale)
+  // Three narrow support frames either side of the smaller bins.
+  for(const x of [-17.74,-5.39,7.13]){
+    const a=22.89,d=29.39
+    for(const z of [a,d]){
+      f.box(x,10.96,z,.185,27.24,.185,steel)
+      if(f.far)continue
+      f.box(x,11,z,.39,1.45,.39,0xadaea6)
+      b.at(axes[0],0,axes[1],-axes[2],()=>b.hit(x,z,.39,.39))
+    }
+    f.box(x,37.8,(a+d)/2,.38,.29,d-a+.28,dark,steel,true)
+    if(f.far)continue
+    for(let i=0;i<5;i++){
+      const y=13.8+4.8*i
+      f.line([x,y,a],[x,y,d],.13,steel)
+      f.line([x,y,i%2?a:d],[x,y+4.8,i%2?d:a],.113,dark)
+    }
+  }
+  if(f.coarse)return
+  for(const z of [24.03,28.25]){
+    f.line([-17.89,38.11,z],[10.12,38.11,z],.16,pale)
+    for(const x of [-17.74,-5.39,7.13])f.line([x,38.11,z],[x,38.11,26.14],.146,steel)
+  }
 }
 
 function transfer(b){
@@ -92,6 +129,7 @@ export function grainBin(b,p,id){
   const stays=p.r>6?45:20
   tankBody(b,p,null,stays)
   if(id===4079972)transfer(b)
+  if(id===-1348139784)feedTransfer(b)
   const {x,z,r,lip,peak,base}=p
   const f=frame(b,[x,z,0],0)
   if(f.coarse)return true

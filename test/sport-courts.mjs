@@ -6,6 +6,7 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import pages from '../src/auckland/streetscape-court-survey.js'
 import {courts,courtAt,courtPosition,crossesCourt,playingSize,TENNIS,BASKET,NETBALL,VOLLEY,SINGLE} from '../src/auckland/streetscape-courts.js'
+import {fieldTurfs} from '../src/auckland/streetscape-field-turfs.js'
 import {sportPaving} from '../src/auckland/streetscape-court-paint.js'
 import {sportsGrounds,courtKits} from '../src/auckland/streetscape-court-kit.js'
 import {groundAt} from '../src/auckland/streetscape-height.js'
@@ -44,13 +45,14 @@ function issue(kind,q,...fields){
   if(list.length<(diag?10:2))list.push([q.id,+q.x.toFixed(3),+q.z.toFixed(3),...fields])
 }
 function coords(...values){assert(values.every(Number.isFinite))}
+const fieldColours=new Set(fieldTurfs.flatMap(row=>row.slice(9).map(colour=>'rgb('+colour+')')))
 const brush={
   save(){},restore(){},setLineDash(){},beginPath(){},
   transform:coords,rect:coords,arc:coords,moveTo:coords,lineTo:coords,
   fillRect(a,c,w,h){
     coords(a,c,w,h)
     assert(w>0&&h>0)
-    if(!/^rgb\(11,208,\d+\)$/.test(this.fillStyle)){
+    if(!fieldColours.has(this.fillStyle)&&!/^rgb\(11,208,\d+\)$/.test(this.fillStyle)){
       const [r,g,b]=this.fillStyle.match(/\d+/g).map(Number)
       assert((r===8||r>=10&&r<=45)&&g>=190&&g<=211&&b>=242&&b<=252)
     }

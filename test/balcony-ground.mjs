@@ -13,7 +13,7 @@ import {balconySpan,clearSpans} from '../src/auckland/architecture-balcony-surve
 
 const {world,area,get}=district()
 const all=process.argv.includes('--all')
-const stats={buildings:0,spans:0,retained:0,trianglesSaved:[0,0,0]}
+const stats={steps:0,buildings:0,spans:0,retained:0,trianglesSaved:[0,0,0]}
 class Capture extends District{
   decks=[]
   box(x,y,z,w,h,d,...args){
@@ -51,7 +51,27 @@ for(const [index,[id,row]] of entries.entries()){
   const r=s.b.find(q=>q[0]===id)
   const m={id,r,s,...pathBounds(r[1],.1,s.x,s.z)}
   const table=clearances.has(id)?clearances:stripClearances
-  if(table===stripClearances)assert(!hasEntry(m)&&!measuredSides(m)&&!bandSurvey(r))
+  const group=bandSurvey(r)
+  if(table===stripClearances||group)assert(!hasEntry(m)&&!measuredSides(m))
+  if(group){
+    assert(group.stepped&&!group.sections.elevation)
+    assert(!clearSpans({...m,r:r.slice()}),'lost step registration')
+    const {base,roofs,joints}=group.sections
+    const perturb=(field,k)=>{
+      const prior=field[k]
+      try{
+        field[k]+=.01
+        assert(!clearSpans(m),'stale stepped roof '+id)
+      }finally{field[k]=prior}
+    }
+    perturb(base,0)
+    for(const [outline,planes] of roofs){
+      if(outline)perturb(outline,0)
+      for(const plane of planes)perturb(plane,0)
+    }
+    for(const joint of joints)perturb(joint,2)
+    stats.steps++
+  }
   assert.equal(clearSpans(m),row)
   assert(!clearSpans({...m,s:{i:i+1,j}}))
   for(const k of [2,3,4,6,7]){
@@ -83,5 +103,6 @@ for(const [index,[id,row]] of entries.entries()){
   stats.spans+=spans.length
 }
 assert(stats.spans>0)
+if(all)assert(stats.steps>0)
 assert(stats.trianglesSaved[0]>0)
 console.log(stats)

@@ -16,7 +16,7 @@ export function depotSite(site){
   for(const u of units){
     const {id,base,eave,peak,trace,yards}=u
     const h=Math.round(base*10)
-    const row=[id,ring(trace),h,Math.round(eave*10)-h,Math.round(peak*10)-h,u.tone,6,2,0]
+    const row=[id,ring(trace),h,Math.round(eave*10)-h,Math.round(peak*10)-h,u.tone,6,u.levels??2,0]
     u.record=JSON.stringify(row)
     u.paving=yards.map(p=>[id,-1,ring([...p,p[0]]),[]])
     u.pads=yards.map(path=>{

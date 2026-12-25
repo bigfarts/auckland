@@ -2,6 +2,7 @@ import {frame} from './architecture-frame.js'
 import {binStairs,loadingHouse} from './architecture-silo-steel.js'
 import {siloSurvey} from './architecture-silo-plan.js'
 import {grainBin} from './architecture-grain.js'
+import {cementDome} from './architecture-dome.js'
 
 const tau=2*Math.PI
 const steel=0x989c98,rail=0x777e7d,galv=0xbcc0ba,warm=0xe1ded3,offWhite=0xe2e3df
@@ -216,6 +217,7 @@ function transfer(b){
 export function siloStructure(b,m){
   const p=siloSurvey(m.r)
   if(!p)return false
+  if(p.dome)return cementDome(b,p)
   if(p.grounded)return grainBin(b,p,m.id)
   if(p.mate)headhouse(b,p)
   else{

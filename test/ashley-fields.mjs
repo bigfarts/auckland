@@ -1,5 +1,6 @@
 // node test/ashley-fields.mjs
 import assert from 'node:assert/strict'
+import {writeFileSync} from 'node:fs'
 import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {sportPaving} from '../src/auckland/streetscape-court-paint.js'
@@ -11,7 +12,7 @@ const real=(u,v)=>[x+c*u-s*v,z+s*u+c*v]
 const [cx,cz]=real(35,-4)
 class Pen{
   depth=0
-  ramps=[]
+  images=[]
   marks=[]
   mat=[]
   save(){this.depth++}
@@ -33,24 +34,40 @@ class Pen{
   }
   stroke(){this.marks.push([this.strokeStyle,this.lineWidth,this.dash,this.path])}
   setLineDash(a){this.dash=a}
-  createLinearGradient(...t){
-    assert.deepEqual(t,[-35,0,105,0])
-    const row=[]
-    this.ramps.push(row)
-    return {addColorStop:(k,colour)=>{
-      assert.equal(k,row.length/20)
-      const [r,g,b]=colour.match(/\d+/g).map(Number)
-      assert(r===21&&g>=190&&g<=197&&b===244)
-      row.push(g-190)
-    }}
+  drawImage(canvas,...bounds){
+    assert.deepEqual(bounds,[-40.6875,-67.6875,151.375,123.375])
+    this.images.push(canvas)
   }
 }
 
+const previous=globalThis.OffscreenCanvas
+globalThis.OffscreenCanvas=class Mask{
+  constructor(w,h){assert.equal(w,173);assert.equal(h,141)}
+  getContext(){return this}
+  createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}}
+  putImageData(image){this.data=image.data}
+}
+
 const pen=new Pen()
-ashleySurface(pen,{cx,cz,size:48},2)
+try{
+  ashleySurface(pen,{cx,cz,size:48},2)
+}finally{
+  if(previous)globalThis.OffscreenCanvas=previous
+  else delete globalThis.OffscreenCanvas
+}
 assert.equal(pen.depth,0)
-assert.equal(pen.ramps.length,35)
-for(const [i,r] of ashleyTone.entries())assert.equal(pen.ramps[1+2*i].join(''),r)
+assert.equal(pen.images.length,1)
+const data=pen.images[0].data
+for(let k=0;k<data.length;k+=4){
+  assert(data[k]>=18&&data[k]<=24)
+  assert(data[k+1]>=190&&data[k+1]<=198)
+  assert(data[k+2]>=242&&data[k+2]<=247)
+  assert.equal(data[k+3],255)
+}
+for(const [i,row] of ashleyTone.entries())for(const [j,ch] of [...row].entries()){
+  const sample=4*((i*4+6)*173+(j*4+6))
+  assert(Math.abs(data[sample+1]-190-parseInt(ch,16)*.5)<=.5)
+}
 assert.deepEqual(pen.clipPath.map(q=>q.slice(0,2)),ashleyTurf)
 assert.equal(pen.marks.length,3)
 const [ring,white,dashed]=pen.marks
@@ -60,8 +77,8 @@ assert.equal(white[3].length,48)
 assert.equal(dashed[3].length,36)
 assert.deepEqual(dashed[2],[])
 if(process.argv.includes('--model')){
-  console.log(JSON.stringify({frame:ashleyFrame,turf:ashleyTurf,tone:ashleyTone,
-    apron:pen.outer,mat:pen.mat,marks:pen.marks}))
+  writeFileSync(1,JSON.stringify({frame:ashleyFrame,turf:ashleyTurf,tone:ashleyTone,
+    body:Buffer.from(data).toString('base64'),apron:pen.outer,mat:pen.mat,marks:pen.marks}))
   process.exit(0)
 }
 

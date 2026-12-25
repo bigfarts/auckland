@@ -33,6 +33,14 @@ URL=http://127.0.0.1:5196/ node test/webgpu-browser.mjs
 
 The Chrome validation test compiles every registered stage with WebGL disabled. The walk also checks rendering, resizing, readback and the unsupported state. Exercise the affected effect in a scene as well. For example, run `test/water-wind.mjs` for wave displacement or `test/contact-light.mjs` for depth sampling.
 
+Run `node test/contact-reach.mjs` to compare screened diffuse light against
+a known angle. A wall that rises by height h at distance d blocks a fraction
+(1 − d / √(d² + h²)) / 2 of the cosine-weighted sky. For a ramp, measure d
+to its crest. The test includes the 0.98 gain in the reference and leaves
+distance falloff in the shader. It checks 9–160 mm steps, inclined sides,
+wide views, and travel frames. A bare plane must stay bright. The sun and
+reflected colour tests run separately in `test/contact-light.mjs`.
+
 For independent offline diagnostics, dump plain WGSL to a fresh temporary directory and run the optional Rust checker. Its output includes uniform spans, field offsets and strides.
 
 ```sh

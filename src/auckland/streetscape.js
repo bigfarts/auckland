@@ -11,6 +11,7 @@ import {bluestone} from './streetscape-albert.js'
 import {forkSigns} from './streetscape-gantries.js'
 import {underpasses} from './streetscape-underpasses.js'
 import {siloPlaza} from './streetscape-plaza.js'
+import {ballStops} from './streetscape-ball-stops.js'
 import {fieldEquipment} from './streetscape-field-kit.js'
 import {sportsGrounds} from './streetscape-court-kit.js'
 import {riverheadPlay} from './streetscape-riverhead.js'
@@ -40,6 +41,7 @@ export function streetscape(b){
   siloPlaza(b)
   sportsGrounds(b)
   fieldEquipment(b)
+  ballStops(b)
   riverheadPlay(b)
   princesDetail(b)
   barrackWall(b)

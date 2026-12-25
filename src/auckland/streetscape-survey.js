@@ -5,6 +5,7 @@ import {northbridgeFrontage} from './architecture-northbridge-grounds.js'
 // fixtures. Group once per survey sheet, keeping the measured coordinates
 // for ownership even when a verge adjustment puts a post in the next block.
 import {fenceRecord} from './streetscape-fence-record.js'
+import {loadingFence} from './architecture-loader-plan.js'
 import {streetNodes} from './intersection.js'
 import {usableRoad} from './streetscape-access.js'
 import {reservedSpace} from './streetscape-bays.js'
@@ -61,7 +62,8 @@ function cellMap(sheet){
   for(const [k,h,spec,path,sags] of frontage?.lines||sheet.l){
     if(k!==4&&k!==5&&k!==6&&k!==7&&k!==8&&k!==10&&k!==14&&k!==15)continue
     if(savageLine(sheet,path))continue
-    const record=frontage?.tint.get(path)??fenceRecord(k,path,ox,oz)
+    let record=frontage?.tint.get(path)??fenceRecord(k,path,ox,oz)
+    if(!record&&k===4&&!h&&!spec&&sheet.i===1&&sheet.j===-2)record=loadingFence(sheet,path)
     for(let i=2;i<path.length;i+=2){
       const ax=ox+path[i-2]/10,az=oz+path[i-1]/10
       const bx=ox+path[i]/10,bz=oz+path[i+1]/10

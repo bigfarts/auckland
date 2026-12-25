@@ -11,8 +11,7 @@ import {clearances} from '../../src/auckland/architecture-balcony-sites.js'
 import {stripClearances} from '../../src/auckland/architecture-balcony-strips.js'
 import {measuredSides} from '../../src/auckland/architecture-street-cladding.js'
 import {hasEntry} from '../../src/auckland/architecture-entrances.js'
-import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
-import {balconyPlan,balconySpan,clearSpans} from '../../src/auckland/architecture-balcony-survey.js'
+import {balconyStamp,balconyPlan,balconySpan,clearSpans} from '../../src/auckland/architecture-balcony-survey.js'
 
 const strips=process.argv.includes('--strips')
 const name=strips?'strips':'sites'
@@ -44,7 +43,8 @@ for(const [[key,id,stamp,base,wall,peak,kind,levels,view],score] of data){
   const r=s.b.find(q=>q[0]===id)
   assert(r&&r[2]===base)
   const m={id,s,r,...pathBounds(r[1],.1,s.x,s.z)}
-  if(strips&&(clearances.has(id)||hasEntry(m)||measuredSides(m)||bandSurvey(r)))continue
+  if(strips&&(clearances.has(id)||hasEntry(m)||measuredSides(m)))continue
+  assert.equal(balconyStamp(m),stamp,'changed roof or registration '+id)
   const code=balconyPlan(s.i,s.j,stamp,wall,peak,kind,levels)
   const row=records.get(id)??[s.i,s.j,code]
   table.set(id,row)

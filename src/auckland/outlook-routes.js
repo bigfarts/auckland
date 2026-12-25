@@ -24,6 +24,7 @@ import {ridgePaving} from './architecture-ridge-gardens.js'
 import {courtPaint} from './architecture-party-court.js'
 import {deckWalk} from './architecture-lower-deck-plan.js'
 import {siloYards} from './architecture-silo-yards.js'
+import {sealedCircuit,cementCircuit} from './quay-terminal-paint.js'
 import {tankYards} from './architecture-tank-yards.js'
 import {nathanAprons} from './architecture-nathan-grounds.js'
 import {domusAprons} from './architecture-domus-grounds.js'
@@ -127,7 +128,7 @@ export function roadPage(raw,n,integrated=false){
         if(side&1)line(path,.05,footwayWidth(r,1,1.61),'#00d500',w*.5+footwayOffset(r,1),null,id)
         if(side&2)line(path,.05,footwayWidth(r,-1,1.61),'#00d500',-w*.5-footwayOffset(r,-1),null,id)
       }
-      if(k===9)line(path,.05,w,'#007400')
+      if(k===9)line(path,.05,w,sealedCircuit(s,r)?'#d70000':'#007400')
       if(k<=5||k===6&&speed>60||k===16)roads.push(r)
     }else if(sealedPath(id,k,flags)){
       pavedPaths.push(r)
@@ -199,6 +200,7 @@ export function roadPage(raw,n,integrated=false){
       if(speed>65||k<=2)for(const side of [-1,1])line(path,.05,.157,'#fff100',side*(w*.5-.42))
     }
   }
+  if(s.i===1&&s.j===-2)cementCircuit(g,null,s)
   const input=g.getImageData(0,0,n,n).data
   // Use the two spare nibbles for contact shade at the surveyed eaves
   // and the density of hard surfaces. A 4:4:4:4 page uses exactly the

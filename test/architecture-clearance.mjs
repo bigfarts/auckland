@@ -16,6 +16,8 @@ import {schoolSource,rewaBlocks,rewaBlock} from '../src/auckland/architecture-re
 import {kawana} from '../src/auckland/architecture-kawana-plan.js'
 import {roofIdentity} from '../src/auckland/roof-levels.js'
 import {formerNathan,nathanID} from '../src/auckland/architecture-nathan-plan.js'
+import {feedmill} from '../src/auckland/architecture-feedmill-plan.js'
+import {siloSurvey} from '../src/auckland/architecture-silo-plan.js'
 import {domusFormer,domusPlan} from '../src/auckland/architecture-domus-plan.js'
 import {northbridge} from '../src/auckland/architecture-northbridge-plan.js'
 import {gardens} from '../src/auckland/architecture-kowhai-plan.js'
@@ -119,6 +121,10 @@ for(const [key,ids] of Object.entries(reviewed)){
     ...estatePlans[key]||[],...streetPlans[key]||[],...routePlans[key]||[],...victoriaPlans[key]||[],...fieldPlans[key]||[],...infieldPlans[key]||[],
     ...pitchPlans[key]||[],...commonsPlans[key]||[],...venuePlans[key]||[],...pathCrownPlans[key]||[],...trees,...formerSites(i,j)]
   if(retiredInferences[key])nested.push(retiredInferences[key])
+  if(key==='11_16'){
+    for(const [id] of feedmill.original)assert(siloSurvey(live.b.find(q=>q[0]===id)))
+    for(const [id,,digest] of feedmill.retired)nested.push([id,digest])
+  }
   if(key==='10_15'){
     // Two old classroom plans retain their OSM identities.
     for(const unit of rewaBlocks)assert.equal(live.b.filter(q=>rewaBlock(q)===unit).length,1)

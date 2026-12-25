@@ -239,6 +239,34 @@ def photo(key):
         return image
 
 
+def paired_grid(row, datasets):
+    """Sample registered 2024 DSM and DEM, older DSM and RGB in a 24 m square."""
+    key, r, l, u = row
+    x0, z0 = [int(q) * 1200 for q in key.split('_')]
+    i, j = datasets[0].index(l + x0 + 1756000 + 0.5, 5919600 - z0 - u - 0.5)
+    if min(i, j) < 0 or i + 24 > datasets[0].height or j + 24 > datasets[0].width:
+        raise ValueError(row)
+    bands = [s.read(1, window=rio.windows.Window(j, i, 24, 24), out_dtype='float32') for s in datasets]
+    if len(bands) == 2:
+        raise ValueError('Missing historical survey at ' + key)
+    if len(bands) == 4:
+        one, two = bands[-2:]
+        bands[2] = np.where((one < -40) | (one > 820) | ~np.isfinite(one), two, one)
+    s = np.stack(bands[:3]) - r[2] / 10
+    s[~np.isfinite(s) | (s < -26) | (s > 80)] = -30
+    grid = np.round(s * 100).astype(np.int16)
+    rgb = photo(key) if min(l, u) >= 1 and max(l, u) < 1176 else None
+    g = np.arange(24) + 0.5
+    if rgb is not None:
+        colors = rgb[
+            1 + np.floor((u + g[:, None]) / 0.6).astype(int), 1 + np.floor((l + g) / 0.6).astype(int)
+        ]
+        grid = np.concatenate([grid, colors.transpose(2, 0, 1)], axis=0)
+    else:
+        grid = np.concatenate([grid, np.zeros_like(grid)])
+    return grid
+
+
 def polygon(r):
     return sh.Polygon(np.array(r[1]).reshape(-1, 2) * 0.1)
 

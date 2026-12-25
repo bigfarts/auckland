@@ -28,7 +28,7 @@ three high roof cells compatible with the height of that building.
 * Check two or more cells just beyond the rail. At least 67% must be
   within 88 cm above the terrain and at least 98 cm below the landing.
 
-These rules retained 369 candidate spans. Replaying the complete building
+For ordinary plans these rules retained 369 candidate spans. Replaying the complete building
 dispatch excluded the Wintergardens glasshouse, which already has its
 own measured enclosure. In the remaining 358 houses on 229 survey sheets,
 1,638 inner cells support removing 368 spans. This leaves 277 other
@@ -121,7 +121,7 @@ This check cannot establish which sort of window or door is behind the
 former balcony. All labels, stair links and nearby unrelated projections
 must survive a replay of the actual meshes.
 
-This pass tested 2,844 positions on 123 of the 148 available tiles.
+The ordinary pass tested 2,844 positions on 123 of the 148 available tiles.
 The roof check rejected 1,236. Another 978 showed possible obstructions
 or supported features. The dense strip test accepted 254 candidates.
 Of these, 238 additional spans on 215 houses survived prior registrations
@@ -155,13 +155,36 @@ surface coverage and gaps without assuming that a return from a second
 scan is a separate confirmation. Open decking, later construction and
 a different true wall plane are still unresolved.
 
-The two point tests together yield 271 additional exclusions on 235
-houses across 60 laser tiles and 67 viewer sheets. They include 7,541
-low and 22,592 high echoes. Of 45 proposals on the latest detached
-rows in Flat Bush, 22 are excluded and 23 remain. The two proposals on
-the stepped return are outside the automatic strip test. Across
-the grid and both point tests, 639 excluded spans were checked at all
-three walking levels. The mesh tests retain 372 unrelated projections.
+### Automatic stepped roofs
+
+A low garage roof can have higher walls on either side. The landing
+belongs to the specific upper wall where the opening planner put it.
+Replay the actual stepped house at that exact elevation. Preserve
+registered entrances, measured sides and custom elevations. Include
+the complete roof plan in the signature. Each edge assignment,
+return, height, joint, slope and grade must still agree. The mesh test
+also checks that an unregistered copy of the ring, or a 1 cm change to
+an origin, plate, joint or plane constant invalidates the clearance.
+
+Of 346 stepped projections, 315 pass the floor and height checks and
+268 have the required inner roof. The same ground test retains 12
+additional exclusions in 12 sheets with 49 inner cells. Two have
+cached first echoes. The 35–135 cm outer band at those two walls has
+65 and 172 returns below the landing and none in the rail or deck band.
+
+The 148 laser files cover 41 qualifying projections across 17 tiles.
+19 fail the dense roof check, 16 have returns near the slab or railing,
+and three have too few low points. The remaining three pass the dense
+test with 146 low and 367 high samples. On the Hikuawa return, keep
+the adjoining projection because a return 54 cm beyond its wall falls
+54 cm below the planned landing.
+
+The point tests together yield 274 exclusions on 238 houses across
+61 laser tiles and 68 viewer sheets. They include 7,687 low and 22,959
+high echoes. Of 45 proposals on the latest detached rows in Flat Bush,
+23 are excluded and 22 remain. Across the grid and both point tests,
+654 excluded spans were checked at all three walking levels. The mesh
+tests retain 375 unrelated projections.
 
 ### Reproduce the point check
 

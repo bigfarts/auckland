@@ -1,6 +1,7 @@
 """Check the surveyed playing surfaces against two public LINZ observations."""
 
 import argparse
+import base64
 import json
 from importlib import import_module
 from pathlib import Path
@@ -67,20 +68,24 @@ def tone(native, model):
     selected &= ~((u >= 34) & (u <= 36.8) & (abs(v) < 12.6))
     held = (np.floor(u) % 4 == 1) & (np.floor(v) % 4 == 1)
     good = (selected & ~held).astype(np.float32)
-    mean = gaussian_filter(green * good, 17) / np.maximum(.005, gaussian_filter(good, 17))
-    x = np.arange(-35, 106, 7)
-    y = np.arange(-62, 55, 7)
+    mean = gaussian_filter(green * good, 9) / np.maximum(.01, gaussian_filter(good, 9))
+    x = np.arange(-35, 105.1, 3.5)
+    y = np.arange(-62, 50.1, 3.5)
     sample = mean[np.rint((y + 63.8) / .15).astype(int)][:, np.rint((x + 35) / .15).astype(int)]
-    fitted = np.rint((sample - 100) / 5.25).clip(0, 7).astype(int)
-    # Nearest row for the blank area in the non-rectangular north-east corner.
-    fitted[:2, 12:] = fitted[2, 12:]
-    rows = ["".join(map(str, row)) for row in fitted]
+    fitted = np.rint((sample - 100) / 2.625).clip(0, 15).astype(int)
+    # Extend the nearest row beneath the north-east trim. Blend across
+    # the separately painted central strip without allowing it to bleed.
+    fitted[:3, x > 46.4] = fitted[3, x > 46.4]
+    fitted[:, 20] = np.rint(.5 * (fitted[:, 19] + fitted[:, 21])).astype(int)
+    rows = ["".join(format(v, "x") for v in row) for row in fitted]
     assert rows == model["tone"]
-    grid = np.array([list(map(int, row)) for row in model["tone"]])
     validate = selected & held & (abs(v) < 52)
-    estimate = RegularGridInterpolator((y, x), grid, bounds_error=False, fill_value=None)
-    g = 100 + 5.25 * estimate((v[validate], u[validate]))
-    delta = np.column_stack((g - 20, g, g - 17)) - values[validate]
+    # Replay the actual 8-bit 87.5 cm paving mask under bilinear sampling.
+    data = np.frombuffer(base64.b64decode(model["body"]), np.uint8).reshape(141, 173, 4)
+    estimate = RegularGridInterpolator((np.arange(141)*.875 - 67.25, np.arange(173)*.875 - 40.25), data[:, :, :3])
+    r, g, b = np.rint(estimate((v[validate], u[validate]))).T
+    g = 100 + 5.25 * (g - 190)
+    delta = np.column_stack((g + 22 - 2 * r, g, g - 8 - 4.6 * (b - 242))) - values[validate]
     flat = np.median(values[good > 0], axis=0) - values[validate]
     print("colour", len(g), "held out, mean absolute RGB", np.mean(abs(delta)), "flat", np.mean(abs(flat)))
     assert np.mean(abs(delta)) < .8 * np.mean(abs(flat))

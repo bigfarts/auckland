@@ -49,7 +49,7 @@ import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
 import {applyFacets} from './architecture-facet-plan.js'
 import {extraFacetPage} from './architecture-extra-facets.js'
-import {cellFacetPage,garageFacetPage} from './architecture-cell-facets.js'
+import {cellFacetPage,garageFacetPage,pairedFacetPage} from './architecture-cell-facets.js'
 import {applySilos} from './architecture-silo-plan.js'
 import {retireInference} from './architecture-inferred-review.js'
 import {resolveInferred} from './architecture-inferred-groups.js'
@@ -61,6 +61,7 @@ import {applyBands,applyPerimeters} from './architecture-band-plan.js'
 import {applyPavilions} from './architecture-pavilion-plan.js'
 import {applyAirlinks} from './architecture-airlink-plan.js'
 import {applyAchilles} from './architecture-achilles-plan.js'
+import {correctLoader} from './architecture-loader-plan.js'
 import {applyIdentities} from './architecture-identity.js'
 import {lowerWings} from './architecture-lower-wings.js'
 import {compactTerraces} from './architecture-compact-terraces.js'
@@ -293,7 +294,9 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   if(extra)applyFacets(i,j,objects.b,extra)
   const low=garageFacetPage(i,j,!!roofData)
   if(low)applyFacets(i,j,objects.b,low)
-  applySilos(i,j,objects.b)
+  const paired=pairedFacetPage(i,j)
+  if(paired)applyFacets(i,j,objects.b,paired)
+  applySilos(i,j,objects.b,objects)
   applyTanks(i,j,objects.b)
   if(i===0&&j===-1)grahamFront(objects)
   if(i===2&&j===0)replaceNathan(objects)
@@ -306,6 +309,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   installRebuilt(i,j,objects,!!roofData)
   resolveInferred(i,j,objects,!!roofData)
   retireInference(i,j,objects,!!roofData)
+  if(i===1&&j===-2)correctLoader(objects)
   if(i===-2&&j===0)registerRidges(objects.b,!!roofData)
   if(i===3&&j===8){
     replaceDepot(mahunga,objects)

@@ -13,15 +13,26 @@ const surround=[
   [-38.4,56],[-38.4,22.7],[-41.5,20],[-41.5,-18],[-38.4,-21],
 ]
 
-// Sunlit G, 100 + 5.25 n, 7 m grid. Excludes the cricket mat, painted
+// Sunlit G, 100 + 2.625 n, 3.5 m grid (hex). Excludes the cricket mat, painted
 // lines and strong shadows. Same nap and concrete channels as greens.
 export const ashleyTone=[
-  '333222223322422122234','444333333444422122234','452121123445422122234',
-  '442121223344311111124','432222223344311111124','432222323343212222114',
-  '332223323343212222224','332233333344322332223','433333433344422222223',
-  '443343434445422232223','443333333455311222113','443333333465422222224',
-  '443333333455311122223','543332223455312111124','554442334455422222224',
-  '554443445455434333334','456653445555545444544',
+  '77765544444554445555555476555423455445568','88887666666666667777665576555423455445568',
+  '89998777777767776677888776555423455445568','68b9410123521222569889aa76555423455445568',
+  '79975324431134348788abaa96444332454344578','898643235432333476778a9864334332342132469',
+  '888753344322343576679b8763223210221122368','787653344333344575678a8763222221222122358',
+  '887654445444555675578a7664233332333232358','786544444555544455589a7553223444432232369',
+  '87654444544555445557896553223344543332269','77654444544555445558896553323444554332269',
+  '776544455556654465689a7554324445554343268','67565445555665556669aa7554324555554443368',
+  '67665455666666556669aa8665334555655444467','786655666677765666689a9875335566655544467',
+  '987755667667765676789a9876435554544443358','988765677667775677789aa986435554554433467',
+  '998865778767876688889aaa96435545665443356','987655667667754576789a9874224433543321246',
+  '88776566787765567779ab9874223444533222347','78776566666666567779aba875223334444333357',
+  '7887656666666656777aaba885324444545454458','89876567766666567779aba875323333445443457',
+  '89876567765666567789aba875223333444433357','988765567655555677789a9875213322333333357',
+  '9a876556764445467779aa9875213432322233468','aa9877777755655777789aa876325543434443468',
+  '8a9876787545665797789a9886324542444454468','9ba98778853787679879aa9986436633544455469',
+  '8aa9988997678878a889aa9898658854656576667','8baaaaabb8679889ba99aaa9a8669854786688768',
+  '8accccccb8679999bbcaaaccba99a9878988bba78',
 ]
 
 function perimeter(g,points){
@@ -31,6 +42,41 @@ function perimeter(g,points){
   g.closePath()
 }
 
+// A single offscreen mask for the active worker. One sample every
+// 87.5 cm, with a border to extend the colour beyond the clipped turf.
+let nap
+function fieldMask(){
+  if(nap)return nap
+  const w=173,h=141
+  nap=new OffscreenCanvas(w,h)
+  const g=nap.getContext('2d',{alpha:false})
+  const image=g.createImageData(w,h),data=image.data
+  const values=ashleyTone.map(row=>Array.from(row,d=>parseInt(d,16)*.5))
+  for(let j=0;j<h;j++){
+    const v=Math.max(0,Math.min(32,(j-6)/4)),y=Math.min(31,Math.floor(v))
+    const a=values[y],b=values[y+1]
+    for(let i=0;i<w;i++){
+      const u=Math.max(0,Math.min(40,(i-6)/4)),x=Math.min(39,Math.floor(u))
+      const left=a[x]+(b[x]-a[x])*(v-y),right=a[x+1]+(b[x+1]-a[x+1])*(v-y)
+      const value=left+(right-left)*(u-x)
+      // Distribute the quantisation error in the mask, preserving
+      // the two colour differences against the original measurement.
+      const n=j*w+i
+      let bits=n^(n<<13)
+      bits^=bits>>>17
+      bits^=bits<<5
+      const dither=(Math.imul(bits,2654435761)&65535)/65536-.5
+      const green=Math.round(value+.7*dither),error=5.25*(green-value)
+      data[4*n]=Math.round(21+error*.5)
+      data[4*n+1]=190+green
+      data[4*n+2]=242+Math.round((5+1.3125*value+error)/4.6)
+      data[4*n+3]=255
+    }
+  }
+  g.putImageData(image,0,0)
+  return nap
+}
+
 function runOff(g){
   perimeter(g,surround)
   g.fillStyle='rgb(8,201,242)'
@@ -38,19 +84,8 @@ function runOff(g){
   perimeter(g,ashleyTurf)
   g.save()
   g.clip()
-  // Overlap adjoining gradients within the clip so that a rotated
-  // antialiased edge cannot expose the hardstanding below the turf.
-  for(let j=-1;j<=33;j++){
-    const row=Math.max(0,Math.floor(j/2))
-    const a=ashleyTone[row],b=ashleyTone[Math.min(16,Math.ceil(j/2))]
-    const ramp=g.createLinearGradient(-35,0,105,0)
-    for(let i=0;i<=20;i++){
-      const green=190+Math.round((Number(a[i])+Number(b[i]))*.5)
-      ramp.addColorStop(i/20,'rgb(21,'+green+',244)')
-    }
-    g.fillStyle=ramp
-    g.fillRect(-38.2,j*3.5-63.75,147.2,4.05)
-  }
+  g.imageSmoothingEnabled=true
+  g.drawImage(fieldMask(),-40.6875,-67.6875,151.375,123.375)
   g.restore()
 }
 

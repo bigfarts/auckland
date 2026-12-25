@@ -14,17 +14,21 @@ import {observations,rays} from './roof-compound-surface.mjs'
 
 import {extraFaces} from '../../src/auckland/architecture-extra-facets.js'
 import {shedFaces} from '../../src/auckland/architecture-garage-roof-data.js'
+import {pairedFaces} from '../../src/auckland/architecture-paired-data.js'
 import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
 import {readCellFaces} from '../../src/auckland/architecture-cell-facets.js'
 
 const [check,report,mode,source]=process.argv.slice(2)
 const entries=mode==='--entries'
 const garages=mode==='--garages'
-const cells=mode==='--cells'||entries||garages
-const target=garages?shedFaces:entries?extraFaces:cellFaces
-const field=garages?'shedFaces':entries?'entryFaces':'cellFaces'
+const paired=mode==='--paired'
+const cells=paired||mode==='--cells'||entries||garages
+const target=paired?pairedFaces:garages?shedFaces:entries?extraFaces:cellFaces
+const field=paired?'pairedFaces':garages?'shedFaces':entries?'entryFaces':'cellFaces'
 const packed=cells&&source?(await import(pathToFileURL(resolve(source)).href))[field]:{...target}
-if(garages){
+if(paired){
+  for(const key of Object.keys(pairedFaces))delete pairedFaces[key]
+}else if(garages){
   for(const key of Object.keys(shedFaces))delete shedFaces[key]
 }else{
   for(const key of Object.keys(extraFaces))delete extraFaces[key]

@@ -3,6 +3,7 @@ import {hamer} from './architecture-hamer.js'
 import {karanga} from './architecture-karanga.js'
 import {tankPark,teNukuao} from './architecture-tank-park.js'
 import {siloStructure} from './architecture-silos.js'
+import {terminalStructure} from './architecture-loader.js'
 import {tankStructure} from './architecture-tanks.js'
 import {gantry} from './architecture-gantry.js'
 import {asb,siloSix,siloSeven,viaductEvents,northShops} from './architecture-wynyard.js'
@@ -18,6 +19,7 @@ import {pierOffice} from './quay-ticket-office.js'
 
 export function portStructure(b,m,y){
   const {id}=m
+  if((id===3920715||id===3920717)&&terminalStructure(b,m))return true
   if(siloStructure(b,m)||tankStructure(b,m))return true
   // Earlier skyline archives included the Fergusson crane feet as tall
   // apartment towers. The pier machinery owns those four footprints.

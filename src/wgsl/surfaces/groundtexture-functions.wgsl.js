@@ -551,18 +551,32 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         // The final court slot stores a surveyed green. The channels
         // encode green brightness and the red and blue differences.
         // World-space grain and a mottled nap continue across sheets.
-        if (family > 10.58f && family < 11.32f) {
+        let field = family > 10.15f && family < 10.54f;
+        if (field || (family > 10.58f && family < 11.32f)) {
             let mask = ids * 255f;
-            let g = 100f + 5.25f * (mask.y - 190f);
-            let mottled = step(27.5f, mask.x);
-            let lawnRGB = vec3f(g + 22f - 2f * (mask.x - 18f * mottled), g, g - 8f - 4.6f * (mask.z - 242f));
-            // Turf begins at R10. R8 carries the adjoining paving in
-            // this same slot so filtering cannot decode court lines.
-            let paving = 1f - smoothstep(8f, 10f, mask.x);
-            let lightness = 100f + 6f * (mask.y - 190f);
-            let warmth = 3.5f * (mask.z - 242f);
-            let pavedRGB = vec3f(lightness + warmth, lightness, lightness - warmth - 3f);
-            let rgb = mix(lawnRGB, pavedRGB, vec3(paving));
+            var mottled = 0f;
+            var paving = 0f;
+            var rgb: vec3f;
+            if (field) {
+                // B235–240. Encode luma and two opponent colours.
+                // The transform is affine so filtered blue, red, green
+                // and white all interpolate without crossing a palette.
+                let y = 70f + 4.5f * (mask.x - 10f);
+                let co = 5.5f * (202f - mask.y);
+                let cg = 8f * (mask.z - 238f);
+                rgb = vec3f(y + cg - co, y - cg, y + cg + co);
+            } else {
+                let g = 100f + 5.25f * (mask.y - 190f);
+                mottled = step(27.5f, mask.x);
+                let lawnRGB = vec3f(g + 22f - 2f * (mask.x - 18f * mottled), g, g - 8f - 4.6f * (mask.z - 242f));
+                // Turf begins at R10. R8 carries the adjoining paving in
+                // this same slot so filtering cannot decode court lines.
+                paving = 1f - smoothstep(8f, 10f, mask.x);
+                let lightness = 100f + 6f * (mask.y - 190f);
+                let warmth = 3.5f * (mask.z - 242f);
+                let pavedRGB = vec3f(lightness + warmth, lightness, lightness - warmth - 3f);
+                rgb = mix(lawnRGB, pavedRGB, vec3(paving));
+            }
             let pigment = pow(max(rgb + vec3(14.025f), vec3(0f)) / 269.025f, vec3(2.4f));
             let p = mat2x2f(vec2f(0.847998f, -0.529999f), vec2f(0.529999f, 0.847998f)) * xz;
             let tuft = flecks(p * 0.423f) - 0.5f;

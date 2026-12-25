@@ -835,10 +835,23 @@ The Onehunga model also uses exterior observations from Ingolfson's public domai
 https://commons.wikimedia.org/wiki/File:Holcim_Depot_Port_Of_Onehunga.jpg
 https://www.tripideas.nz/place/nga-hau-mangere-bridge
 
+Holcim cement storage dome at Auckland port
+The shell, machinery and stair tower follow NZ Building Outlines © LINZ, the 2024 Auckland laser survey by Woolpert and Auckland Council urban photography from Aerial Surveys via LINZ, CC BY 4.0. OpenStreetMap contributors identify the silo on way 817442014. Derived dimensions are offered under ODbL 1.0. The project dimensions and visible finishes were checked against the Concrete NZ 2015 paper and Benjamin Davis's Auckland photograph in Shotcrete, Winter 2017. No photos or graphics are included. See scripts/auckland/cement-terminal.md.
+https://cdn.ymaws.com/concretenz.org.nz/resource/resmgr/docs/conf/2015/s6_p4.pdf#page=3
+https://shotcrete.org/wp-content/uploads/2020/05/2017Win_International-Davis.pdf#page=1
+https://www.openstreetmap.org/way/817442014
+The service shed and open loading structure, NZ Building Outlines 3920715 and 3920717, use the same 2024 laser and aerial surveys. OpenStreetMap ways 809867663 and 884266729 establish the two truck routes. Secondary steelwork, pipework, finishes and access equipment are estimates. Derived records in src/auckland/architecture-loader-plan.js are offered under ODbL 1.0.
+
 MainFeeds grain bins and mill transfer gallery
 Six closed bins and the recessed mill wall use the Auckland 2024 Woolpert laser survey, tile BB32 1221, NZ Building Outlines and Auckland Council's 2024–25 urban aerial photography via LINZ, CC BY 4.0. The industrial use and six individual grain silo polygons come from OpenStreetMap contributors. Derived records in src/auckland/architecture-grain-data.js are offered under ODbL 1.0. Steel details and finishes are estimates. See scripts/auckland/grain-bins.md for methods, tests and limitations.
 https://www.openstreetmap.org/way/849161197
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BB32_2024_1000_1221.laz
+
+Manurewa feedmill
+The five silos, conveyor alignment, superseded sheds and service aisle use the 2024 Auckland Woolpert laser survey and 2024–25 Auckland Council urban photography from Aerial Surveys, tile BB32 1530, via LINZ under CC BY 4.0. NZ Building Outlines © Toitū Te Whenua LINZ. OpenStreetMap contributors mapped the site, bin use and vehicle loop. Dimensions and the lane adjustment in src/auckland/architecture-feedmill-plan.js are offered under ODbL 1.0. Braces, machinery details and finish are estimates. See scripts/auckland/feedmill.md.
+https://www.openstreetmap.org/way/962553934
+https://www.openstreetmap.org/way/975107557
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BB32_2024_1000_1530.laz
 
 Repeated ridges on industrial roofs and glasshouses
 The ridge spacing, orientation and slope follow the 2024 Auckland Part 1 and Part 2 surface models and LINZ orthophotography cited above. The model retains earlier roof planes wherever the new fit fails to improve both typical and larger height errors. Glasshouse use comes from OpenStreetMap building and land use records or is inferred from repeated spans on agricultural sites. Glazing, vents, mullions and gutters are estimates.

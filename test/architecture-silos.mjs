@@ -1,5 +1,5 @@
 // No network. Optional arguments are the withheld return sets emitted
-// by scripts/auckland/silo-survey.py and grain-bins.py respectively.
+// by silo-survey.py, grain-bins.py and feedmill.py respectively.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -11,15 +11,16 @@ import {roadLayers} from '../src/auckland/paving.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {siloYards} from '../src/auckland/architecture-silo-yards.js'
 import {insideArcade} from '../src/auckland/architecture-walk.js'
+import {laneStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {footprint} from '../src/survey/geometry.js'
-import {applySilos,siloDirect,siloRanges,siloSites,siloSurvey} from '../src/auckland/architecture-silo-plan.js'
+import {applySilos,closedHeight,siloDirect,siloRanges,siloSites,siloSurvey} from '../src/auckland/architecture-silo-plan.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {rays} from '../scripts/auckland/roof-compound-surface.mjs'
 import {previous} from '../scripts/auckland/roof-spans.mjs'
 import {archived,indices,owner,distant} from '../scripts/auckland/roof-halls-mesh.mjs'
 
 const samples=file=>file&&file!=='-'?JSON.parse(readFileSync(file)):null
-const controls=samples(process.argv[2]),grain=samples(process.argv[3])
+const controls=samples(process.argv[2]),grain=samples(process.argv[3]),feed=samples(process.argv[4])
 const sky=JSON.parse(gunzipSync(Buffer.from(readFileSync('Auckland-data/skyline.js','utf8').split('"')[3],'base64'))).skyline
 const prior=district(),now=district()
 const totals={}
@@ -135,7 +136,66 @@ for(const [key,page] of Object.entries(siloSites)){
   }
   const current=s.b.filter(r=>page.rows.has(r[0]))
   assert.equal(current.length,page.rows.size)
-  if(page.grounded){
+  if(page.dome){
+    assert.equal(current.length,1)
+    assert.equal(current[0][0],3920713)
+    assert(siloSurvey(current[0]).dome)
+    assert.equal(current[0][1].length,120)
+    assert.equal(initial[0][10].length,2)
+    for(const k of [0,1]){
+      const stale=structuredClone(initial)
+      stale[0][10][k][1][3]++
+      const unchanged=structuredClone(stale)
+      applySilos(i,j,stale)
+      assert.deepEqual(stale,unchanged)
+    }
+  }else if(page.feed){
+    assert.equal(key,'11_16')
+    assert.equal(current.length,5)
+    assert.equal(page.added.length,0)
+    assert.equal(page.retired.length,3)
+    const lane=o=>o.r.find(q=>q[0]===975107557)
+    assert.equal(laneStamp(lane(s)),1195359697)
+    assert.deepEqual(lane(s),lane(farSheet))
+    const margin=road=>{
+      let min=Infinity
+      const q=road[7]
+      for(let k=2;k<q.length;k+=2){
+        const ax=s.x+.05*q[k-2],az=s.z+.05*q[k-1]
+        const dx=.05*(q[k]-q[k-2]),dz=.05*(q[k+1]-q[k-1])
+        for(const row of current){
+          const {x,z,r}=siloSurvey(row)
+          const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)))
+          min=Math.min(min,Math.hypot(x-ax-t*dx,z-az-t*dz)-r-road[2]/200)
+        }
+      }
+      return min
+    }
+    assert(margin(lane(original))< -1.6&&margin(lane(s))>.25)
+    console.log('Feedmill old/new full lane clearance',margin(lane(original)),margin(lane(s)))
+    const source={b:original.b.filter(r=>ids.includes(r[0])||r[0]===4237815||
+      page.retired.some(q=>q[0]===r[0])),r:[lane(original)],d:original.d}
+    assert.equal(source.b.length,9)
+    const copy=structuredClone(source)
+    applySilos(i,j,copy.b,copy)
+    assert.deepEqual(copy.b.filter(r=>siloSurvey(r)),current)
+    assert.deepEqual(lane(copy),lane(s))
+    for(const [id] of page.retired){
+      assert(!s.b.some(q=>q[0]===id))
+      assert(!farSheet.b.some(q=>q[0]===id))
+    }
+    for(const edit of [
+      ...source.b.map((_,k)=>q=>q.b[k][1][1]++),
+      q=>q.b.find(r=>r[0]===-1348139785)[10][0][1][0]++,
+      q=>q.r[0][7][24]++,q=>q.d.push([1114,723,'1','factory',''])
+    ]){
+      const stale=structuredClone(source)
+      edit(stale)
+      const saved=structuredClone(stale)
+      applySilos(i,j,stale.b,stale)
+      assert.deepEqual(stale,saved)
+    }
+  }else if(page.grounded){
     assert.equal(key,'8_14')
     assert.equal(current.length,6)
     const finish=(x,z)=>yards.findLast(([,,ring])=>within(ring,x+x0-s.x,z+z0-s.z,.1))?.[1]
@@ -169,19 +229,32 @@ for(const [key,page] of Object.entries(siloSites)){
   const city=outlook(raw,false).city
   const directAfter=tall&&outlook(tall,true).city
   const spans=previous(i,j,p,n,size)
-  const probes=page.grounded?grain:controls?.[k++]
+  const probes=page.dome?null:page.feed?feed:page.grounded?grain:controls?.[k++]
+  const label=page.feed?'feedmill ':page.grounded?'grain ':''
   const pts=probes?probes.flatMap(q=>q[2]).map(([a,b,y])=>[a+x0,b+z0,y]):
-    page.rings.map(([,a,b,r,,peak])=>{
+    page.rings.map(([id,a,b,r,,peak])=>{
       const d=page.grounded?r*.006:0
-      return [a*.01+x0+d*.724,b*.01+z0+d*.69,peak*.01-d*.576]
+      const x=a*.01+x0+d*.724,z=b*.01+z0+d*.69
+      return [x,z,page.grounded?closedHeight(siloSurvey(page.rows.get(id)),x,z):peak*.01]
     })
   const earlier=rays(pts,true),later=rays(pts,true)
   if(tall){
     earlier.mesh(directBefore.position,directBefore.index,0,0)
     later.mesh(directAfter.position,directAfter.index,0,0)
-    assert(Math.max(...directAfter.position.filter((_,k)=>k%3===1))>43.1)
-    if(page.grounded){
-      assert.equal(ids.length,5)
+    assert(Math.max(...directAfter.position.filter((_,k)=>k%3===1))>(page.dome?32.1:page.feed?40.55:43.1))
+    if(page.feed){
+      const amended=structuredClone(rows)
+      siloDirect(i,j,amended)
+      assert.deepEqual(amended,rows.map(r=>page.rows.get(r[0])))
+      for(let k=0;k<rows.length;k++){
+        const stale=structuredClone(rows)
+        stale[k][4]++
+        const unchanged=structuredClone(stale)
+        siloDirect(i,j,stale)
+        assert.deepEqual(stale,unchanged)
+      }
+    }else if(page.grounded){
+      assert.equal(ids.length,page.dome?1:5)
       for(const r of rows){
         const source=structuredClone(r),copy=[r]
         siloDirect(i,j,copy)
@@ -193,12 +266,13 @@ for(const [key,page] of Object.entries(siloSites)){
       }
     }
   }
-  for(const [id,,,first,count] of page.original){
+  for(const [id,,,first,count] of page.retired??page.original){
     if(first==null)continue
     const end=first+count
     const active=spans.filter(q=>q.first<end&&q.end>first)
     assert.equal(active.length,1)
-    assert.equal(active[0].r[0],id)
+    if(page.retired)assert.equal(active[0].r,null)
+    else assert.equal(active[0].r[0],id)
     const used=indices(old,first,end)
     assert(used.length)
     earlier.mesh(old.position,used,s.x+600,s.z+600,1/32)
@@ -254,14 +328,14 @@ for(const [key,page] of Object.entries(siloSites)){
     if(!q||!q[1].length||id===3932394)continue
     const old=q[1].map(([x,z])=>row?closest(s,row,x0+x,z0+z):Infinity)
     const measured=q[1].map(([x,z])=>Math.abs(Math.hypot(x-a*.01,z-b*.01)-radius*.01))
-    stats(page.grounded?'grain radial':'radial',old,measured)
+    stats(label+'radial',old,measured)
   }
   const far=later.error()
-  if(probes)stats(page.grounded?'grain skyline':'skyline',earlier.error(),far)
+  if(probes)stats(label+'skyline',earlier.error(),far)
   else assert(far.every(v=>v<.61))
   for(let level=0;level<3;level++){
     const {obstacles,errors}=walk(now.world,s,current,pts,level)
-    if(probes)stats((page.grounded?'grain LOD':'LOD')+level,walk(prior.world,original,initial,pts,level).errors,errors)
+    if(probes)stats(label+'LOD'+level,walk(prior.world,original,initial,pts,level).errors,errors)
     else assert(errors.every(v=>v<.64))
     for(const r of current)if(siloSurvey(r)){
       const bin=siloSurvey(r)
@@ -278,8 +352,10 @@ for(const [key,page] of Object.entries(siloSites)){
     }
     if(!level){
       const roads=checkRoads(now.world,x0,z0,obstacles)
-      if(page.grounded)assert(roads>2300&&obstacles.length===12)
-      console.log(key,'control points',pts.length,'spans',page.original.filter(q=>q.length===6).length,
+      if(page.dome)assert(roads>400&&obstacles.length===1)
+      else if(page.feed)assert(roads>1000&&obstacles.length===6)
+      else if(page.grounded)assert(roads>2300&&obstacles.length===12)
+      console.log(key,'control points',pts.length,'spans',page.retired?.length??page.original.filter(q=>q.length===6).length,
         'obstacles',obstacles.length,'road samples',roads)
     }
   }
@@ -289,4 +365,5 @@ for(const [name,v] of Object.entries(totals)){
   console.log(name,v.points,v.common,old.toFixed(4),common.toFixed(4),all.toFixed(4))
   assert(v.common>0&&common<old)
   if(name.startsWith('grain'))assert(common<old*.2&&all<(name==='grain radial'?.076:.32))
+  if(name.startsWith('feedmill'))assert(common<old*.1&&all<.085)
 }

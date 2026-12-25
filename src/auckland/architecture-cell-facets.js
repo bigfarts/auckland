@@ -1,5 +1,6 @@
 import {facetTag} from './architecture-facet-planes.js'
 import {shedBaseStamps,shedFaces} from './architecture-garage-roof-data.js'
+import {pairedFaces} from './architecture-paired-data.js'
 import {cellFaces} from './architecture-cell-facets-data.js'
 
 // Street tiles and the horizon stream independently. Decode one 1,200 m
@@ -51,6 +52,11 @@ export function readCellFaces(text){
 
 export function cellFacetPage(i,j){
   return readCellFaces(cellFaces[i+'_'+j])
+}
+
+// Both surface generations must support the same house profile.
+export function pairedFacetPage(i,j){
+  return readCellFaces(pairedFaces[i+'_'+j])
 }
 
 // Most garages have the same source ring at every distance. If a street

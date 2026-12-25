@@ -17,6 +17,8 @@ import {landingVolumes} from './ferry-volumes.js'
 import {byronVolumes} from './architecture-byron-light.js'
 import {highBayPitch} from './architecture-high-bay-plan.js'
 import {millEnvelope} from './architecture-support.js'
+import {closedHeight,siloSurvey} from './architecture-silo-plan.js'
+import {loaderSite,terminalTop} from './architecture-loader-plan.js'
 import {campusVolumes,campusShelters} from './university-volumes.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {profile} from './architecture-elevation.js'
@@ -156,6 +158,18 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
         const c=Math.min(high,h-1)
         for(let k=a;k<=c;k++)grid[index+k*N]=k===high?finish:building
       }
+    }
+    const bin=kind===6&&siloSurvey(r)
+    const terminal=(fid===3920715||fid===3920717)&&loaderSite.unit(r)
+    if(bin?.grounded||terminal){
+      const floor=terminal?.open?id(terminal.eave-.46):low
+      polygon(s.x,s.z,.1,[path],index=>{
+        const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+        const high=id(terminal?terminalTop(terminal,x,z):closedHeight(bin,x,z))
+        const a=Math.max(levels[index]+1,floor),last=Math.min(h-1,high)
+        for(let k=a;k<=last;k++)grid[index+k*N]=k===high?finish:building
+      })
+      continue
     }
     const volumes=airportVolumes(fid)??landingVolumes(fid)??campusVolumes(fid)??byronVolumes(r)
     const link=kind===11&&airlink(r)

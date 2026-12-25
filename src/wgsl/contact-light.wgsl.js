@@ -106,10 +106,16 @@ fn contactGain(uv: vec2f, p: vec3f, angle: f32) -> vec3f {
     var axis = vec2f(cos(angle), sin(angle));
     let steps = select(sampleCount / 4, 2, u.travelFrame != 0u);
     let stride = 1.0 / f32(max(steps, 3));
+    let first = max(u.pixel.x / radius.x, 0.003);
+    let spread = select(0.785, 1.30, u.travelFrame != 0u);
     var occlusion = 0.0;
     for (var slice = 0; slice < 4; slice++) {
-      let plane = vec3f(axis, 0.0);
-      let tangent = normalize(plane - view * dot(plane, view));
+      // Rotate the screen frame into the plane perpendicular to the
+      // sightline. The projected ray stretches radially at the edge of
+      // a wide lens, while the solid angle per slice stays constant.
+      let shift = dot(axis, view.xy);
+      let tangent = vec3f(axis - view.xy * (shift / (1.0 - view.z)), shift);
+      let along = normalize(tangent.xy - view.xy * (shift / view.z));
       let side = dot(normal, tangent);
       // The unoccluded tangent has cos(theta) = -side / projection.
       let projection = max(0.0001, length(vec2f(front, side)));
@@ -117,11 +123,14 @@ fn contactGain(uv: vec2f, p: vec3f, angle: f32) -> vec3f {
       let start = fract(angle * 0.89442719 + f32(slice) * 0.381966);
       var horizon = tangentCos;
       var source = uv;
+      var previous = 0.0;
       for (var i = 0; i < steps; i++) {
         // Allocate more samples to the first centimetres of a joint.
         let r = (f32(i) + 0.89 * start) * stride;
-        let offset = 0.035 + 0.037 * start + 0.86 * r * r * r * r;
-        let at = uv + round(axis * radius * offset / u.pixel) * u.pixel;
+        let offset = first + 0.027 * start + spread * r * r * r;
+        let reach = min(0.43, 0.47 * (offset - previous) / offset);
+        previous = offset;
+        let at = uv + round(along * radius * offset / u.pixel) * u.pixel;
         if (any(abs(at - vec2f(0.5)) >= vec2f(0.5))) { continue; }
         let delta = positionAt(at) - p;
         let dist = length(delta);
@@ -129,7 +138,11 @@ fn contactGain(uv: vec2f, p: vec3f, angle: f32) -> vec3f {
         // Resolve only distinct samples above the receiving plane. The
         // rejection distance follows depth precision out to the skyline.
         if (slope <= 0.037 * dist + 0.00018 + 0.0000011 * p.z * p.z || dist >= 1.03) { continue; }
-        let elevation = dot(view, delta) / max(dist, 0.00001);
+        // A ledge starts between probes. Move its estimated near edge
+        // partway into that interval, preserving the height above the
+        // receiver and using the actual sample for colour and falloff.
+        let mid = delta - reach * (delta - normal * slope);
+        let elevation = dot(view, normalize(mid));
         let cut = mix(elevation, tangentCos, smoothstep(0.037, 1.03, dist));
         if (cut > horizon) { horizon = cut; source = at; }
       }

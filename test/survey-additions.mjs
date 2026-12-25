@@ -35,6 +35,36 @@ function edgeDistance(p,u,v){
   return Math.sqrt(value)
 }
 
+// Project the roof separately from the occupied plan. An extended
+// eave must show up in the far mesh without becoming a wall at grade.
+function coverProbes(m,source){
+  const {base:[ox,oz,c,s],roofs}=storeySurvey(m.r).sections
+  const {outline}=source
+  let hits=0,union=0
+  const probes=[]
+  const us=outline.filter((_,i)=>!(i%2)),vs=outline.filter((_,i)=>i%2)
+  for(let u=Math.min(...us)-1;u<Math.max(...us)+1;u+=.16){
+    for(let v=Math.min(...vs)-1;v<Math.max(...vs)+1;v+=.16){
+      let h=-Infinity
+      for(const [[l,r,a,b],planes] of roofs){
+        if(u>=l&&u<=r&&-v>=a&&-v<=b)
+          h=Math.max(h,Math.min(...planes.map(([x,y,z])=>x+y*u-z*v)))
+      }
+      const image=within(outline,u,v,1)
+      if(image||isFinite(h))union++
+      if(!image||!isFinite(h))continue
+      hits++
+      const x=ox+c*u-s*v,z=oz+s*u+c*v
+      if(edgeDistance(m.r[1],x-m.s.x,z-m.s.z)<.37)continue
+      if(probes.some(([a,b])=>Math.hypot(a-x,b-z)<2.4))continue
+      assert(!world.blocked(x,z,.18,q=>q.id===m.id))
+      probes.push([x,z,m.r[2]*.1+h])
+    }
+  }
+  assert(hits/union>.89&&probes.length>=8)
+  return probes
+}
+
 for(const [key,page] of Object.entries(surveyAdditions)){
   const [i,j]=key.split('_').map(Number)
   const sheet=raw('sheets',key),roof=raw('roofs',key)
@@ -94,21 +124,34 @@ for(const [key,page] of Object.entries(surveyAdditions)){
     assert.equal(Math.round(edgeDistance(ring,a[0],a[1])*100),control.guard[4])
     const samples=full?full[id]:control.checks
     if(full)assert.deepEqual(control.checks,control.checks.map((_,k)=>samples[Math.round(k*(samples.length-1)/4)]))
-    if(control.lowerWing){
+    if(control.lowerWing||control.pulseHips){
       const survey=storeySurvey(r)
-      assert(survey?.stepped&&survey.sections.joints.length)
+      assert(survey?.stepped)
       assert.deepEqual(storeySurvey(span.r)?.sections,survey.sections)
       assert.deepEqual(storeySurvey(bare.b.find(q=>q[0]===id))?.sections,survey.sections)
       assert.equal(survey.edge.length,ring.length/2)
-      assert.equal(survey.sections.roofs.length,control.lowerWing.upper.length+control.lowerWing.low.length)
+      if(control.lowerWing){
+        assert(survey.sections.joints.length)
+        assert.equal(survey.sections.roofs.length,control.lowerWing.upper.length+control.lowerWing.low.length)
+      }else{
+        assert.equal(survey.sections.roofs.length,control.pulseHips.ridges.length)
+        assert.equal(survey.sections.levels,r[7])
+        assert.equal(survey.sections.joints.length,0)
+        assert.equal(r[12].length,1+5*survey.sections.roofs.length)
+      }
       const old=r[12][2]
       r[12][2]++
       assert(!storeySurvey(r))
       r[12][2]=old
       assert(storeySurvey(r))
-      assert(samples.some(q=>q[2]-r[2]*.1>5.12)&&samples.some(q=>q[2]-r[2]*.1<4.54))
+      if(control.lowerWing)assert(samples.some(q=>q[2]-r[2]*.1>5.12)&&samples.some(q=>q[2]-r[2]*.1<4.54))
     }
     const surface=openingHeight(m,edges(corners(ring,s)))
+    const drip=control.pulseHips?coverProbes(m,control.pulseHips):[]
+    if(control.pulseHips){
+      const errors=samples.map(([u,v,h])=>Math.abs(h-r[2]*.1-surface(s.x+u,s.z+v)))
+      assert(errors.reduce((t,v)=>t+v,0)/samples.length<.12)
+    }
     if(control.ridgeSegments){
       const axes=control.ridgeSegments.map(q=>q[0])
       assert.equal(r[12].length,1+5*axes.length)
@@ -128,12 +171,18 @@ for(const [key,page] of Object.entries(surveyAdditions)){
         assert(within(ring,u,v,.1))
         error+=Math.abs(h-r[2]*.1-surface(s.x+u,s.z+v))
       }
-      assert(error/pulses.length<(control.ridgeSegments ? .16 : .34),'Roof height error '+id)
+      assert(error/pulses.length<(control.pulseHips ? .10 : control.ridgeSegments ? .16 : .34),'Roof height error '+id)
       laser.points+=pulses.length
       laser.error+=error
       laser.count++
     }
     const compare=(probe,tier)=>{
+      for(const [x,z,expected] of drip){
+        let delta=Infinity
+        probe(x,z,(_,y)=>delta=Math.min(delta,Math.abs(y-expected)))
+        assert(delta<.065,'Missing eave '+[id,tier,x,z,delta])
+        stats.rays++
+      }
       for(const [u,v,h] of samples){
         const x=s.x+u,z=s.z+v
         const expected=r[2]*.1+surface(x,z)

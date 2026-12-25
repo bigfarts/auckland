@@ -19,6 +19,7 @@ import {archived,owner} from './roof-halls-mesh.mjs'
 import {observations} from './roof-compound-surface.mjs'
 import {packRoofs} from './packed-roofs.mjs'
 import {previous} from './roof-spans.mjs'
+import {pairedFaces} from '../../src/auckland/architecture-paired-data.js'
 import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
 import {extraFaces} from '../../src/auckland/architecture-extra-facets.js'
 import {markEntryPitch} from '../../src/auckland/architecture-entry-facets.js'
@@ -29,10 +30,14 @@ import {stackSites} from '../../src/auckland/architecture-stack-covers.js'
 
 const [proposals,check,code,report]=process.argv.slice(2)
 const entries=process.argv.includes('--entries')
-const cells=entries||process.argv.includes('--cells')
+const paired=process.argv.includes('--paired')
+const cells=paired||entries||process.argv.includes('--cells')
 const heldRoofs=new Set([...Object.values(roofJunctions).flat(),...stackSites].map(q=>q[0]))
-if(!entries)for(const key of Object.keys(cellFaces))delete cellFaces[key]
-for(const key of Object.keys(extraFaces))delete extraFaces[key]
+for(const key of Object.keys(pairedFaces))delete pairedFaces[key]
+if(!paired){
+  if(!entries)for(const key of Object.keys(cellFaces))delete cellFaces[key]
+  for(const key of Object.keys(extraFaces))delete extraFaces[key]
+}
 const checks=observations(check)
 const controls=new Map(JSON.parse(readFileSync(new URL('roof-facets.json',import.meta.url))).controls
   .map(([key,id,,[base,w,h],[kind,n,style],ring])=>[id,{key,r:[id,ring,base,w,h,0,kind,n,style]}]))
@@ -133,6 +138,7 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
       continue
     }
     area(m.x,m.z,165)
+    if(paired)world.tiles.set(key,s)
     const before=palette(m)
     const at=fallback.get(id)??locate(packRoofs(i,j,[before]),p,n)??locate(packRoofs(i,j,[r]),p,n)
     if(!at){reject(id,used.some(a=>a.r?.[0]===id)?'occupied':'range',r[12]?.length??0);continue}
@@ -177,7 +183,8 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
     prepared.push({m,data,base,far,next,record,review})
   }
   if(page.length<3)continue
-  if(entries)extraFaces[key]=encodeFaces(page)
+  if(paired)pairedFaces[key]=encodeFaces(page)
+  else if(entries)extraFaces[key]=encodeFaces(page)
   else facetPages[key]=[...(facetPages[key]||page.slice(0,2)),...page.slice(2)]
   const actual=previous(i,j,p,n,size)
   applyFacets(i,j,prepared.map(q=>q.m.r),page)
@@ -200,6 +207,6 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
 let output='// Measured planes in NZTM. Generated with scripts/auckland/roof-facets-pack.mjs\nexport const facetPages={\n'
 for(const [key,page] of Object.entries(final))output+='  '+JSON.stringify(key)+':'+JSON.stringify(page)+',\n'
 output+='}\n'
-writeFileSync(code,entries?cellSource(final,'entries','entryFaces'):cells?cellSource(final):output)
+writeFileSync(code,paired?cellSource(final,'paired','pairedFaces'):entries?cellSource(final,'entries','entryFaces'):cells?cellSource(final):output)
 writeFileSync(report,JSON.stringify({chosen,skipped,counts}))
 console.log(chosen.length,counts)

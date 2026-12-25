@@ -93,7 +93,7 @@ function frame(b,[x,z,y,lower],X,Z,height,sleeve,half=2.8){
   })
 }
 
-function bank(b,[x,z,X,Z,h,d,yaw,count=3,finish=1,grade]){
+export function fieldBank(b,[x,z,X,Z,h,d,yaw,count=3,finish=1,grade]){
   const y=groundAt(b,x,z)
   if(!clear(b,x,z)||Math.abs(y-(grade??(h-17)))>.72)return
   // Align the three heads with the measured long axis of the bank.
@@ -135,6 +135,6 @@ export function fieldEquipment(b){
     if(b.covers(a[0],a[1]))frame(b,a,c[0],c[1],0,0,width*.5)
     if(b.covers(c[0],c[1]))frame(b,c,a[0],a[1],0,0,width*.5)
   }
-  for(const r of fieldLights)if(b.covers(r[0],r[1]))bank(b,r)
-  for(const r of trainingLights)if(b.covers(r[0],r[1]))bank(b,r)
+  for(const r of fieldLights)if(b.covers(r[0],r[1]))fieldBank(b,r)
+  for(const r of trainingLights)if(b.covers(r[0],r[1]))fieldBank(b,r)
 }

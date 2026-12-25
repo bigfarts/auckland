@@ -1,6 +1,7 @@
 // Compact crowns and short planted lengths often sit between a screen
 // and a gate. Keep measured runs separate from the continuous hedges.
 // Decode only the 1.2 km sheets touched by the nearby planting pass.
+import lowRows from './vegetation-low-beds-data.js'
 import rows from './vegetation-clump-data.js'
 import {hash,jitterSeed,clamp} from './world.js'
 import {gardenGap} from './vegetation-shrubs.js'
@@ -86,11 +87,59 @@ function recover(site,place,g){
   }
 }
 
+// Compact measured beds can be smaller than the three or four contiguous
+// metre cells required for a raster clump. Both surveys can cover the
+// same site. Run the smaller fits last and never shift a root to make room.
+const measured=new WeakMap()
+export function lowBeds(tile){
+  if(measured.has(tile))return measured.get(tile)
+  const groups=[],text=lowRows[tile.i+'_'+tile.j]
+  measured.set(tile,groups)
+  if(!text)return groups
+  const buf=atob(text)
+  for(let i=0;i<buf.length;i+=7){
+    const x=tile.x+(buf.charCodeAt(i)+256*buf.charCodeAt(i+1))/40
+    const z=tile.z+(buf.charCodeAt(i+2)+256*buf.charCodeAt(i+3))/40
+    const p=buf.charCodeAt(i+4)+256*buf.charCodeAt(i+5)+65536*buf.charCodeAt(i+6)
+    groups.push({x,z,yaw:-(p&31)*Math.PI/32,rx:(13+((p>>5)&31))/40,
+      rz:(13+((p>>10)&31))/40,h:(8+((p>>15)&31))/20,light:(p>>20)&7,dense:!!(p>>23)})
+  }
+  return groups
+}
+
+function lowBed(site,place,g){
+  const {x,z,rx,rz,h,yaw,dense}=g
+  const road=site.world.roadAt(x,z,16.4,usableRoad)
+  if(!road||!(road.road.flags&128)||road.d<road.road.half+1.2)return
+  // These are representative garden forms. The returns measure spread,
+  // top density and height but do not distinguish individual species.
+  // Keep the open, upright scaffold for genuinely slender crowns.
+  const slender=h>2*Math.max(rx,rz)
+  const form=dense?h>1.28?'griselinia':'hebe':h>=1.32&&slender?'karamu':
+    h>1.06?'hebe':rx>1.27*rz?'flax':'astelia'
+  const light=6.32+.202*g.light
+  const height=h*(form==='hebe'||form==='griselinia'?1.076:1)
+  // An end of the patch may overhang a walk or gate. Try its inner
+  // ellipse in that case, retaining the observed direction and height.
+  for(const f of [1,.782]){
+    const span=rx*f,r=rz*f,margin=1.167*Math.max(r,span)
+    if(f<1&&Math.min(r,span)<.31)continue
+    if(!available(site,x,z,height,margin))continue
+    if(!place(site,form,x,z,height,r,{margin:margin+.205,wall:margin+.18,span,
+      yaw,light,bed:true,spread:margin,exclusive:true}))continue
+    site.block.crowns.at(-1).lowBed=true
+    return
+  }
+}
+
 export function gardenClumps(site,place){
   const b=site.block
   const radius=b.size*.5+5.4
   for(const tile of site.world.near(b.cx,b.cz,radius))for(const g of plantingClumps(tile)){
     if(Math.abs(g.x-b.cx)>radius||Math.abs(g.z-b.cz)>radius)continue
     recover(site,place,g)
+  }
+  for(const tile of site.world.near(b.cx,b.cz,b.size*.5))for(const g of lowBeds(tile)){
+    if(b.covers(g.x,g.z))lowBed(site,place,g)
   }
 }

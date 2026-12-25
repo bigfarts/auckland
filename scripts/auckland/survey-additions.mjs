@@ -36,7 +36,7 @@ function distance(r,x,z){
   return Math.sqrt(min)
 }
 
-function record(s,r,local){
+function record(s,r,local,pulseHips){
   const id=r[0],m={...pathBounds(r[1],.1,s.x,s.z),id,s,r}
   assert(dwelling(r)&&[6,11,16,21].includes(r[12]?.length)&&!r[10]?.length&&!r[11]?.length)
   let palette
@@ -49,8 +49,17 @@ function record(s,r,local){
   if(r[15]?.sections){
     const {sections,edge}=r[15]
     assert.equal(edge.length,r[1].length/2)
-    assert(edge.every(n=>Number.isInteger(n)&&sections.roofs[n]))
-    assert(sections.joints.length&&sections.levels===2)
+    const valid=n=>Number.isInteger(n)&&sections.roofs[n]
+    if(pulseHips){
+      // The existing wing renderer resolves continuous shared roofs
+      // at the intersections of their hip planes. No step walls here.
+      assert(sections.roofs.length===pulseHips.ridges.length&&sections.levels===r[7])
+      assert(!sections.joints.length)
+      assert(edge.every(q=>Array.isArray(q)?q.length>1&&q.every(valid):valid(q)))
+    }else{
+      assert(edge.every(valid))
+      assert(sections.joints.length&&sections.levels===2)
+    }
     plan.push({id,stamp:pitchStamp(r),edge,sections})
   }
   return plan
@@ -66,7 +75,7 @@ for(const key of new Set(sources.map(q=>q.sheet))){
   const crc=positionCRC(raw.subarray(base+8,base+8+n*6))
   const page=[n,length]
   const occupied=new Set(),plans=s.b.slice()
-  for(const {sheet,id,guard,period,lean,projection} of sources){
+  for(const {sheet,id,guard,period,lean,projection,pulseHips} of sources){
     if(sheet!==key)continue
     const [r]=fit[id]
     assert.equal(r[0],id)
@@ -74,7 +83,7 @@ for(const key of new Set(sources.map(q=>q.sheet))){
     assert(!ids.has(id)&&Number.isSafeInteger(id)&&id< -1e11)
     ids.add(id)
     const local=period==='local'
-    const q=record(s,r,local)
+    const q=record(s,r,local,pulseHips)
     const stamp=vicinityStamp(s,[q],3)
     assert.equal(stamp,vicinityStamp(bare,[q],3))
     const address=s.d.filter(([x,z])=>distance(q,x,z)<.5)

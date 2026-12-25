@@ -30,6 +30,7 @@ import {joinWeight,sealJunctions,shoulderEdges} from './terrain-joins.js'
 import {pakurangaSeal} from './terrain-pakuranga.js'
 import {atPort,apronVertex,paintApron,openChannel,sealedAsphalt} from './quay-profile.js'
 import {yardAisle,yardBays} from './quay-yard-paint.js'
+import {sealedCircuit,cementCircuit} from './quay-terminal-paint.js'
 import {meshVertex,groundStep,groundAt} from './streetscape-height.js'
 import {retain,cutSampler} from './streetscape-cut.js'
 import {naturalCover} from './vegetation-floor.js'
@@ -222,6 +223,7 @@ export function roadLayers(b,pad=2){
       ids.set(tag,index)
       items[index]={x,z,p,k,w:w*.01,lanes,flags,speed,name,id,road:isRoad(r),aisle:k===21&&!!aisles[j]}
       if(id===12263863&&laneStamp(r)===880530726)items[index].oxide=true
+      if(k===9&&sealedCircuit(tile,r))items[index].serviceTar=true
       if(k===21&&(b.level<2||b.quality>0)){
         const crossing=kawanaCrossing(tile,r)
         if(crossing)items[index].crossing=crossing
@@ -378,7 +380,7 @@ export function raster(b,size,groundHeight=null){
       }
       if(k===9&&(!item.name||flags&8)){
         if(ngaohoAisle(item.id))mappedAccess(g,item,true)
-        else stroke(g,item,w,(port&&yardAisle(item.id))||STONE)
+        else stroke(g,item,w,item.serviceTar?sealedAsphalt:(port&&yardAisle(item.id))||STONE)
       }
     }else if(item.oxide){
       // Oxide aggregate from the crossing walk to the Belvedere.
@@ -545,6 +547,7 @@ export function raster(b,size,groundHeight=null){
   cutPaving(g,b)
   if(silverdaleNear(cx,cz,radius+pad))silverdalePaint(g)
   if(port){
+    cementCircuit(g,b)
     yardBays(g,b)
     openChannel(g)
   }

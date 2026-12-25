@@ -25,19 +25,25 @@ The grass field immediately to the north is outside this registration.
    dashes in the rotated image. Trace the stepped turf rim against
    the paved apron. Stroke widths near 11 cm are estimates from
    markings only one or two aerial pixels wide. Preserve both changes
-   in brightness at the batting strip. The photograph has different
-   goal positions from the laser survey and shows only covers at
-   the two central mast sites. Keep those positions open.
+   in brightness at the batting strip. One goal has moved and the
+   photograph shows only covers at the two central mast sites. Keep
+   those positions open.
 4. Mask bright paint, concrete, the cricket strip and deep shadows
    by chromatic differences. Hold out one square metre in every
    4 m × 4 m block, then smooth the remaining green values at
-   sigma 2.55 m. Sample every 7 m. Store 357 values as one digit
-   each, using fixed red and blue differences representative of this
-   turf. For this smooth field, mean absolute RGB error on 39,872
-   held-out probes falls from 5.73 levels with one median colour
-   to 3.74 out of 255. This checks variation in one aerial image,
-   before texture, shading and the viewer's tone mapping. The paving
-   worker uses 35 overlapping gradients in the existing nap slot.
+   sigma 1.35 m. Sample every 3.5 m. Store 1,353 values as
+   hexadecimal digits. The red difference is close to 20 and the
+   blue difference varies from about 13 to 22 across this range.
+   Use these measured trends and distribute the rounding error across
+   a 173 × 141 mask. Compute it once per active worker. The two-axis
+   interpolation avoids bands along the rows. This adds no fragment
+   shader work or external image requests.
+5. Read the actual mask bytes back in the CPU test. Under bilinear
+   interpolation, mean absolute RGB error on 39,872 held-out probes
+   falls from 5.73 levels with one median colour to 3.71 out of 255.
+   The same holdout was used to compare grid sizes. This checks
+   variation in one aerial image before texture, shading and tone
+   mapping. It cannot establish colour under different illumination.
 
 ## Checks
 
@@ -74,6 +80,51 @@ classification. All nine observations above 27 m elevation there span
 Keep the shrub outside the south-east corner, which has 225 upper
 foliage returns with depth in both directions. Both viewing ranges
 match only the original stem addresses and quantized heights.
+
+## Floodlights, crossbars and ball stops
+
+The [2024 laser positions](field-frames.md#replay) bracket the white
+frames at three of the four ends. Along the western field south end
+46 elevated samples also form a bar, but its counterpart in the image
+is about 14 m to the west. That end stays clear. At the other three
+ends the 168 measured samples and photographic rail centres agree to
+within 0.7 m. One is a little off the line in the laser survey. Keep
+the photographed positions and laser elevations. At least 98% of each
+central transect has white returns. A parallel bar shadow contrasts
+with both sides by 19–21 levels. The rear ground rails extend about
+1.94 m from the mouth. The exact net fit and day-to-day frame
+movements are unknown. Leave the goal mouths open.
+
+The east side has two five-head masts matching 82 and 87 elevated
+laser returns, with the same [shadow and head checks](field-banks.md)
+as the west side. Preserve the open area between pitches even though
+the lasers show a further two light clusters. The urban orthophoto
+shows flush covers at these positions, with no mast shadows.
+
+Measure the projected shadows of the ball-stop uprights against
+parallel samples 25 cm to either side. All 39 supports show a median
+drop of at least 8 levels, while probes moved 1 m east and south in
+the pitch frame give at most zero. In the 36 supported spans, 1,711
+elevated laser observations fall within 38 cm of the alignment.
+One short part of the western sideline has no returns above 3.3 m.
+Both adjoining tall supports cast strong shadows for their full
+height. Keep the common top cable there. Exclude the eastern bank
+where terrain and mesh cannot be separated, and leave the northern
+approaches accessible. Cord spacing, colours, post diameters and cable
+heights within each span are estimates. Retain the open mesh in the
+two closest views and just the poles and cable at distance.
+
+```sh
+node test/ball-stops.mjs
+python3 scripts/auckland/ball-stops.py "$LAS" "$NATIVE"
+```
+
+This uses the same tile and cache. The four streamed districts add
+3,744, 2,200 and 1,468 triangles at the three detail levels. The test
+walks the open approaches, through each mouth and between the fields,
+checks all 1,476 probes on the barrier lines and both ends of each
+frame, and checks that moving a road or changing grade drops
+conflicting equipment.
 
 Aerial © Auckland Council and Toitū Te Whenua LINZ. LiDAR ©
 Regional Software Holdings Ltd. CC BY 4.0. Geography © OpenStreetMap

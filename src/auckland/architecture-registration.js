@@ -8,13 +8,14 @@ import {gardens} from './architecture-kowhai-plan.js'
 import {baySpans} from './architecture-open-bays-data.js'
 import {renewOutlook,passageOutlook,rebuiltOutlook} from './architecture-renewed.js'
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
+import {loaderSite} from './architecture-loader-plan.js'
 import {inferenceRanges} from './architecture-inferred-data.js'
 import {ridgeSpans} from './architecture-ridge-plan.js'
 import {inferredGroups} from './architecture-inferred-groups-data.js'
 import {tankRanges} from './architecture-tank-plan.js'
 import {facetPages} from './architecture-facet-data.js'
 import {extraFacetPage} from './architecture-extra-facets.js'
-import {cellFacetPage,garageFacetPage} from './architecture-cell-facets.js'
+import {cellFacetPage,garageFacetPage,pairedFacetPage} from './architecture-cell-facets.js'
 import {fallRanges} from './architecture-fall-data.js'
 import {bayRanges} from './architecture-bay-data.js'
 import {warehouseRanges} from './architecture-warehouse-data.js'
@@ -148,7 +149,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const cells=applyRanges(cellFacetPage(i,j),i,j,p,n,size,facets,true)
   const extra=applyRanges(extraFacetPage(i,j),i,j,p,n,size,cells,true)
   const garageRoofs=applyRanges(garageFacetPage(i,j),i,j,p,n,size,extra,true)
-  const silos=siloRanges(i,j,p,n,size,garageRoofs)
+  const paired=applyRanges(pairedFacetPage(i,j),i,j,p,n,size,garageRoofs,true)
+  const silos=siloRanges(i,j,p,n,size,paired)
   const rest=i===0&&j===-2?applyRanges(daldySpan,i,j,p,n,size,silos,true):tankRanges(i,j,p,n,size,silos)
   if(i!==2||j!==0){
     const front=i===0&&j===-1?applyRanges(grahamSpan,i,j,p,n,size,rest,true):rest
@@ -156,6 +158,7 @@ export function registeredBuildings(i,j,p,n,size,prior){
     const reviewed=applyRanges(inferenceRanges[i+'_'+j],i,j,p,n,size,slabs,true)
     const rebuilt=rebuiltOutlook(i,j,p,n,size,reviewed)
     const groups=applyRanges(inferredGroups[i+'_'+j],i,j,p,n,size,rebuilt,true)
+    if(i===1&&j===-2)return applyRanges(loaderSite.spans,i,j,p,n,size,groups,true,true)
     if(i===-2&&j===0)return applyRanges(ridgeSpans,i,j,p,n,size,groups,true)
     if(i===3&&j===8){
       const neighbour=applyRanges(mahunga.spans,i,j,p,n,size,groups,true,true)

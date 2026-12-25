@@ -246,7 +246,7 @@ Drive and Hikuawa Road. Use the same BB32_0630 photo and laser evidence
 as above. Each plan has its own address and at least 2.1 m separation
 from the adjoining plans in this group. All 1,111 cells on these plans
 rise 1.75 m or more above the terrain. The two neighbouring roofs with
-large gaps in the surface grid are outside this selection.
+large gaps in the surface grid are treated separately below.
 
 The first four plans have a local aerial displacement of (+0.26, −0.01)
 and the other three (+0.23, +0.02) metres east and south per metre above
@@ -328,6 +328,51 @@ the tapered private pad. The 18,472 walk samples include the middle
 and two outer tracks of the six public crossings. No step exceeds
 0.190 m.
 
+### Repehina Road where the surface grid is incomplete
+
+In BB32_0630 the two roofs continuing around the bend are visible in
+the aerial despite 24 of 142 and 14 of 159 surface cells rising less
+than 1.75 m above the terrain. Each has one address and a clear interval
+to its neighbours. The raw cloud confirms that these gaps do not reach
+the ground. No class 2 returns, including later echoes, land inside the
+walls. No usable first returns reach within 1.75 m of the building datum.
+Retain the gaps in the source grid. Use only interior cells agreeing
+with the measured surface within 25 cm when estimating roof colour.
+
+Trace the principal drip lines separately from the walls, guided by
+the 75 mm aerial and strip 2195 of the same laser survey. The line
+centres in `pulseHips.ridges` follow the compound roof convention above.
+The roof outlines, initial crests and eave levels are approximate.
+Estimate one common pitch within each group, fitting one crest on
+the two-storey house and four on its single-storey neighbour. Clip
+each set of planes at the nominal eave, 5.40 m and 2.85 m above the
+respective base. Use the outer surface of the overlapping hips. Their
+horizontal projections cover 202.21 and 229.81 m². The ratios of
+intersection to union with the traced main roofs are 0.976 and 0.940.
+The enclosed plans occupy 143.05 and 158.25 m². The difference includes
+sheltered space along the walls and under the drips. The exterior
+probes check the overhead roof and clear space below in all four meshes.
+
+Only one strip crosses these two plans. Hold back whole square metres
+where the floor of local east plus three times the floor of local south
+is divisible by four. Of 298 and 257 classified building first returns
+in the walls, 77 and 61 are held out this way. The mean absolute height
+differences on those checks are 4.7 and 7.8 cm. The 95th percentiles
+are 11.7 and 23.3 cm. Each ridge requires at least ten training samples
+and four withheld samples. Check the packed geometry again at 59 and 49
+of the withheld points inset at least 65 cm, and separately at all 427
+inset building first returns. The latter differ by 5.0 cm on average.
+These comparisons use the same source as the plans and the grid.
+
+Use the fitted drip line directly for the aerial registration, allowing
+no further 36 cm projection. Combine both plans with the preceding
+three at the bend. At (+0.23, −0.01) m/m the contrast improves by
+98.7% and 12.8% over the starting slope. The solution stays at that
+grid location when either new roof is omitted. Both 60 cm image checks
+peak at zero offset with correlations of 0.994 and 0.992. Keep the
+first three registrations as originally fitted. The aerial does not
+resolve the exact positions of windows, doors or lower patio fittings.
+
 ## 65 Heybridge Street, Manurewa
 
 The building beside garage 4235585 is present in the photography but
@@ -370,10 +415,9 @@ From the project root with the [elevation cache](inferred-groups.md#reproduction
 and viewer data present, run the following to re-fit and check the plans.
 The short test needs no external files and samples five points per house.
 For the full check install `laspy[lazrs]` and SciPy in addition to the
-grid fitter dependencies. Supply the laser tile as `BB32_1324.laz`
-in the directory named by the last argument. To replay the raw echoes
-for all registered additions on sheet 11_11, place `BB32_0630.laz` there
-too. The support file contains derived test coordinates. Keep it local.
+grid fitter dependencies. Place both `BB32_1324.laz` and `BB32_0630.laz`
+in the directory named by the last argument. The support file contains
+derived test coordinates. Keep it local.
 
 ```sh
 WORK=screens/check-additions
