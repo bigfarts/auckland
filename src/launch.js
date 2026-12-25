@@ -27,12 +27,19 @@ async function launch(){
   }catch{
     // Registration is optional. The document-level retry remains available.
   }finally{clearTimeout(timer)}
+  let release
   try{
+    const [{reserveDevice},{hosted,prepareSurvey}]=await Promise.all([
+      import('./webgpu/device.js'),import('./auckland/published.js')
+    ])
+    if(hosted()){
+      release=await reserveDevice()
+      prepareSurvey(new URLSearchParams(location.search))
+    }
     await import('./main.js')
-  }catch{
-    window.dispatchEvent(new CustomEvent('walk-load-failure',{
-      detail:{message:'The viewer could not finish loading. Check your connection.',retry:true}
-    }))
-  }
+  }catch(error){
+    const message=error.unavailable?error.message:'The viewer could not finish loading. Check your connection.'
+    window.dispatchEvent(new CustomEvent('walk-load-failure',{detail:{message,retry:!error.unavailable}}))
+  }finally{release?.()}
 }
 launch()

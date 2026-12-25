@@ -1,3 +1,4 @@
+import {hosted,published} from './published.js'
 import {northcoteID} from './monument-sites.js'
 import {laneRail} from './terrain-service-ridges.js'
 // Local, seekable sheets. A script envelope also works from a double-clicked
@@ -64,58 +65,7 @@ export const keyOf=(i,j)=>i+'_'+j
 export const cellOf=(x,z)=>[Math.floor(x/SPAN),Math.floor(z/SPAN)]
 const pending=new Map()
 const section=(path,ext='.js')=>new URL((import.meta.env?.BASE_URL||'./')+'Auckland-data/'+path+ext,document.baseURI).href
-// Pages serves the viewer. The same checked-in survey files are larger
-// than a Pages site, so get the requested files directly from this repo.
-// Cross-origin responses are read only as data and never executed.
-const remote=globalThis.location?.hostname==='bigfarts.github.io'&&location.pathname.startsWith('/auckland/')
-const source='https://raw.githubusercontent.com/bigfarts/auckland/main/Auckland-data/'
-// A single stalled raw file used to hold every neighbouring street
-// and the distant scene for 28 seconds before the first retry. Bound
-// time without progress, not the duration of a large, active transfer.
-async function surveyText(response,arm){
-  if(!response.body?.getReader)return response.text()
-  const reader=response.body.getReader(),decoder=new TextDecoder()
-  const chunks=[]
-  try{
-    for(;;){
-      const {done,value}=await reader.read()
-      if(done)break
-      chunks.push(decoder.decode(value,{stream:true}))
-      arm()
-    }
-    chunks.push(decoder.decode())
-    return chunks.join('')
-  }finally{reader.releaseLock()}
-}
-async function published(path){
-  const prefix='globalThis.loadAuckland("'+path.split('/').at(-1)+'","'
-  const optional=path.startsWith('footways/')
-  for(let attempt=0;;attempt++){
-    const controller=new AbortController()
-    const wait=optional?2950:[7950,14500,28000][attempt]
-    let timer
-    const arm=()=>{
-      clearTimeout(timer)
-      timer=setTimeout(()=>controller.abort(),wait)
-    }
-    arm()
-    try{
-      const response=await fetch(source+path+'.js',{signal:controller.signal,
-        cache:attempt?'reload':'default',credentials:'omit',referrerPolicy:'no-referrer'})
-      if(!response.ok){
-        response.body?.cancel().catch(()=>{})
-        throw Error('Survey response '+response.status+' for '+path)
-      }
-      arm()
-      const data=(await surveyText(response,arm)).trim()
-      if(!data.startsWith(prefix)||!data.endsWith('");'))throw Error('Invalid Auckland data for '+path)
-      return data.slice(prefix.length,-3)
-    }catch(error){
-      if(attempt>=2||optional)throw error
-    }finally{clearTimeout(timer)}
-    await new Promise(done=>setTimeout(done,413*3**attempt+Math.random()*185))
-  }
-}
+const remote=hosted()
 globalThis.loadAuckland=(id,data)=>{
   const key=globalThis.document?.currentScript?.dataset?.aucklandData||id
   const p=pending.get(key)

@@ -1,3 +1,4 @@
+import {takeDevice} from './device.js'
 import {context} from './context.js'
 import {readPixels} from './read-pixels.js'
 import {frames} from './frames.js'
@@ -183,16 +184,7 @@ function configure(gl,device,canvas,hdr,flags){
 }
 
 export async function backend(canvas,opts,quality){
-  const request=async()=>{
-    if(!navigator.gpu||!globalThis.isSecureContext)return null
-    const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'})
-    if(!adapter)return null
-    const options=['float32-filterable','float32-blendable','texture-compression-bc','texture-compression-etc2','texture-compression-astc']
-    return adapter.requestDevice({label:'Auckland city',requiredFeatures:options.filter(name=>adapter.features.has(name))})
-  }
-  let device
-  try{device=await request()}catch(e){console.warn('WebGPU device unavailable',e)}
-  if(!device)throw Object.assign(Error('WebGPU unavailable'),{unavailable:true})
+  const device=await takeDevice()
   const hdr=quality>0&&opts.get('display')!=='sdr'&&(opts.get('display')==='hdr'||matchMedia('(dynamic-range: high)').matches)
   return configure(context(canvas,device),device,canvas,hdr,opts)
 }
