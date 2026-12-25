@@ -288,18 +288,43 @@ export function signSite(ctx,p,q,items,blades){
       test(x+dx,z+dz,cost)
     }
   }
-  // Prefer the exact observation when safe, including small survey
-  // offsets behind a bicycle lane. Then walk the near verge, staying
-  // on the same corner and avoiding posts on the opposite side.
-  if(!q.approach||Math.abs(along)<2.247&&side>.28)
-    test(p.x,p.z,Math.abs(side-ref)*.162+.119)
-  const originX=q.x+nx*ref,originZ=q.z+nz*ref
-  test(originX,originZ,0)
-  for(const {along,inset,cost} of offsets){
-    if(cost>=min)break
-    if(peg&&Math.abs(along)>2.25)continue
-    if(q.approach&&(along>2.35||along< -3.814))continue
-    test(q.x+tx*along+nx*inset,q.z+tz*along+nz*inset,cost)
+  // A residential corner often has several metres of curved kerb
+  // before the straight approach. Give Way posts can stand
+  // well upstream of their limit line, near the approach triangle.
+  // Accept only an unambiguous AT observation on the incoming verge.
+  const e=q.approach?.e
+  const setback=e&&q.approach.back-q.approach.distance
+  if(!ctx.source&&p.sources?.length===1&&marker==='give'&&
+      e&&e.k>=5&&e.k<=7&&e.flags&128&&!(e.flags&1)&&!e.circle&&
+      q.hand===1&&road.id===e.id&&Math.abs(road.tx*tx+road.tz*tz)>.96&&
+      setback>=1.25&&setback<=8.25&&side>=.2&&side<=3.55){
+    // Preserve a clear measured position. Allow a small correction
+    // for differences between the AT, seal and footway surveys.
+    test(p.x,p.z,0)
+    // At a conflict try eight headings from each of the first five
+    // rings, at most 1.08 m from this observation.
+    if(!best)for(let i=0;i<radial.length;i+=3){
+      const [dx,dz,cost]=radial[i]
+      if(cost>1.08*.41||cost*2>=min)break
+      const back=setback-dx*tx-dz*tz
+      if(back<1||back>8.25||side+dx*nx+dz*nz<.25)continue
+      test(p.x+dx,p.z+dz,cost*2)
+    }
+  }
+  if(!best||ctx.source){
+    // Prefer the exact observation when safe, including small survey
+    // offsets behind a bicycle lane. Then walk the near verge, staying
+    // on the same corner and avoiding posts on the opposite side.
+    if(!q.approach||Math.abs(along)<2.247&&side>.28)
+      test(p.x,p.z,Math.abs(side-ref)*.162+.119)
+    const originX=q.x+nx*ref,originZ=q.z+nz*ref
+    test(originX,originZ,0)
+    for(const {along,inset,cost} of offsets){
+      if(cost>=min)break
+      if(peg&&Math.abs(along)>2.25)continue
+      if(q.approach&&(along>2.35||along< -3.814))continue
+      test(q.x+tx*along+nx*inset,q.z+tz*along+nz*inset,cost)
+    }
   }
   // At a recessed parking row the back kerb can be much farther
   // than the standard search from the through lane. Only look here

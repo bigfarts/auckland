@@ -107,6 +107,11 @@ https://kartaview.org/details/3644289/125
 https://kartaview.org/details/3644289/128
 https://creativecommons.org/licenses/by-sa/4.0/
 
+Give Way sign support estimates and comparison points. KartaView contributor 40982 and Grab, sequence 3587601 frames 73–74, 6 October 2020, and 3595337 frames 24–25, 17 May 2020. The derived measurements in scripts/auckland/sign-setbacks.md and test/sign-setbacks.mjs are adapted under CC BY-SA 4.0. The positions use the Auckland Transport sign inventory and OpenStreetMap approaches. Checks use Auckland 2024 LiDAR and 2024–25 urban orthophotos via LINZ.
+https://kartaview.org/details/3587601/74
+https://kartaview.org/details/3595337/25
+https://creativecommons.org/licenses/by-sa/4.0/
+
 Stats NZ, regional council boundaries, CC BY 4.0. Used to identify survey coverage.
 https://www.arcgis.com/home/item.html?id=9a42b0c842f949f186d5df163d3b6bfe
 

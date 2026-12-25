@@ -13,13 +13,14 @@ import {delineators} from './streetscape-delineators.js'
 import {resolveFaces,supplements} from './streetscape-directions.js'
 
 const zinc=0x9b9c92,grey=0x92958f,ivory=0xe9e9df
+const triangle=type=>type==='give'||type==='rotary'
 const circle=new Set(['speed','entry','left','right','beacon','ban','bay'])
 
 export function panel(b,face,x,y,z,w,h,both=false,depth=.018){
   const sign=face.type
   const detail=!b.level
-  const thickness=sign==='blade'?.023:depth
-  const tint=both?sign==='blade'?face.extra?0x1c4382:0x12593e:0xccc8bc:grey
+  const thickness=sign==='blade'?.023:triangle(sign)?.006:depth
+  const tint=both?sign==='blade'?face.extra?0x1c4382:0x12593e:0xccc8bc:triangle(sign)?0xb4b6b2:grey
   if(circle.has(sign))b.pipe([x,y,z-thickness],[x,y,z],w*.495,tint,'metal',w*.495,detail?20:12)
   else if(sign==='stop')b.at(x,y,z,0,()=>{
     b.pipe([0,0,-thickness],[0,0,0],w*.5385,tint,'metal',w*.5385,8)
@@ -27,7 +28,7 @@ export function panel(b,face,x,y,z,w,h,both=false,depth=.018){
   else if(sign==='warn')b.at(x,y,z,0,()=>{
     b.box(0,0,-thickness*.5,w*.697,h*.697,thickness,tint,'metal')
   },0,Math.PI*.25)
-  else if(sign==='give'||sign==='rotary'){
+  else if(triangle(sign)){
     const pts=[[-.493*w,.49*h],[0,-.491*h],[.493*w,.49*h]]
     b.face('metal',tint,...pts.map(([u,v])=>[x+u,y+v,z]))
     b.face('metal',tint,...pts.map(([u,v])=>[x+u,y+v,z-thickness]).reverse())
@@ -56,8 +57,33 @@ function mast(b,x,z,h,white=true,r=.0355){
   b.hit(x,z,r*2,r*2)
 }
 
-function bracket(b,y,w,h){
+// Single Give Way supports on ordinary verges have a white, square
+// section. Darken the painted foot down into the grass or pavement.
+function squarePost(b,h,angle){
+  b.at(0,0,0,angle,()=>{
+    const foot=-.195,cap=h+.015
+    b.box(0,(foot+cap)*.5,0,.078,cap-foot,.074,0xdedfd7,'paint',.79)
+    if(!b.level){
+      b.box(0,-.052,0,.081,.222,.077,0xb7b6ab,'paint',.52)
+      b.box(0,h+.019,0,.08,.012,.076,0xc7c8c2,'paint')
+    }
+    b.hit(0,0,.078,.074)
+  })
+}
+
+function bracket(b,y,w,h,type){
   if(b.level)return
+  if(triangle(type)){
+    // Follow the tapered back plate. A rectangular rail on the lower
+    // fixing otherwise sticks past both sides of the visible triangle.
+    for(const [v,span] of [[.394,.841],[-.188,.235]]){
+      const mid=y+v*h
+      b.box(0,mid,.052,span*w,.028,.035,zinc,'metal',.73)
+      b.box(0,mid,0,.094,.039,.086,0x888c87,'metal')
+      for(const side of [-1,1])b.box(side*.034,mid,-.048,.014,.015,.013,0xc3c5c1,'metal')
+    }
+    return
+  }
   const width=Math.max(.115,Math.min(w*.583,.417))
   for(const off of [-.194,.194]){
     const mid=y+off*h
@@ -237,8 +263,10 @@ function renderSite(b,q,site){
   const {x,z,walk,items,blades,mount}=site
   const chevron=items[0]?.face.type==='chevron'
   const control=items.some(a=>['give','rotary','stop'].includes(a.face.type))
+  const square=!mount&&!blades.length&&items.length===1&&items[0].face.type==='give'
+  const vergeHeight=q.road.flags&128?(square?2.165:2.015):1.52
   const bottom=mount?.height?mount.height-items[0].h*.5:
-    walk?2.508:chevron?1.036:q.road.flags&128?2.015:1.52
+    walk?2.508:chevron?1.036:vergeHeight
   if(chevron&&items[0].w>1&&items.length===1&&!blades.length){
     const {angle,w,h,face}=items[0]
     chevronBoard(b,x,z,angle,w,h,bottom,face)
@@ -271,7 +299,8 @@ function renderSite(b,q,site){
         b.pipe([0,4.071,0],[0,top,0],.051,zinc,'metal',.047,b.level?6:10)
         b.pipe([0,top-.023,0],[0,top+.011,0],.052,grey,'metal',.049,8)
       }
-    }else mast(b,0,0,top,!!blades.length||control||items[0]?.w>.591,blades.length?.043:.0355)
+    }else if(square)squarePost(b,top,items[0].angle)
+    else mast(b,0,0,top,!!blades.length||control||items[0]?.w>.591,blades.length?.043:.0355)
     for(const {text,w,h,y,angle,legacy,poppy} of labels){
       b.at(0,y,0,angle,()=>{
         const start=mount?.arm?.153:mount?.082:.068
@@ -288,7 +317,7 @@ function renderSite(b,q,site){
       y-=h*.5+.043
       b.at(0,y,0,angle,()=>{
         panel(b,face,0,0,.075,w,h)
-        bracket(b,0,w,h)
+        bracket(b,0,w,h,face.type)
       })
       if(back)b.at(0,y,0,angle+Math.PI,()=>{
         panel(b,back,0,0,.075,w,h)

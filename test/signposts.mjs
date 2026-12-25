@@ -1,4 +1,5 @@
 // node test/signposts.mjs             Representative corners and roads
+// node test/signposts.mjs --controls      All surveyed Stop and Give Way cells
 // node test/signposts.mjs --all --diag    Every AT survey sheet and seam
 import assert from 'node:assert/strict'
 import {district} from './district.mjs'
@@ -14,9 +15,10 @@ import {groundStep,meshVertex,retainedHeight} from '../src/auckland/streetscape-
 import {apronVertex} from '../src/auckland/quay-profile.js'
 
 const full=process.argv.includes('--all'),diag=process.argv.includes('--diag')
+const controls=!full&&process.argv.includes('--controls')
 const {world,area,get,keys,sheet}=district()
 const problems={},examples={},seen=new Map(),solved=new Set()
-const stats={rows:0,cells:0,sites:0,controls:0,matched:0,aligned:0,names:0,stacks:0,onSignals:0,islands:0,delineators:0,pairedSpeeds:0}
+const stats={rows:0,cells:0,sites:0,controls:0,matched:0,setbacks:0,aligned:0,names:0,stacks:0,onSignals:0,islands:0,delineators:0,pairedSpeeds:0}
 const d2=(p,q)=>(p.x-q.x)**2+(p.z-q.z)**2
 function issue(kind,p,other){
   problems[kind]=(problems[kind]||0)+1
@@ -165,7 +167,19 @@ function check(b,p,all){
       const {tx,tz}=c.e,dx=x-c.j.x,dz=z-c.j.z
       if(tx*control.nx+tz*control.nz>-.885)issue('direction',p)
       if(dx*tz-dz*tx<0&&!(c.e.flags&1))issue('wrongSide',p)
-      if(Math.abs(-dx*tx-dz*tz-c.distance)>4.11)issue('pastLine',p)
+      const back=-dx*tx-dz*tz-c.distance
+      // A real upstream post gets its own tight bound to its AT
+      // position. Continue to reject inferred posts far from the line.
+      const src=a.origin,side=c.side-c.e.width*.5
+      const upstream=src.sources.length===1&&control.type==='give'&&
+        c.e.k>=5&&c.e.k<=7&&c.e.flags&128&&!(c.e.flags&1)&&!c.e.circle&&
+        side>=.2&&side<=3.55&&c.back-c.distance>=1.25&&c.back-c.distance<=8.25&&
+        d2(p,src)<=1.081**2&&back>=1&&back<=8.251
+      if(Math.abs(back)>4.11){
+        const r=world.roadAt(src.x,src.z,13,usableRoad)?.road
+        if(!upstream||r?.id!==c.e.id||Math.abs(r.tx*tx+r.tz*tz)<=.96)issue('pastLine',p)
+        else stats.setbacks++
+      }
     }else if(a?.arm){
       const e=all.nodes.flatMap(j=>j.in).find(e=>e.key===a.arm)
       if(!e||e.tx*control.nx+e.tz*control.nz>-.885)issue('missingApproach',p)
@@ -227,7 +241,7 @@ function scan(todo){
   for(const [x,z] of todo){
     const b=new Audit(world,x,z,60,0,1),all=survey(b,31)
     all.nodes=junctions(b)
-    if(!full)for(const p of all.posts)if(b.covers(p.x,p.z))stats.rows+=p.boards.length
+    if(!full&&!controls)for(const p of all.posts)if(b.covers(p.x,p.z))stats.rows+=p.boards.length
     signposts(b,all)
     for(const p of b.groups)check(b,p,all)
     for(const s of all.signs||[])if(s.origin&&b.covers(s.origin.x,s.origin.z)&&!b.covers(s.x,s.z))
@@ -235,13 +249,16 @@ function scan(todo){
     stats.cells++
   }
 }
-if(full){
+if(full||controls){
   let n=0
   for(const key of keys){
     const s=get(key),todo=[]
-    for(const [u,v] of s.s)enqueue(todo,s.x+u/10,s.z+v/10)
-    for(const [k,u,v,h,tag] of s.p)if(k===5||k===6||k===2&&tag==='zebra')enqueue(todo,s.x+u/10,s.z+v/10)
-    stats.rows+=s.s.length
+    for(const [u,v,code] of s.s){
+      if(controls&&code!=='RG 5'&&code!=='RG 6')continue
+      enqueue(todo,s.x+u/10,s.z+v/10)
+      stats.rows++
+    }
+    if(!controls)for(const [k,u,v,h,tag] of s.p)if(k===5||k===6||k===2&&tag==='zebra')enqueue(todo,s.x+u/10,s.z+v/10)
     if(!todo.length)continue
     sheet(key)
     scan(todo)
@@ -265,3 +282,4 @@ console.log(stats,problems,examples)
 assert.deepEqual(problems,{})
 assert(stats.sites>100&&stats.names>18&&stats.stacks>0&&stats.matched>9&&stats.onSignals>0&&stats.delineators>4&&stats.pairedSpeeds>1)
 if(full)assert(stats.sites>90000&&stats.matched>10000&&stats.names>20000)
+if(controls)assert(stats.controls>10000&&stats.matched>8000&&stats.setbacks>500)
