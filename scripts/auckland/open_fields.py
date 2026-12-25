@@ -58,7 +58,7 @@ def context(key, page, p):
         return [0, *max(pads)[1:]]
 
 
-def candidates(folder, observations):
+def candidates(folder, observations, clusters=False):
     active = defaultdict(list)
     for key, r, a, m in json.loads((folder / 'empty.json').read_bytes()):
         if observations is not None and r[0] not in observations:
@@ -86,20 +86,21 @@ def candidates(folder, observations):
             x, z = origin
             if not sh.box(x+3, z+3, x+1197, z+1197).covers(p):
                 continue
-            if len(addresses.query(p, predicate='dwithin', distance=1.25)):
+            if not clusters and len(addresses.query(p, predicate='dwithin', distance=1.25)):
                 continue
             use = context(key, page, p)
-            if use:
+            if use and (not clusters or use[2] in (3, 4)):
                 yield [key, *r[:3], *use[:2]], p, use[2]
 
 
-def check_neighbours(plans, sites):
+def check_neighbours(plans, sites, clusters=False):
     # Check adjoining pages too. A centroid or address alone cannot rule out
     # another building extending into a former footprint.
     index = sh.STRtree([p.buffer(1.25) for row, p, area in sites])
     occupied = set()
     by_key = {row[0]: [] for row, p, area in sites}
     expected = {row[1]: row for row, p, area in sites}
+    cohort = {row[1]: row[5] for row, p, area in sites} if clusters else {}
     for key, rows in map(json.loads, plans.open()):
         if not rows:
             continue
@@ -116,7 +117,10 @@ def check_neighbours(plans, sites):
         a, b, c, d = np.asarray(bounds).T * .1
         for j, k in index.query(sh.box(a+x, b+z, c+x, d+z)).T:
             q = rows[j]
-            if q[0] != sites[k][0][1] and sites[k][1].distance(sh.Polygon(xy(key, q[8]))) <= 1.25:
+            row, plan, _ = sites[k]
+            if q[0] == row[1] or cohort.get(q[0]) == row[5]:
+                continue
+            if plan.distance(sh.Polygon(xy(key, q[8]))) <= (.60 if clusters else 1.25):
                 occupied.add(k)
     assert not expected, 'The active pages and low-return inventory disagree'
     return [s for k, s in enumerate(sites) if k not in occupied], by_key
@@ -163,10 +167,11 @@ def history(snapshot, sites):
     return data
 
 
-def measurements(key, p, rows, dem, dsm):
+def measurements(key, p, rows, dem, dsm, reach=60):
+    pad = reach + 7
     x0, z0, x1, z1 = p.bounds
-    x, z = math.floor(x0)-67, math.floor(z0)-67
-    w, h = math.ceil(x1)-x+67, math.ceil(z1)-z+67
+    x, z = math.floor(x0)-pad, math.floor(z0)-pad
+    w, h = math.ceil(x1)-x+pad, math.ceil(z1)-z+pad
     col, row = x+1756000-round(dsm.bounds.left), z-5919600+round(dsm.bounds.top)
     clip = rio.windows.Window(col, row, w, h)
     top, ground = (src.read(1, window=clip, boundless=True, fill_value=-9999) for src in (dsm, dem))
@@ -199,9 +204,9 @@ def measurements(key, p, rows, dem, dsm):
             continue
         q = sh.Polygon(xy(key, r[8]))
         distance = p.distance(q)
-        if 1.25 < distance <= 60 and 30 <= q.area <= 6000 and q.is_valid:
+        if 1.25 < distance <= reach and 30 <= q.area <= 6000 and q.is_valid:
             candidates.append((distance, r[0], r[1], q))
-    nearby = mask(p.buffer(63))
+    nearby = mask(p.buffer(reach+3))
     for distance, neighbour, stamp, q in sorted(candidates):
         check = mask(q.buffer(-.64)) & nearby
         count = int(check.sum())
@@ -220,10 +225,28 @@ def measurements(key, p, rows, dem, dsm):
         return inside, controls
 
 
+def turf(p, rgb, x, z, left, top):
+    # Match the full former roof and a surrounding strip to the continuous
+    # turf seen in the photographs. The spectral check can only veto a site.
+    v, u = np.indices(rgb.shape[:2])
+    keep = sh.contains_xy(p.buffer(.83), x + (u+left-.5)*.6, z + (v+top-.5)*.6)
+    if keep.sum() < 18:
+        return
+    r, g, b = rgb[keep].astype(float).T
+    green = (g > b*1.14) & (g > r*.97) & (g > 67) & (g < 188)
+    light = (r+g+b)/3
+    if green.mean() >= .90 and np.ptp(light) <= 75 and light.std() <= 14:
+        return [int(green.sum()), len(g), round(np.ptp(light)), round(light.std())]
+
+
 def audit(args):
-    labels = None if args.candidates else {r[1]: r[15] for r in json.loads(OBSERVATIONS.read_bytes())}
-    sites = list(candidates(args.atlas, labels))
-    sites, pages = check_neighbours(args.atlas/'pages.jsonl', sites)
+    file = OBSERVATIONS.with_name('open-infields.json') if args.clusters else OBSERVATIONS
+    labels = None if args.candidates else {r[1]: r[15] for r in json.loads(file.read_bytes())}
+    sites = list(candidates(args.atlas, labels, args.clusters))
+    if args.clusters:
+        already = {r[1] for r in json.loads(OBSERVATIONS.read_bytes())}
+        sites = [q for q in sites if q[0][1] not in already]
+    sites, pages = check_neighbours(args.atlas/'pages.jsonl', sites, args.clusters)
     sites = mapped_structures(args.ways, sites)
     dates = history(args.snapshot, sites)
     grid = tiles(args.survey)
@@ -235,8 +258,8 @@ def audit(args):
         tile = grid[key]
         with rio.open(args.survey/'dem'/tile) as dem, rio.open(args.survey/'dsm'/tile) as dsm:
             assert dem.transform == dsm.transform and dem.res == (1, 1) and dsm.crs.to_epsg() == 2193
-            scan = measurements(key, p, pages[key], dem, dsm)
-        if not scan:
+            scan = measurements(key, p, pages[key], dem, dsm, 120 if args.clusters else 60)
+        if not scan or args.clusters and scan[1][0] > 75:
             continue
         rgb = photo(key)
         if rgb is None:
@@ -251,12 +274,23 @@ def audit(args):
         digest = sha256(Path('Auckland-data/detail', key+'.js').read_bytes()).hexdigest()
         inside, controls = scan
         label = '' if labels is None else labels[ident]
+        if args.clusters:
+            data = rgb[top-3:math.ceil((l-z)/.6)+5, left-3:math.ceil((k-x)/.6)+5]
+            test = turf(p, data, x, z, left-3, top-3)
+            if not test:
+                continue
+            controls += test
         result.append([*row, *dates[ident], tile[:-5], digest, *inside, label, area, *controls])
+    if args.clusters:
+        groups = defaultdict(list)
+        for row in result:
+            groups[(row[0], row[5])].append(row)
+        result = [row for group in groups.values() if len(group) >= 2 for row in group]
     result.sort(key=lambda r: r[:2])
     if args.candidates:
         args.candidates.write_text(json.dumps(result))
     else:
-        assert result == json.loads(OBSERVATIONS.read_bytes())
+        assert result == json.loads(file.read_bytes())
     print(len(result), 'plans,', sum(r[10] for r in result), '1 m samples,', sum(r[12] for r in result), 'control samples')
 
 
@@ -265,4 +299,5 @@ if __name__ == '__main__':
     for name in ('atlas', 'snapshot', 'survey', 'ways'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--candidates', type=Path)
+    parser.add_argument('--clusters', action='store_true')
     audit(parser.parse_args())

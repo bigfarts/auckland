@@ -3,6 +3,7 @@
 // Register one exact span per building, regardless of how many of those
 // sources changed. Never discover a building from its new centre.
 import {renewOutlook,passageOutlook} from './architecture-renewed.js'
+import {bayRanges} from './architecture-bay-data.js'
 import {warehouseRanges} from './architecture-warehouse-data.js'
 import {shopSpans} from './architecture-shop-sections.js'
 import {rowRanges} from './architecture-row-pitch-data.js'
@@ -10,11 +11,12 @@ import {ringSpans} from './architecture-ring-data.js'
 import {bandSpans} from './architecture-band-index.js'
 import {pavilionRanges} from './architecture-pavilion-plan.js'
 import {airlinkRanges} from './architecture-airlink-plan.js'
-import {applyIdentities,identityRanges} from './architecture-identity.js'
+import {applyIdentities,identityRanges,coveredOutlook} from './architecture-identity.js'
 import {shedSpans} from './coastal-boatshed-plan.js'
 import {groundRanges} from './architecture-ground-data.js'
 import {plazaRanges} from './architecture-plaza-data.js'
 import {estateRanges} from './architecture-estate-data.js'
+import {infieldRanges} from './architecture-infield-data.js'
 import {fieldRanges} from './architecture-field-data.js'
 import {terraceRanges} from './architecture-compact-terraces.js'
 import {streetRanges} from './architecture-street-openings.js'
@@ -64,7 +66,11 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const estates=applyRanges(estateRanges[i+'_'+j],i,j,p,n,size,plazas,true)
   const openings=applyRanges(streetRanges[i+'_'+j],i,j,p,n,size,estates,true)
   const fields=applyRanges(fieldRanges[i+'_'+j],i,j,p,n,size,openings,true)
-  const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,fields,true)
+  // Keep a changed group of infield spans intact, just as on the walk.
+  const group=infieldRanges[i+'_'+j]
+  const edited=applyRanges(group,i,j,p,n,size,fields,true)
+  const complete=group&&edited?.length!==(fields?.length??0)+group.length-2?fields:edited
+  const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,complete,true)
   const measured=applyRanges(ringSpans[i+'_'+j],i,j,p,n,size,bands,true)
   const pavilions=applyRanges(pavilionRanges(i,j,measured),i,j,p,n,size,measured)
   const sheds=applyRanges(shedSpans(i,j,pavilions),i,j,p,n,size,pavilions)
@@ -72,9 +78,11 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const warehouses=applyRanges(warehouseRanges[i+'_'+j],i,j,p,n,size,rows,true)
   const shops=applyRanges(shopSpans[i+'_'+j],i,j,p,n,size,warehouses,true)
   const links=applyRanges(airlinkRanges(i,j),i,j,p,n,size,shops,true)
-  const identities=applyRanges(identityRanges(i,j),i,j,p,n,size,links,true)
+  const signed=applyRanges(identityRanges(i,j),i,j,p,n,size,links,true)
+  const identities=coveredOutlook(i,j,p,n,signed)
   const terraces=applyRanges(terraceRanges(i,j),i,j,p,n,size,identities,true)
-  return passageOutlook(i,j,p,n,size,terraces)
+  const passages=passageOutlook(i,j,p,n,size,terraces)
+  return applyRanges(bayRanges[i+'_'+j],i,j,p,n,size,passages,true)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

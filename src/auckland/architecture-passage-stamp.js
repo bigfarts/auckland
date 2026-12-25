@@ -18,13 +18,19 @@ export function passageStep(r){
 
 export function passageStamp(objects,old,incoming,[way,digest]){
   if(!objects.r?.some(r=>r[0]===way&&r[6]&&!(r[4]&14)&&laneStamp(r)===digest))return
+  return vicinityStamp(objects,[...old,...incoming])
+}
+
+// Bind a group to its surrounding buildings, paths and addresses. Keep
+// the original one-metre margin for individual street replacements.
+export function vicinityStamp(objects,rows,pad=1){
   let l=Infinity,t=Infinity,u=-Infinity,v=-Infinity
-  for(const r of [...old,...incoming]){
+  for(const r of rows){
     const {a,b,c,d}=pathBounds(r[1],.1)
-    l=Math.min(l,a-1)
-    t=Math.min(t,b-1)
-    u=Math.max(u,c+1)
-    v=Math.max(v,d+1)
+    l=Math.min(l,a-pad)
+    t=Math.min(t,b-pad)
+    u=Math.max(u,c+pad)
+    v=Math.max(v,d+pad)
   }
   let h=2166136261
   const add=value=>{h=Math.imul(h^value,16777619)}

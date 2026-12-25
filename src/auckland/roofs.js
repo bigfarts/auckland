@@ -277,9 +277,12 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
   const {w,nx,nz}=e
   const split=eaves?.cuts??pitchStations(e,h,header),heads=eaves?.heads
   const over=depth??(flat?.063:.264)
-  const at=i=>{
+  const at=(i,interval=i)=>{
     const t=split[i]
-    const point=eaves?.points?.[i]??rimPoint(e,h,over,t,enable&&!flat)
+    // A surveyed vertical step has two distinct eave heights at one
+    // station. Evaluate each endpoint on the side of its own strip.
+    const roof=h.sideAt?h.sideAt(e,(split[interval-1]+split[interval])*.5):h
+    const point=eaves?.points?.[i]??rimPoint(e,roof,over,t,enable&&!flat)
     const {y,outer}=point
     let bottom=flat?.147:.198
     if(header&&t>0&&t<1){
@@ -291,8 +294,9 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
     return point
   }
   const pitched=enable&&!flat&&over>.16&&h.eaveCover
-  let a=at(0),previous,rakes
+  let a=at(0,1),previous,rakes
   for(let i=1;i<split.length;i++){
+    if(h.sideAt&&i>1)a=at(i-1,i)
     const d=at(i)
     if(a.y>y+.001||d.y>y+.001){
       const l=split[i-1]*w,r=split[i]*w

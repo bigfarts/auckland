@@ -352,12 +352,13 @@ export function serviceFacade(b,m,e,low,high,p){
 
 export function workshop(b,m,lines,base,skin,p){
   if(p.kind!==6||skin.wall-base>26.315||!lines.length)return false
-  const finish=paint(m,p),y=skin.wall
+  const finish=paint(m,p)
   const fronts=accessFaces(b,m,lines)
   const names=b.level===2?[]:signList(b,m)
   const count=fronts[1]?.direct&&fronts[1]?.score>8.36?2:1
   for(const e of lines){
     const {w,nx,nz,cx,cz}=e
+    const y=skin.wallAt?.(e)??skin.wall
     const grade=x=>b.ground(cx+nz*x,cz-nx*x)
     const low=Math.min(base,grade(-w*.5),grade(w*.5),grade(0))-.613
     const foot=wallSeat(b,e,low)

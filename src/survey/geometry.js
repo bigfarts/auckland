@@ -5,6 +5,7 @@ import {landmark} from '../auckland/architecture-landmarks.js'
 import {shopSection} from '../auckland/architecture-shop-sections.js'
 import {sectionPeak} from '../auckland/architecture-wing-math.js'
 import {volumeSurvey} from '../auckland/architecture-band-plan.js'
+import {baySurvey} from '../auckland/architecture-bay-roof.js'
 import {boatSurvey} from '../auckland/coastal-boatshed-plan.js'
 import {recoverRoof} from '../auckland/architecture-recovery.js'
 import {clamp,pathBounds,within,nearSegment} from '../auckland/world-math.js'
@@ -52,7 +53,7 @@ export function footprint(r,s){
   // The original highest point remains in the archive for registration.
   // The atlas reports the crest of the roof that is actually drawn.
   const height=shed?shed.peak-base:section?.stepped?sectionPeak(section.sections.roofs):
-    section?.sections.peakHeight??shop?.crest??recoverRoof(r)[4]*.1
+    section?.sections.peakHeight??shop?.crest??baySurvey(s,r)?.peak??recoverRoof(r)[4]*.1
   const moved=placement(r)
   const offset=moved&&{dx:moved.dx,dz:moved.dz}
   return {id,offset,stamp:structureStamp(r),name:landmark(null,null,id)?.name,owner:s.i+'_'+s.j,

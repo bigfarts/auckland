@@ -91,3 +91,60 @@ lateral trace meets the 13.1 cm kerb. Interior probes also test building
 collision, garden boundaries, fixtures, access paths and foundation shade.
 A control temporarily reinserts the source geometry to verify that the
 old obstruction affected both walking and the light grid.
+
+## Neighbouring plans on continuous turf
+
+Six fields contained groups of old outlines close to each other. Treating
+one as the retained neighbour of another obscured clear patches of mown
+grass. On Taniwha Street in Glen Innes the address layer also retains
+five points in the middle of this field. The viewer keeps every address
+in its original position. These observations establish the surface visible
+at the survey dates, without establishing which addresses remain in use.
+
+The [second review](open-infields.json) keeps the original LINZ history,
+default model, mapped area and closed building checks. Each group needs
+at least two plans in the same open area. Other cohort members can touch.
+There must be over 60 cm to any unreviewed plan, and over 1.25 m to
+every closed mapped building way. A separate standing control can be up to
+120 m away across an open field. The survey strip between it and the
+candidate must be continuous. This longer search can reach the nearest
+standing building beyond the track.
+
+Each old plan and an 83 cm margin must stay within 75 mm of the terrain.
+On the same expanded footprint check at least 18 aerial pixels and require
+90% with grass-like colour. The 8-bit green value must be above 67 and
+below 188, over 1.14 times blue and over 0.97 times red. Limit the range
+of mean RGB intensity to 75 and its standard deviation to 14. The colour
+test excludes uncertain patches. A visual review across and beyond the
+entire group confirmed the areas of grass. It kept four candidates near
+a machine or a works yard in Whenuapai and Drury out of the change.
+
+Of 41 candidates, 37 matched. The group includes 22 modelled houses and
+15 sheds in Mount Albert, Hobsonville, Te Atatū Peninsula, Glen Innes,
+Ōtara and Clover Park. The 2,503 interior samples differ from the terrain
+by at most 50 mm. The 365 spatial checks differ by at most 36 mm.
+The four additional columns after the original review fields store the
+grass-like pixel count, total pixel count, intensity range and standard
+deviation. The archived imagery, survey and address records stay intact.
+
+Run these commands with the same original `ATLAS`, `SNAPSHOT`, `SURVEY`
+and `WAYS` as above. For the mesh step, use the checkout containing the
+first review of 78 plans before adding the infields.
+
+```sh
+python3 scripts/auckland/open_fields.py "$ATLAS" "$SNAPSHOT" "$SURVEY" "$WAYS" --clusters --candidates "$work/infields.json"
+python3 scripts/auckland/open_fields.py "$ATLAS" "$SNAPSHOT" "$SURVEY" "$WAYS" --clusters
+node scripts/auckland/register-open-paving.mjs "$FIRST_REVIEW" "$work/infield-mesh" --infields
+node test/open-fields.mjs
+node test/architecture-clearance.mjs
+node test/street-replacements.mjs
+```
+
+The walking sheet checks every former plan, the open polygon, each
+standing control and the enclosing rectangle with a 1.25 m margin. This
+last checksum binds the surrounding plans, routes and current address
+records. Only the entire group can clear. The skyline independently
+requires the full set of matching historical spans. The atlas omission
+reason is `infield`. In addition to testing the old interior cells, fence
+and lighting checks, the walking test traverses each plan on its longer
+axis and to either side.

@@ -3,6 +3,7 @@
 // before using absolute NZVD2016 centimetres. The same fold plan drives
 // the wall returns, roof strips and distant envelope.
 import {rowSections,rowRanges} from './architecture-row-pitch-data.js'
+import {bayProfile} from './architecture-bay-roof.js'
 import {ridgePlan} from './architecture-fold-plan.js'
 import {pitchStamp} from './architecture-hips.js'
 
@@ -14,7 +15,7 @@ for(const [key,page] of Object.entries(rowSections)){
 
 export function measuredRow(m,skyline=false){
   const record=rows.get(m.id)
-  if(!record)return
+  if(!record)return bayProfile(m)
   if(skyline&&Array.isArray(m.r[9])){
     // The panorama carries a saved material where the walk has the
     // original empty name field. Accept only its exact archived palette.

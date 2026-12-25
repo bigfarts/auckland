@@ -319,7 +319,7 @@ function building(b,s,r){
   for(const ring of forms)for(const e of ring){
     if(museum&&memorialWing(b,e))continue
     const surface=e.tier??height
-    const eave=domestic?edgeLevel(e,surface)-base:wall
+    const eave=domestic?edgeLevel(e,surface)-base:surface.wallAt?surface.wallAt(e)-base:wall
     const rows=domestic&&(bands||tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
     if(e.suspended!=null)b.wall(e,base,e.suspended,eave,p,p.podium,
       Math.max(1,Math.round((eave-e.suspended)/3.098)),e.suspended)

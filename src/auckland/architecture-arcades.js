@@ -19,6 +19,7 @@ import {recess} from './architecture-recess.js'
 import {ledge,rib} from './architecture-trims.js'
 import {elevation} from './architecture-elevation.js'
 import {sharedPlacements} from './architecture-public-furniture.js'
+import {coveredBays} from './architecture-identity.js'
 
 const ignore=/^(artwork|public_bookcase|bench|picnic_table|post_box|atm|vending_machine|fountain|parking|taxi|drinking_water|toilets|information|viewpoint|shelter|car_sharing|bicycle_rental|fuel|charging_station|recycling|bus_station|place_of_worship|memorial|attraction|park|grave_yard|parking_entrance)$/
 const road=a=>a.k>=3&&a.k<=10&&!(a.flags&6)
@@ -78,6 +79,7 @@ function publicFace(b,m,e,p,retail,labels){
     }
     units.push(unit)
   }
+  coveredBays(m,e,units)
   return {units,court,street,streetName:route?.road.name,clear,retail}
 }
 
@@ -418,7 +420,7 @@ export function display(b,unit,cap,low,p,a,k,room=false,wall){
   const heritage=p.podium===4||p.podium===8
   const dark=heritage?0x392d24:0x272c2f
   const metal=unit.fascia?.frame??a.frame??((seed&1)||!shop?p.trim:heritage?0x503e30:0x7d8081)
-  const depth=a.depth??Math.min(a.clear,shop?(heritage?2.58:2.318):1.169)
+  const depth=unit.covered?0:a.depth??Math.min(a.clear,shop?(heritage?2.58:2.318):1.169)
   const canopy=!short&&depth>.59&&(shop||!!label||!k)
   const head=short?cap-.019:a.head==null?base+clamp(h-.53,2.04,shop?2.79:3.24):clamp(a.head,base+2.116,cap-.14)
   const grid=displayGrid(unit,shop,seed)

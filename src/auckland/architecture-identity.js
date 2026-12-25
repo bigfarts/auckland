@@ -3,8 +3,11 @@
 import {identityPages} from './architecture-identity-data.js'
 import {registerPodium} from './architecture-podium-additions.js'
 import {structureStamp} from './architecture-plan-stamp.js'
+import {inventory} from './architecture-renewed.js'
+import {canopyCRC} from './canopy-changes.js'
+import {within} from './world-math.js'
 
-const buildings=new Map()
+const buildings=new Map(),fronts=new Map(),hosts=new Map()
 for(const [key,page] of Object.entries(identityPages)){
   const [i,j]=key.split('_').map(Number)
   for(const site of page.sites){
@@ -18,6 +21,8 @@ for(const [key,page] of Object.entries(identityPages)){
       z=j*1200+(Math.min(...Z)+Math.max(...Z))*.05
     }
     buildings.set(id,{...site,row,x,z})
+    if(site.adjacent)fronts.set(site.adjacent[0],site)
+    if(site.addition)hosts.set(site.addition[0],site)
   }
 }
 
@@ -30,6 +35,25 @@ export function identitySite(r){
 
 export function identityTop(s,x,z){
   return s.level*.1+(s.slope?(x-s.x)*s.slope[0]+(z-s.z)*s.slope[1]:0)
+}
+
+export function coveredAddition(r){
+  const site=hosts.get(r[0])
+  return !!site&&JSON.stringify(r)===JSON.stringify(site.addition)
+}
+
+// A canopy is already a separate measured polygon in front of these
+// units. Keep the tenant text against the wall without another roof.
+export function coveredBays(m,e,units){
+  const site=fronts.get(m.id)
+  if(!site||structureStamp(m.r)!==site.adjacent[1])return
+  const r=m.s.b.find(q=>q[0]===site.source[0])
+  if(!r||!identitySite(r))return
+  for(const u of units){
+    const x=u.x-m.s.x,z=u.z-m.s.z
+    const hit=t=>within(r[1],x+e.nx*1.18+e.nz*t,z+e.nz*1.18-e.nx*t,.1)
+    if(hit(0)||hit(-u.w*.31)||hit(u.w*.31))u.covered=true
+  }
 }
 
 export function applyIdentities(i,j,rows,sky=false){
@@ -46,12 +70,31 @@ export function applyIdentities(i,j,rows,sky=false){
     const match=coarse?source.slice(0,r.length):source.slice()
     if(sky&&tint!=null)match[5]=tint
     if(JSON.stringify(r)!==JSON.stringify(match))continue
-    const q=buildings.get(r[0]).row.slice()
+    const site=buildings.get(r[0])
+    if(site.addition){
+      if(sky||inventory(rows)!==site.inventory||rows.some(v=>v[0]===site.addition[0]))continue
+      rows.push(site.addition.slice())
+    }
+    const q=site.row.slice()
     q[1]=r[1]
     q[5]=r[5]
     rows[k]=q
     if(q[0]===-450283392)registerPodium(rows)
   }
+}
+
+// The companion has no old vertices. Append it only with the corrected
+// canopy on the original page. Never claim a neighbouring vertex span.
+export function coveredOutlook(i,j,p,n,rows){
+  const page=identityPages[i+'_'+j]
+  if(!page||!rows)return rows
+  for(const site of page.sites){
+    if(!site.addition)continue
+    const entry=rows.find(q=>q.first===site.span[0]&&q.r&&identitySite(q.r)?.source===site.source)
+    if(!entry||entry.parts||canopyCRC(p.subarray(0,n*6))!==site.positions)continue
+    rows=rows.map(q=>q===entry?{...q,parts:[site.addition.slice()]}:q)
+  }
+  return rows
 }
 
 export function identityRanges(i,j){

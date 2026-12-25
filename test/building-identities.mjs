@@ -112,8 +112,14 @@ for(const [key,page] of Object.entries(identityPages)){
     if(canopy)for(const road of world.segments(m.x,m.z,156)){
       if(road.k!==12||road.flags&6)continue
       for(let t=.09;t<road.len;t+=.19){
-        const x=road.ax+road.tx*t,z=road.az+road.tz*t
-        if(!within(r[1],x-s.x,z-s.z,.1))continue
+        const cx=road.ax+road.tx*t,cz=road.az+road.tz*t
+        if(!within(r[1],cx-s.x,cz-s.z,.1))continue
+        // The original centreline passes through the edge of the
+        // adjoining building on these two 1.56 m paths. Test a fixed
+        // parallel course within the actual footpath at every sample.
+        const offset=road.id===434946941||road.id===1247940244?-.35:0
+        const x=cx+road.tz*offset,z=cz-road.tx*offset
+        assert(road.half>=Math.abs(offset)+.22&&within(r[1],x-s.x,z-s.z,.1))
         const [u,v]=toVilla(x,z),y=world.terrain(x,z)
         eye.x=u
         eye.z=v

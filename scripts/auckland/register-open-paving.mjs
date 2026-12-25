@@ -1,4 +1,4 @@
-// node scripts/auckland/register-open-paving.mjs BASELINE WORK [--ground | --estate | --streets | --fields]
+// node scripts/auckland/register-open-paving.mjs BASELINE WORK [--ground | --estate | --streets | --fields | --infields]
 // BASELINE is the checkout immediately before the reviewed omissions.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
@@ -8,6 +8,7 @@ import {pathToFileURL} from 'node:url'
 import {gunzipSync} from 'node:zlib'
 import {laneFallback,laneStamp,structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {within} from '../../src/auckland/world-math.js'
+import {vicinityStamp} from '../../src/auckland/architecture-passage-stamp.js'
 import {surfaceStamp} from '../../src/auckland/architecture-paving.js'
 import {readRegistration} from '../../src/auckland/architecture-infill.js'
 import paving from './open-paving.json' with {type:'json'}
@@ -15,13 +16,15 @@ import ground from './open-ground.json' with {type:'json'}
 import estate from './estate-grounds.json' with {type:'json'}
 import openings from './street-openings.json' with {type:'json'}
 import fields from './open-fields.json' with {type:'json'}
+import grass from './open-infields.json' with {type:'json'}
 
-const parks=process.argv[4]==='--fields'
+const infields=process.argv[4]==='--infields'
+const parks=infields||process.argv[4]==='--fields'
 const streets=process.argv[4]==='--streets'
 const estates=process.argv[4]==='--estate'
 const extended=process.argv[4]==='--ground'||estates||streets||parks
 assert(!process.argv[4]||extended,'Unknown review')
-const records=parks?fields:streets?openings:estates?estate:extended?ground:paving
+const records=infields?grass:parks?fields:streets?openings:estates?estate:extended?ground:paving
 
 const base=resolve(process.argv[2]),work=resolve(process.argv[3])
 const source=async p=>import(pathToFileURL(p).href)
@@ -41,7 +44,7 @@ const read=(key,folder)=>{
   try{return gunzipSync(Buffer.from(readFileSync(f,'utf8').split('"')[3],'base64'))}
   catch(e){if(e.code!=='ENOENT')throw e}
 }
-const pages={},changes={},seen=new Set()
+const pages={},changes={},groups={},seen=new Set()
 let last,s,originals
 for(const row of records){
   const [key,id,stamp,kind,way,digest,modified,error,,,inside,fit,test,halo,maximum,,area=7,edge,low,roof,building,clear,paths]=row
@@ -49,6 +52,11 @@ for(const row of records){
     const raw=read(key,'sheets')
     if(estates||streets||parks)originals=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b
     s=unpackSheet(raw,false,read(key,'roofs'))
+    if(infields){
+      const rows=records.filter(q=>q[0]===key)
+      assert(rows.length>=2&&rows.every(q=>q[5]===digest))
+      groups[key]=vicinityStamp(s,rows.map(q=>s.b.find(r=>r[0]===q[1])),1.25)
+    }
     last=key
   }
   const r=s.b.find(q=>q[0]===id)
@@ -56,7 +64,7 @@ for(const row of records){
   assert(id>0&&!seen.has(id)&&r&&structureStamp(r)===stamp,'Changed building '+id)
   if(hip)assert.deepEqual(r.slice(3),[32,50,0,1,1,2])
   else assert(laneFallback(r,kind),'Changed survey '+id)
-  assert(!s.d?.some(([x,z])=>within(r[1],x,z,.1)))
+  if(!infields)assert(!s.d?.some(([x,z])=>within(r[1],x,z,.1)))
   assert(modified>='2017-05-06'&&modified<'2025'&&error<=75)
   if(!streets)assert(fit>=5&&test>=2&&fit+test<=inside&&halo>=14)
   if(streets||estates||parks)assert.deepEqual(r,originals.find(q=>q[0]===id),'Earlier revision '+id)
@@ -87,7 +95,11 @@ for(const row of records){
   if(parks){
     const [witness,stamp,samples,distance,hold]=row.slice(18)
     assert(witness!==id&&s.b.some(q=>q[0]===witness&&structureStamp(q)===stamp),'Changed witness '+id)
-    assert(samples>=17&&halo>=samples*.9&&edge<=490&&hold<=maximum&&distance<=6000)
+    assert(samples>=17&&halo>=samples*.9&&edge<=490&&hold<=maximum&&distance<=(infields?12000:6000))
+    if(infields){
+      const [green,all,spread,variation]=row.slice(23)
+      assert(!way&&[3,4].includes(area)&&edge<=75&&all>=18&&green>=all*.9&&spread<=75&&variation<=14)
+    }
   }
   const entry=[id,stamp,kind,way,digest]
   if(extended){
@@ -95,7 +107,8 @@ for(const row of records){
     assert(!serviceRole(id)&&!hasEntry({id,s,r})&&!garages.has(id)&&!driveways.has(id),'Surveyed use '+id)
     if(hip)entry.push(0,r.slice(3))
     if(!streets)entry.push(area)
-    if(parks)entry.push(null,row[18],row[19])
+    if(infields)entry.push(row[18],row[19])
+    else if(parks)entry.push(null,row[18],row[19])
     if(estates&&paths.length)entry.push(paths)
   }
   seen.add(id)
@@ -136,10 +149,10 @@ for(const [key,page] of Object.entries(registeredPages)){
   ranges[key]=spans
 }
 const table=(name,rows)=>'export const '+name+'={\n'+Object.entries(rows).map(([k,v])=>'  '+JSON.stringify(k)+':'+JSON.stringify(v)+',\n').join('')+'}\n'
-const stem=parks?'field':streets?'street':estates?'estate':extended?'ground':'paving'
+const stem=infields?'infield':parks?'field':streets?'street':estates?'estate':extended?'ground':'paving'
 const text='// Generated by scripts/auckland/register-open-paving.mjs.\n'+
   (extended?'// © OpenStreetMap contributors, LINZ and Auckland Council. See public/credits.txt.\n':'')+
-  table(stem+'Plans',pages)+table(stem+'Ranges',ranges)
+  table(stem+'Plans',pages)+table(stem+'Ranges',ranges)+(infields?table(stem+'Context',groups):'')
 const basename=streets?'street-openings':stem+'-data'
 writeFileSync('src/auckland/architecture-'+basename+'.js',text)
 console.log({plans:seen.size,registered:report.registered,pages:report.pages})

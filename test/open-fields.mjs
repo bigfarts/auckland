@@ -5,6 +5,9 @@ import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
 import {walkingProbe,verifyRanges} from './open-paving-probes.mjs'
 import {within,pathBounds} from '../src/auckland/world.js'
+import {registeredBuildings} from '../src/auckland/architecture-registration.js'
+import {infieldPlans,infieldRanges} from '../src/auckland/architecture-infield-data.js'
+import clusters from '../scripts/auckland/open-infields.json' with {type:'json'}
 import {fieldPlans,fieldRanges} from '../src/auckland/architecture-field-data.js'
 import {laneFallback,laneStamp,structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {openFields,surfaceStamp} from '../src/auckland/architecture-paving.js'
@@ -120,3 +123,86 @@ for(const [key,id] of [['10_27',4171406],['10_28',4171409],['13_21',4231603],['3
   assert(get(key).b.some(r=>r[0]===id))
 assert(metres>=80&&probes>3500&&interior>9000)
 console.log({plans:data.length,spans,paths,probes,metres,step,interior})
+
+function batchGuards(s,raw,group){
+  const ids=new Set(group.map(q=>q[0]))
+  const source=raw.b.filter(q=>ids.has(q[0]))
+  const d=structuredClone(s.d)
+  // Reinsert the old rows in archive order, keeping earlier nearby
+  // passage changes and the active road geometry intact.
+  const order=new Map(raw.b.map((r,i)=>[r[0],i]))
+  const rank=r=>order.get(r[0])??raw.b.length
+  const prior=[...s.b,...source].sort((a,b)=>rank(a)-rank(b))
+  const test=(edit=()=>{},expect=ids.size)=>{
+    const bag={b:structuredClone(prior),d:structuredClone(s.d),r:s.r,a:s.a}
+    edit(bag)
+    openFields(s.i,s.j,bag)
+    assert.equal(bag.b.filter(q=>ids.has(q[0])).length,expect,'partial cluster '+s.i+' '+s.j)
+  }
+  test(undefined,0)
+  test(bag=>bag.a=[])
+  test(bag=>bag.b.find(r=>r[0]===group[0][6])[1][0]++)
+  if(s.d.some(([x,z])=>source.some(q=>within(q[1],x,z,.1))))test(bag=>bag.d=[])
+  for(const q of source){
+    const [x,z]=q[1]
+    test(bag=>bag.d.push([x*.1,z*.1,'1','Control']))
+    test(bag=>bag.r=[...bag.r,[1,7,600,1,0,30,'Control',[x*2,z*2,x*2+300,z*2]]])
+    test(bag=>bag.b.push([-1,q[1],q[2],32,50,0,1,1,1]))
+    test(bag=>bag.b.find(r=>r[0]===q[0])[1][0]++)
+    test(bag=>bag.b.find(r=>r[0]===q[0]).push('Verified'))
+  }
+  assert.deepEqual(s.d,d)
+}
+
+let historic=0,fieldProbes=0,fieldMetres=0,fieldSteps=0
+const beforeCount=interior
+for(const [key,page] of Object.entries(infieldPlans)){
+  const s=get(key),raw=read('sheets/'+key)
+  const original=JSON.parse(raw.subarray(-raw.readUInt32LE(16)))
+  assert.deepEqual(s.d,original.d)
+  batchGuards(s,original,page)
+  for(const [id,stamp,kind,way,digest,use,owner,proof] of page){
+    const r=original.b.find(q=>q[0]===id),row=clusters.find(q=>q[1]===id)
+    assert(id>0&&!seen.has(id)&&!way&&[3,4].includes(use))
+    seen.add(id)
+    assert(s.a.some(a=>surfaceStamp(a,use)===digest))
+    assert(laneFallback(r,kind)&&structureStamp(r)===stamp)
+    assert(s.b.some(q=>q[0]===owner&&structureStamp(q)===proof))
+    assert(row[10]>=15&&row[12]>=2&&row[14]<=row[17]&&row[17]<=75)
+    assert(row[13]>=row[20]*.9&&row[21]<=12000&&row[22]<=row[14])
+    assert(row[23]>=.9*row[24]&&row[25]<=75&&row[26]<=14)
+    const box=pathBounds(r[1],.1,s.x,s.z)
+    area(box.x,box.z,220)
+    assert(!s.b.some(q=>q[0]===id))
+    historic+=s.d.filter(([x,z])=>within(r[1],x,z,.1)).length
+    for(let x=box.a+.4;x<box.c;x+=.72)for(let z=box.b+.4;z<box.d;z+=.72){
+      if(!within(r[1],x-s.x,z-s.z,.1))continue
+      assert(!world.blocked(x,z,.19),'Group interior obstruction '+id)
+      interior++
+    }
+    surroundings(s,r,box)
+    const probe=walkingProbe(world,area)
+    const chord=box.c-box.a>box.d-box.b?
+      [box.a-2,box.z,box.c+2,box.z]:[box.x,box.b-2,box.x,box.d+2]
+    const route=[0,12,160,1,0,0,'',chord.map((v,j)=>Math.round(20*(v-(j%2?s.z:s.x))))]
+    // No mapped path crossed these roofs. Walk each longer centre
+    // chord, including lateral clearance, against the real worker.
+    probe.walk(s,r,route,.72,.15)
+    const t=probe.stats()
+    fieldProbes+=t.probes
+    fieldMetres+=t.metres
+    fieldSteps=Math.max(fieldSteps,t.maxStep)
+  }
+  const far=read('outlook/'+key),ranges=infieldRanges[key]
+  spans+=verifyRanges(far,key,s.i,s.j,ranges,page.length)
+  // A change to one historical span must keep all siblings.
+  const p=far.subarray(16+14*far.readUInt32LE(8)+8)
+  p[ranges[2][0]]^=1
+  const after=registeredBuildings(s.i,s.j,p,ranges[0],ranges[1])||[]
+  assert(!after.some(q=>ranges.slice(2).some(([first])=>q.first===first)))
+}
+assert.equal(historic,5)
+assert.equal(spans,data.length+clusters.length)
+assert.equal(seen.size,spans)
+assert(interior-beforeCount>4700&&fieldProbes>13000&&fieldMetres>320&&fieldSteps<.04)
+console.log({historic,fieldProbes,fieldMetres,fieldSteps,cells:interior-beforeCount})

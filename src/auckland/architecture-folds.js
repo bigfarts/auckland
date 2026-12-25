@@ -59,27 +59,26 @@ function strips(b,h,ring,tone){
   const near=b.level<2,far=b.level===3
   const trim=shade(h.colour,1.056)
   const gutter=shade(h.colour,.73)
-  const at=(u,v,y=0)=>h.point(u,h.top(v)+y,v)
+  const at=(u,v,y=0,side=v)=>h.point(u,h.top(v,side)+y,v)
   const saved=b.mode
   for(let i=1;i<cuts.length;i++){
     const a=cuts[i-1],d=cuts[i]
     if(d-a<.00001)continue
     const mid=(a+d)*.5
-    const run=mid/h.pitch-Math.floor(mid/h.pitch)
-    const steep=h.clerestory&&run<h.short
+    const steep=h.clerestory&&mid/h.pitch-Math.floor(mid/h.pitch)<h.short
     const glass=steep||h.nursery
     const material=glass?'growPane':'archIron'
     const colour=steep?0x536874:tone
     const interval=spans(mid)
-    const gain=v=>.843+.155*(h.top(v)-h.wall)/h.rise
+    const gain=v=>.843+.155*(h.top(v,mid)-h.wall)/h.rise
     const va=steep?(1-(h.top(a)-h.wall)/h.rise):0
-    const vd=steep?(1-(h.top(d)-h.wall)/h.rise):Math.hypot(d-a,h.top(a)-h.top(d))/.615
+    const vd=steep?(1-(h.top(d)-h.wall)/h.rise):Math.hypot(d-a,h.top(a,mid)-h.top(d,mid))/.615
     const xScale=steep?1/1.196:1/.615
     if(far)b.mode=glass?18:19
     for(let j=1;j<interval.length;j+=2){
       const l=interval[j-1],r=interval[j]
       const x=l.at(a),y=l.at(d),u=r.at(a),v=r.at(d)
-      const p=at(x,a),q=at(y,d),s=at(v,d),t=at(u,a)
+      const p=at(x,a,0,mid),q=at(y,d,0,mid),s=at(v,d,0,mid),t=at(u,a,0,mid)
       const uv=[x*xScale,va,y*xScale,vd,v*xScale,vd,u*xScale,va]
       const light=[gain(a),gain(d),gain(d),gain(a)]
       if(u-x<.0001)b.face(material,colour,p,q,s,null,uv.slice(0,6),light.slice(0,3))
@@ -96,10 +95,25 @@ function strips(b,h,ring,tone){
       }
     }
   }
+  if(h.returns){
+    if(far)b.mode=18
+    for(const [v,low,high,reverse] of h.returns){
+      const interval=spans(v)
+      for(let j=1;j<interval.length;j+=2){
+        let a=interval[j-1].at(v),d=interval[j].at(v)
+        if(d-a<.001)continue
+        if(reverse)[a,d]=[d,a]
+        b.face(near?'batten':'far',far?tone:gutter,h.point(a,low,v),h.point(d,low,v),
+          h.point(d,high,v),h.point(a,high,v),[a,0,d,0,d,high-low,a,high-low],[.49,.49,.81,.81])
+        if(near)b.line(...h.point(a,high,v),...h.point(d,high,v),.133,.137,trim,'metal')
+      }
+    }
+  }
   if(far)b.mode=saved
   if(!near)return
   for(const v of rows){
-    const ridge=h.top(v)>h.wall+h.rise*.5
+    if(h.returns?.some(q=>q[0]===v))continue
+    const ridge=h.crest?h.crest(v):h.top(v)>h.wall+h.rise*.5
     const interval=spans(v)
     for(let j=1;j<interval.length;j+=2){
       const a=interval[j-1].at(v),d=interval[j].at(v)

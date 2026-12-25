@@ -38,7 +38,7 @@ function stable(s,old,row,data){
 
 // The input points are on a regular grid, so a triangle needs to test
 // just the sample centres in its horizontal bounds.
-function rays(data,returns=false){
+export function rays(data,returns=false){
   const hits=new Float64Array(data.length).fill(-Infinity)
   const xs=data.map(q=>Math.floor(q[0])),zs=data.map(q=>Math.floor(q[1]))
   const x0=Math.min(...xs),z0=Math.min(...zs),centre=returns?0:.5

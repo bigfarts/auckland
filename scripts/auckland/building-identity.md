@@ -76,3 +76,25 @@ Five existing plans on page `-9_5` pass additional checks. Each is a `building=t
 At the three intermediate sites the existing pitch descriptors already place the roof correctly. Raising the original 5.2 m wall datum while reducing relative ridge rise keeps the same roof surface. At 102D a level top at 76.4 m approximates the shallow, irregular roof. At 23 a single plane slopes 21% across the short dimension, subject to edge mixing next to the taller adjoining plan. The figures are mean absolute errors against the same 108 DSM cells used for interpretation. They describe fit at those cells only. Entry positions, wall finishes and interior divisions are estimates. Nearby 86 Morihana Close stays unresolved because tree returns obscure the transition to a taller neighbour.
 
 Use `node test/compact-terraces.mjs` to check the registered skyline, walking and overview rows, individual addresses, accessible approaches, upper glazing and preservation of the three fitted surfaces. Run `python3 scripts/auckland/compact-terraces.py ways.gz ELEVATION` with the same way extract as above and `BA31_10000_0503.tiff` in each elevation folder to replay the table. The five active plans retain their original IDs, rings and grades. One roof moves from modelled to fitted.
+
+## Covered paths and the missing Long Bay building
+
+Five further OSM ways have `building=roof`, `layer=1` and mapped paths below. The stored classifications include a two-storey house beside the Faculty of Arts and a one-storey house directly over a footway on Te Oneroa Way. Only the canopy projects onto those paths. No point tenants or entry records are attached to these five roof outlines. Neighbouring shop names remain with their own walls.
+
+| OSM way | 2024 DSM cells | P10, median and P90 elevation (m NZVD2016) | Estimated top (m) |
+|---|---:|---:|---:|
+| [1585467823](https://www.openstreetmap.org/way/1585467823) | 77 | 19.547, 20.649, 20.688 | 20.6 |
+| [1585467826](https://www.openstreetmap.org/way/1585467826) | 248 | 20.104, 20.177, 20.694 | 20.2 |
+| [1247940237](https://www.openstreetmap.org/way/1247940237) | 107 | 23.641, 24.313, 24.976 | 24.3 |
+| [437261897](https://www.openstreetmap.org/way/437261897) | 31 | 71.893, 71.963, 73.049 | 72.0 |
+| [434946798](https://www.openstreetmap.org/way/434946798) | 144 | 34.763, 34.943, 35.019 | 34.9 |
+
+A 43 cm inset reduces mixing with taller walls. Each median gives one representative elevation. The individual falls, supports, fittings and construction depth are uncertain. Local overlap with an adjacent building remains where the original plans meet. At ways 434946941 and 1247940244 the recorded centreline reaches the neighbouring wall. Walking tests use a parallel line 35 cm within the same 1.56 m wide path, leaving room for the player on either side.
+
+At 89 Te Oneroa Way, the block behind the first canopy was absent from the walking and skyline meshes. [OSM way 944458570](https://www.openstreetmap.org/way/944458570) covers 529 m² and abuts the canopy for 52 m. Eight LINZ address points share the same street number. The original way identifies a building without a more specific use. The three floors, occupancy, facade, doorway positions and glazing are estimates. No business name has been assigned.
+
+A 65 cm inset leaves 461 top and ground cells. The median ground is 15.71 m above NZVD2016. A two-ridge fit aligned with the long side uses 370 surface cells. It predicts the other 91 cells with 5.7 cm median absolute error and 18.7 cm at the 90th percentile. The central equipment area is unresolved. Roof colour comes from the median of the aerial image inside a 90 cm inset. There is no independent street photograph in this check.
+
+The original page inventory, canopy and skyline position stream are guarded separately. At the twenty-one interior probes, the number of near roofs, distant roofs and occupied ground locations each rises from zero to twenty-one. The four pages affected are `-1_-16`, `-1_-6`, `0_0` and `1_-1`. The added fitted roof offsets the conversion of one house roof to a level canopy.
+
+Run `node test/building-identities.mjs` and `node test/covered-fronts.mjs` for the integrated walk, skyline, duplicate-shade and sign checks. Use `python3 scripts/auckland/covered-fronts.py ways.gz ELEVATION` with the way extract above, Pillow and SciPy. The 2024 DEM and DSM folders must contain BA31_10000_0205, BA31_10000_0305 and BA32_10000_0401 TIFFs.

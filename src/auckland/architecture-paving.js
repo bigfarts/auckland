@@ -4,6 +4,8 @@ import {within} from './world-math.js'
 import {groundPlans} from './architecture-ground-data.js'
 import {plazaPlans,plazaUses} from './architecture-plaza-data.js'
 import {estatePlans} from './architecture-estate-data.js'
+import {infieldPlans,infieldContext} from './architecture-infield-data.js'
+import {vicinityStamp} from './architecture-passage-stamp.js'
 import {fieldPlans} from './architecture-field-data.js'
 import {streetPlans} from './architecture-street-openings.js'
 import {pavingPlans} from './architecture-paving-data.js'
@@ -37,7 +39,24 @@ export function openGround(i,j,objects){
 // A passage validates all sites in its neighbourhood before any further
 // removals. Leave its complete inventory intact until that check is done.
 export function openFields(i,j,objects){
-  open(objects,fieldPlans[i+'_'+j])
+  const key=i+'_'+j
+  open(objects,fieldPlans[key])
+  // Old address points can outlive an entire row. Require every plan
+  // and the exact surrounding addresses, walls and routes as one group.
+  // Keep the addresses for lookup and abandon a changed group intact.
+  const page=infieldPlans[key]
+  if(!page||!objects.r||!objects.d||!objects.a)return
+  const [,,,,digest,source]=page[0]
+  if(!objects.a.some(a=>surfaceStamp(a,source)===digest))return
+  const rows=[]
+  for(const [id,stamp,kind,,,,witness,proof] of page){
+    const r=objects.b.find(q=>q[0]===id)
+    if(!r||!laneFallback(r,kind)||structureStamp(r)!==stamp)return
+    if(!objects.b.some(q=>q[0]===witness&&structureStamp(q)===proof))return
+    rows.push(r)
+  }
+  if(vicinityStamp(objects,rows,1.25)!==infieldContext[key])return
+  for(const r of rows)objects.b.splice(objects.b.indexOf(r),1)
 }
 
 // A former plan can now cross several parking spaces or an entire
