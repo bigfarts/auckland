@@ -57,14 +57,19 @@ export function layoutOf(world,m){
   if(p.side||p.joined||p.observed||p.pad||p.landing||p.fullPaving||
     Math.hypot(p.ax-g.x,p.az-g.z)>.045||p.half<g.w*.5-.027)return 'drive'
   if(q.foot&&(q.foot.observed||q.foot.joined||q.foot.lawnStart!=null||q.foot.entranceWalk!=null))return 'walk'
-  const steps=d&&stepPlan(world,m,f)
-  if(d&&(!steps||steps.room<1.97))return 'steps'
-  const state=JSON.stringify({
+  const state=walkState(world,m,f,q)
+  if(!state)return 'steps'
+  return {state,f,q,stamp:d?gardenStamp(m,f):yardStamp(m,f)}
+}
+
+export function walkState(world,m,f,q){
+  const d=f.door,steps=d&&stepPlan(world,m,f)
+  if(d&&(!steps||steps.room<1.97))return
+  return JSON.stringify({
     street:q.road.id,door:d,foot:q.foot,
     landing:steps&&[steps.x,steps.y,steps.width,steps.l,steps.r,steps.run,steps.count,steps.rise,
       steps.turn,steps.depth,steps.canopy,steps.flush]
   })
-  return {state,f,q,stamp:d?gardenStamp(m,f):yardStamp(m,f)}
 }
 
 export function driveClearance(world,m,prior,record){
@@ -73,7 +78,12 @@ export function driveClearance(world,m,prior,record){
   if(current.state!==prior.state)return 'changed walk'
   const {f,q}=current,{garage:g}=f
   if(Math.abs(g.t-record[1]*.01)>.001||Math.abs(g.w-record[2]*.01)>.001)return 'position'
-  const p=q.drive
+  return verifyBay(world,m,current,prior.far)
+}
+
+export function verifyBay(world,m,current,far){
+  const {f,q}=current
+  const g=f.garage||f.wing.garage,p=q.drive
   const x=(p.ax+p.bx)*.5,z=(p.az+p.bz)*.5
   const size=Math.hypot(p.ax-p.bx,p.az-p.bz)+.1
   const area=new District(world,x-size*.5,z-size*.5,size,0,1)
@@ -90,7 +100,7 @@ export function driveClearance(world,m,prior,record){
     const packet=b.finish()
     if(!packet.parts.length||packet.parts.some(a=>!a.p.every(Number.isFinite)))return 'mesh'
     if(level===2){
-      if(JSON.stringify(packet.parts)!==prior.far)return 'far geometry'
+      if(JSON.stringify(packet.parts)!==far)return 'far geometry'
     }else{
       if(!clearShutter(packet,m,g))return 'shutter'
       if(!slab(packet,m,g))return 'slab'

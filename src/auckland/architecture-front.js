@@ -242,7 +242,7 @@ export function frontage(b,m,lines=undefined){
   tracedEntries(region,m,result,lines)
   if(result.garage&&m.r[6]===9)yardOpening(region,m,result,lines)
   else if(result.garage)gardenEntry(region,m,result,lines)
-  if(result.garage)padOpening(region,m,result,lines)
+  if(result.garage||m.r[6]===1)padOpening(region,m,result,lines)
   cache.set(m.id,result)
   return result
 }

@@ -887,8 +887,10 @@ function frontageAt(b,m,f,unit,lane=false){
     const {opening,light,tracks}=bay.padFinish
     // Use this original line only for repeatable surface variation
     // and the existing planting setback. No old path enters the plan.
-    p.priorPad=connector(world,m,edge,opening,true)
-    reachKerb(world,{...edge,drive:p.priorPad})
+    if(opening){
+      p.priorPad=connector(world,m,edge,opening,true)
+      reachKerb(world,{...edge,drive:p.priorPad})
+    }
     p.driveTone=light<0?3:1
     // Match the neutral range of mapped driveways, reserving the
     // upper red channel for joints and road surfaces.

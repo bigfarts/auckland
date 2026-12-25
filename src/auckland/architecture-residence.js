@@ -568,7 +568,11 @@ function boxHood(b,p,l,r,d,a,c,tint){
 function openings(b,e,p,layout,plan,grade,high,street){
   const {base,garage,door,steps,decks,windows}=plan
   if(plan.cap)cappedFitting(b,p,...plan.cap,plan.cuts)
-  if(garage)roller(b,p,garage,base,high,grade,plan.roller)
+  // Adding a shutter to a previously blank wall must not consume
+  // the random draw that selected the existing front door colour.
+  if(garage?.padFinish&&!garage.padFinish.opening)
+    withSeed(hash(garage.x,garage.z,p.id),()=>roller(b,p,garage,base,high,grade,plan.roller))
+  else if(garage)roller(b,p,garage,base,high,grade,plan.roller)
   if(door)entrance(b,p,layout,steps,grade,plan.entry,plan.cuts)
   for(const {x,y,width} of decks)deck(b,p,x,y,width,plan)
   for(const win of windows){
