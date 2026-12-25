@@ -1056,6 +1056,8 @@ export const groundFlatFrag=`
 @group(1) @binding(59) var worldSunSampler: sampler_comparison;
 @group(1) @binding(60) var cityLightMap: texture_3d<f32>;
 @group(1) @binding(61) var cityLightSampler: sampler;
+@group(1) @binding(62) var flightPhoto: texture_2d<f32>;
+@group(1) @binding(63) var flightPhotoSampler: sampler;
 `
 
 export const signShopFrag=`
@@ -1466,4 +1468,6 @@ export const groundFlatFrag2=`
 @group(1) @binding(57) var worldSunSampler: sampler_comparison;
 @group(1) @binding(58) var cityLightMap: texture_3d<f32>;
 @group(1) @binding(59) var cityLightSampler: sampler;
+@group(1) @binding(60) var flightPhoto: texture_2d<f32>;
+@group(1) @binding(61) var flightPhotoSampler: sampler;
 `

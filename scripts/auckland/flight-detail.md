@@ -1,4 +1,4 @@
-# Local roof detail from the urban aerial survey
+# Local roof and ground detail from the urban aerial survey
 
 [Grey Lynn](https://bigfarts.github.io/auckland/?q=2&here=-226.285,675.107,-0.6516,-0.8492,85.386,51) and [Onehunga](https://bigfarts.github.io/auckland/?q=2&here=5092.15,7926.13,-0.6516,-0.845,38.24,51) show the effect from above. Try the same link with `&native=0`. Aerial photographs record a date, a viewing angle and illumination. Matching a red patch does not establish its material, cause or condition today.
 
@@ -18,6 +18,12 @@ The [visibility mask](../../src/auckland/flight-projection.js) rasterises the ou
 
 The near WGSL material uses the roof height over its own datum and filters the texture according to projected pixel size. It suppresses greenery, deep shade and missing coverage. The photographic correction accounts for the lower-resolution pigment already present. Paint, stains, wide panels and local differences can affect the result without freezing the sun or replacing the slope normals. A warm local stain can soften a metal glint. It is an estimate of the finish. Shadows, rooftop objects, foliage, sun glare, displaced imagery and changes between surveys can still affect the appearance.
 
+## Detail at ground level
+
+[This Maraetai lawn](https://bigfarts.github.io/auckland/?q=2&here=25326.4174,3281.6221,3.1151,-0.499,59.8,48) shares the roof photograph already in memory. The ground shader samples it in map coordinates without the roof offset. The added detail causes no further network requests. Texture fades out near the edge of the loaded area and as the view pulls away.
+
+On mapped mown grass, plain and aggregate driveways and concrete paths, the shader compares each sample with averages at roughly 68 cm and 1.74 m. Local contrast can suggest worn patches, mowing and stains. Colour changes on grass respond to the existing seasonal cycle. The shader keeps the terrain, surface labels, physical texture, highlights and live shadows. It rejects dark shadows and strong colour changes and looks for neutral paving or the yellow-green response of cut grass. This is a conservative estimate. Tree canopy, a parked car or survey misalignment can still mask or distort a patch. The raw photograph does not establish current ground condition.
+
 ## Checks
 
 The 3,253 cached blocks used in development are a convenience sample, mostly from prior roof and street inspections. Across 2,769 distinct adjusted roofs outside the initial twelve examples, an additional luminance check rose on 2,735. It compared samples 15 cm apart across each boundary at intervals of about 28 cm. Mean clipped contrast rose from 0.135 to 0.310. This is a consistency check on the same imagery used to choose the method. It does not establish absolute spatial accuracy or façade colours.
@@ -29,6 +35,7 @@ node test/flight-raster.mjs
 node test/flight-slope.mjs
 node test/flight-fit.mjs
 node test/roof-pigment.mjs
+node test/ground-imprint.mjs
 node test/webgpu-validation.mjs
 node test/flight-live.mjs
 ```

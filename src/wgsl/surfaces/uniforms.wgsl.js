@@ -2380,6 +2380,7 @@ struct Scene {
     opacity: f32,
     photoArea: vec3f,
     streetRadius: f32,
+    flightArea: vec4f,
     longClip: mat4x4f,
     longBias: f32,
     solarFlux: vec3f,

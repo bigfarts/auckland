@@ -5,6 +5,8 @@ import {waveField,waveHeight,waveSlopes} from '../src/wgsl/waves.wgsl.js'
 import {contactLight,depthNormal} from '../src/wgsl/contact-light.wgsl.js'
 import {filmCurve,lensDetail,viewDepth} from '../src/wgsl/film.wgsl.js'
 import {sheetJoin} from '../src/wgsl/surfaces/street-functions.wgsl.js'
+import {lawnCycle} from '../src/wgsl/surfaces/ground-functions.wgsl.js'
+import {surfaceImprint} from '../src/wgsl/surfaces/groundtexture-functions.wgsl.js'
 import {ribSlope} from '../src/wgsl/surfaces/facades-frag.wgsl.js'
 
 import {contactSun,filteredSun,vogelDiskSample,interleavedGradientNoise} from '../src/wgsl/surfaces/light-functions.wgsl.js'
@@ -169,6 +171,33 @@ fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   return {vertex,fragment,block,textures:[]}
 }
 
+// Isolate the local colour transfer with exactly the scene's WGSL.
+function groundImprint(){
+  const fragment=/* wgsl */`
+struct Survey {
+  flightArea: vec4f,
+  turfCalendar: f32,
+  lawn: u32,
+  amount: f32,
+  pitch: f32,
+}
+@group(0) @binding(1) var<uniform> scene: Survey;
+@group(1) @binding(32) var flightPhoto: texture_2d<f32>;
+@group(1) @binding(33) var flightPhotoSampler: sampler;
+${lawnCycle}
+${surfaceImprint}
+@fragment
+fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let p = pixel.xy * 0.075;
+  let gain = surfaceImprint(p, vec2f(scene.pitch,0), vec2f(0,scene.pitch), scene.lawn != 0u, scene.amount);
+  return vec4f(0.5 * gain, 1);
+}
+`
+  const block={binding:1,byteLength:32,fields:[{name:'flightArea',offset:0},{name:'turfCalendar',offset:16},
+    {name:'lawn',offset:20,type:'u32'},{name:'amount',offset:24},{name:'pitch',offset:28}]}
+  return {vertex,fragment,block,textures:[{name:'flightPhoto',binding:32,sampler:33}]}
+}
+
 function cameraRamp(){
   const fragment=/* wgsl */`
 struct Response {
@@ -199,7 +228,7 @@ fn main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
 }
 
 export function shaders(prefix=''){
-  const cases={water,contact6:()=>contact(6),contact12:()=>contact(12),contact16:()=>contact(16),foldedIron,penumbra,cameraRamp}
+  const cases={water,contact6:()=>contact(6),contact12:()=>contact(12),contact16:()=>contact(16),foldedIron,penumbra,cameraRamp,groundImprint}
   const result={}
   for(const [name,make] of Object.entries(cases))if(name.startsWith(prefix))result[name]=make()
   if(!Object.keys(result).length)throw Error('Unknown WebGPU probe '+prefix)

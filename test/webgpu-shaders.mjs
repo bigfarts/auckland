@@ -8,7 +8,7 @@ import {viewDepth} from '../src/wgsl/film.wgsl.js'
 import {waveField,waveHeight,waveSlopes} from '../src/wgsl/waves.wgsl.js'
 
 const cases=shaders()
-assert.deepEqual(Object.keys(cases),['water','contact6','contact12','contact16','foldedIron','penumbra','cameraRamp'])
+assert.deepEqual(Object.keys(cases),['water','contact6','contact12','contact16','foldedIron','penumbra','cameraRamp','groundImprint'])
 assert.deepEqual(shaders('water'),{water:cases.water})
 assert.throws(()=>shaders('missing'),/Unknown WebGPU probe/)
 

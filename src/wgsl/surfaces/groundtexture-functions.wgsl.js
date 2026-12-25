@@ -1,4 +1,65 @@
+export const surfaceImprint=`
+// The roof survey is already in memory around the settled camera.
+// Sample it at terrain height, without the parallax applied to a roof.
+// Transfer small differences within a finish. Keep the base palette,
+// seasonal change, normal relief and all shadows in the live renderer.
+fn surfaceImprint(p: vec2f, dx: vec2f, dy: vec2f, lawn: bool, mask: f32) -> vec3f {
+    let edge = scene.flightArea.zw;
+    let uv = (p - scene.flightArea.xy) * edge;
+    let rim = min(uv, vec2f(1f) - uv);
+    let valid = min(rim.x, rim.y);
+    let footprint = sqrt(abs(dx.x * dy.y - dy.x * dx.y));
+    if (mask <= 0.005f || valid <= 0.0f || footprint >= 0.34f) { return vec3f(1f); }
+
+    let point = textureSampleGrad(flightPhoto, flightPhotoSampler, uv, dx * edge, dy * edge);
+    let local = textureSampleLevel(flightPhoto, flightPhotoSampler, uv, 3.17f);
+    let field = textureSampleLevel(flightPhoto, flightPhotoSampler, uv, 4.53f);
+    let alpha = min(point.a, min(local.a, field.a));
+    let coverage = mask * smoothstep(0.0f, 0.086f, valid) * smoothstep(0.964f, 1f, alpha)
+        * (1f - smoothstep(0.073f, 0.34f, footprint));
+
+    // Reject shadows, clipped highlights, and edges between materials.
+    // A driveway can carry a parked car. Keep a neutral low-contrast
+    // neighbourhood around a sample, not an isolated grey car pixel.
+    let w = vec3f(0.22f, 0.69f, 0.09f);
+    let y = vec3f(dot(point.rgb,w), dot(local.rgb,w), dot(field.rgb,w));
+    let lo = min(y.x, min(y.y, y.z));
+    let hi = max(y.x, max(y.y, y.z));
+    let ratio = (y.xy + 0.028f) / (y.yz + 0.028f);
+    let spread = max(1f, max(ratio.x, ratio.y)) / min(1f, min(ratio.x, ratio.y));
+    let agreement = 1f - smoothstep(1.39f, 2.22f, spread);
+    let lit = smoothstep(0.033f, 0.093f, lo) * (1f - smoothstep(0.47f, 0.69f, hi));
+
+    let red = vec3f(point.r,local.r,field.r);
+    let green = vec3f(point.g,local.g,field.g);
+    let blue = vec3f(point.b,local.b,field.b);
+    let tint = (max(red,green) - blue) / (y + 0.04f);
+    let warm = (red - green) / (y + 0.04f);
+    var support: f32;
+    var variation = vec3f(0f);
+    if (lawn) {
+        // Turf and cuttings have a blue deficit. Allow summer straw
+        // while keeping roof metal, red tile and blue shade off the grass.
+        let growth = smoothstep(vec3f(0.109f), vec3f(0.376f), tint)
+            * (1f - smoothstep(vec3f(0.21f), vec3f(0.46f), warm));
+        support = growth.x * growth.y * mix(0.36f, 1f, growth.z);
+        let bleaching = clamp((warm.x - warm.z) * 1.72f, -0.32f, 0.32f);
+        let dry = lawnCycle(scene.turfCalendar).x;
+        variation = vec3f(0.87f, -0.29f, -0.16f) * bleaching * (0.39f + 0.61f * dry);
+    } else {
+        let off = max(abs(tint), abs(warm));
+        support = 1f - smoothstep(0.092f, 0.263f, max(off.x, max(off.y, off.z)));
+    }
+    let amount = coverage * agreement * lit * support;
+    let detail = clamp(ratio.x - 1f, -0.355f, 0.345f);
+    let smudge = clamp(ratio.y - 1f, -0.286f, 0.282f);
+    let gain = detail * select(0.71f, 0.88f, lawn) + smudge * select(0.49f, 0.636f, lawn);
+    return vec3f(1f) + amount * (variation + vec3f(gain));
+}
+`
+
 export const groundTexture=`
+${surfaceImprint}
 var<private> mownCover: f32;
 
 fn leafLustre(surface: ptr<function, PhysicalMaterial>) {
@@ -108,6 +169,8 @@ fn stripeCorrection(uv: vec2f, du: vec2f, dv: vec2f, blue: f32, softness: f32) -
 }
 
 fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
+    let groundDx = dpdx(xz);
+    let groundDy = dpdy(xz);
     let du = dpdx(fragmentIn.vMapUv);
     let dv = dpdy(fragmentIn.vMapUv);
     let sampleLayer = textureSample(mapMap, mapSampler, fragmentIn.vMapUv);
@@ -449,7 +512,7 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         // and alternative finishes which returned above.
         let turf = smoothstep(0.12f, 0.125f, label) * (1f - smoothstep(0.13f, 0.141f, label));
         mownCover = turf * (1f - smoothstep(0.045f, 0.151f, ids.z)) * (1f - smoothstep(0.003f, 0.026f, ids.x));
-        return grass;
+        return grass * surfaceImprint(xz, groundDx, groundDy, true, mownCover);
     }
     let grit2 = stoneLayer(xz / vec2(1.74f), 6f) * vec3f(0.76f, 0.77f, 0.69f);
     let sand = stoneLayer(xz / vec2(2.48f), 5f) * vec3f(1.57f, 1.61f, 1.28f);
@@ -717,7 +780,11 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
             let apron = textureSampleLevel(finePaintMap, finePaintSampler, fineUV + vec2(0.5f), level).xyz;
             margin = (1f - smoothstep(0.51f, 0.858f, apron.y + apron.x)) * smoothstep(0.72f, 1f, sharp);
         }
-        return accessMaterial(xz, path, ids, crack, soil2, margin);
+        let access = accessMaterial(xz, path, ids, crack, soil2, margin);
+        // Brush finish and exposed aggregate only. Do not displace
+        // the measured joints on unit pavers or transfer road markings.
+        let plain = smoothstep(5f, 8f, ids.z * 255f) * (1f - smoothstep(18f, 22f, ids.z * 255f));
+        return access * surfaceImprint(xz, groundDx, groundDy, false, plain);
     }
     if (label > 0.745f && ids.z < 0.012f && ids.x < 0.188f) {
         // The red sample stores the pour tint plus thirty times
@@ -796,7 +863,7 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         landSlope += groove * reliefWeight * inverseSqrt(1f + 24f * dot(groove, groove));
         landRoughness = clamp(0.811f + 0.074f * stain2 + 0.14f * cut - 0.076f * old - 0.092f * inclusions
             * strength, 0.594f, 0.988f);
-        return paste;
+        return paste * surfaceImprint(xz, groundDx, groundDy, false, 1f - joint);
     }
     let aged2 = flecks(xz * 0.397f) + 0.328f * flecks(xz * 2.745f);
     let mildew = smoothstep(0.852f, 1.132f, aged2 + 0.098f * soil2);
