@@ -187,11 +187,47 @@ def selwyn(data):
     assert max(abs(centre-[16871.11, 4460.06])) < .17
 
 
+def hedges(control, files):
+    """Use the actual compiled yard bases, gate axes and hedge spans."""
+    rows = json.loads(control.read_text())
+    origins = np.array([r['base'][:2] for r in rows])
+    west, north = origins.min(axis=0)-35
+    east, south = origins.max(axis=0)+35
+    points = read(files, (west, east, north, south))
+    for row in rows:
+        print(row['id'])
+        q = Sample(points, row['base'])
+        for u, w, v, z, h, width in row['garden']:
+            length = np.hypot(v-u, z-w)
+            along = ((q.u-u)*(v-u)+(q.w-w)*(z-w))/length
+            gap = abs((q.u-u)*(w-z)+(q.w-w)*(v-u))/length
+            strip = (along >= 0) & (along < length) & (gap < width*.5)
+            # Dense clipped rows include unclassified returns. Exclude
+            # roofs, noise, ground cover and the overhead street trees.
+            tips = strip & (q.category < 6) & (q.height > .4) & (q.height < 2.35)
+            assert tips.sum() >= 5
+            crest = np.quantile(q.height[tips], .8)
+            print('  hedge', int(tips.sum()), 'elevated returns, 80th percentile height',
+                  round(crest, 3), 'target', h)
+            assert abs(crest-h) < .18
+        route = (abs(q.u-row['u']) < .365) & (q.w > -3.4) & (q.w < -.61)
+        ground = q.ground[route].sum()
+        raised = (route & (q.height > .42) & (q.height < 2.23)).sum()
+        print('  approach', int(ground), 'ground,', int(raised), 'elevated returns')
+        assert ground > 17 and raised == 0
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('las', type=Path, nargs=2)
-    parser.add_argument('--selwyn', action='store_true', help='Use Howick tiles BA32_4335 and BA32_4336')
+    parser.add_argument('las', type=Path, nargs='+')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--selwyn', action='store_true', help='Use Howick tiles BA32_4335 and BA32_4336')
+    group.add_argument('--hedges', type=Path, help='Read JSON from node test/street-hedges.mjs --controls')
     args = parser.parse_args()
+    if args.hedges:
+        return hedges(args.hedges, args.las)
+    if len(args.las) != 2:
+        parser.error('Two LiDAR tiles are required for this survey')
     if args.selwyn:
         return selwyn(read(args.las, (16780, 16930, 4410, 4543)))
     data = read(args.las, (-9254, -8940, -590, -465))

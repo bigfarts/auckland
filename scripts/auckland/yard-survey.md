@@ -1,7 +1,7 @@
-# Yards and openings on Toru, Titoki and Selwyn
+# Yards and openings on Toru, Titoki, Selwyn and Flat Bush School Road
 
 [Walk to the side garage](https://bigfarts.github.io/auckland/?here=-9091,-526,-.3174,.1825)
-or inspect the [registered house frames](house-frontages.md). Controls for twelve
+or inspect the [registered house frames](house-frontages.md). Controls for sixteen
 yards are stored in `src/auckland/streetscape-yard-survey.js`. U runs along the
 first wall and W inward, both in metres. Relative heights use the same local
 grade as the ordinary fences. The raised verandah has a level top in NZVD2016.
@@ -138,9 +138,36 @@ about 4 m across, smaller than the spread including the low garden bed.
 The two forms approximate growth habit. Species, exact bark and
 individual branch directions are unresolved.
 
+## Flat Bush School Road
+
+KartaView contributor 40982 and Grab, [sequence 3587601, frames 83–88](https://kartaview.org/details/3587601/85),
+6 October 2020, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+These views tie clipped planting to the [observed doorways](street-cladding.md).
+LINZ Auckland 2024 LiDAR tile BB32_0630 constrains the more recent extent,
+height and pedestrian openings. No photos are included.
+
+Each `garden` row uses the start U, W, end U, W, approximate height above
+grade and depth, all in metres. The four registered entrances and the
+archived parcel line endpoints must still agree before the inferred
+timber spans can be removed. The path width and paving are estimates.
+Only the narrow strip between the threshold and the public sidewalk is
+paved. Foot access to the kerb stays clear.
+
+| Record | Evidence from the 2024 point cloud |
+| --- | --- |
+| 4102685 | 120 elevated returns support the tall pair. The two 80th-percentile heights are 1.86 and 1.76 m. |
+| 4102686 | 95 elevated returns indicate a lower pair at about 1.30 and 1.37 m. |
+| 4102694 | 96 returns place the tops of the three supported spans near 1.05, 0.91 and 1.07 m. |
+| 4102688 | Only eight elevated returns remain in the short eastern span. Ground returns now extend across the earlier planting on the left. |
+
+The four sampled passage centres have 108 ground returns and zero elevated
+returns between 0.42 and 2.23 m. Lower shoots, plants in shadow and exact
+species cannot be identified from those returns. The solver checks the
+actual footprint stamp, door location, road link and garage status.
+
 ## Replay
 
-Use both classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
+Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
 repeat the support checks. The Node test needs only the local viewer assets.
 
 ```sh
@@ -151,6 +178,10 @@ node test/yard-howick.mjs
 node test/yard-gates.mjs
 node test/display-court.mjs
 node test/vegetation-palms.mjs
+node test/street-portals.mjs
+node test/street-hedges.mjs
+node test/street-hedges.mjs --controls > /tmp/auckland-hedges.json
+python3 scripts/auckland/yard-survey.py --hedges /tmp/auckland-hedges.json "$LAS/BB32_0630.laz"
 ```
 
 The Node test checks the actual road polygon, kerb drops, ground finishes,

@@ -198,10 +198,9 @@ function cornerBed(site,m,lot){
 // Use surveyed planter lines where the returns describe the front lawn.
 // The seed selects shoots within each hedge only. Existing paving, house
 // and path clearances still decide which individual plants can fit.
-function frontRows(site,m){
-  const record=registeredElevation(m.r)
+function frontRows(site,m,record=registeredElevation(m.r)){
   if(!record?.garden)return false
-  const [x,z,c,s]=record.origin
+  const [x,z,c,s]=record.origin??record.base
   for(const [u,w,v,d,h,width] of record.garden){
     const ax=x+u*c+w*s,az=z+u*s-w*c
     const dx=(v-u)*c+(d-w)*s,dz=(v-u)*s-(d-w)*c
@@ -223,6 +222,7 @@ function housing(site){
     if(noGarden.has(m.id)||m.r[6]!==1&&m.r[6]!==2||schoolBuilding(m,world)||isAttached(world,m))continue
     if(registeredBed(site,m,place)||frontRows(site,m))continue
     const lot=frontagePlan(b,m)
+    if(lot?.yard?.garden&&frontRows(site,m,lot.yard))continue
     returns.push([m,lot])
     if(!lot)continue
     const {x,z,tx,tz,nx,nz,rim,depth,f}=lot

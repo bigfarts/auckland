@@ -15,6 +15,35 @@ const pales={pitch:.117,level:true,head:0}
 // supplies a heading toward the street, not an inferred kerb location.
 // Additional strips and fence runs share that frame and may turn corners.
 const surveys=new Map([
+  // Clipped hedge spans and heights in the registered entry frame.
+  // The unpaved continuation reserves the same route to the kerb.
+  [4102685,{
+    sheet:[11,11],stamp:1105306794,road:318180314,gate:[3.66,-1.28],entry:3.66,
+    base:[14369,13234.5,.96546764,.26052301],
+    clearance:[3.66,0,3.66,-11,.513],walk:[[3.66,-3.93,.496]],
+    garden:[[-.56,-1.28,2.95,-1.34,1.738,1.16],[4.392,-1.31,6.35,-1.28,1.733,1.09]]
+  }],
+  [4102686,{
+    sheet:[11,11],stamp:1187075595,road:318180314,gate:[1.28,-1.28],entry:1.28,
+    base:[14362.3,13232.8,.96909717,.24667928],
+    clearance:[1.28,0,1.28,-11,.513],walk:[[1.28,-4.08,.496]],
+    garden:[[-.734,-1.22,.549,-1.32,1.28,1.04],[2.2,-1.34,6.19,-1.24,1.238,.996]]
+  }],
+  [4102694,{
+    sheet:[11,11],stamp:2901729700,road:318180314,gate:[3.81,-1.37],entry:3.81,
+    base:[14355.4,13231,.96761727,.25242190],
+    clearance:[3.81,0,3.81,-11,.513],walk:[[3.81,-4.12,.496]],
+    garden:[[-.539,-1.674,1.428,-1.552,1.041,1.178],[1.414,-1.55,3.084,-1.372,.899,1.125],
+      [4.569,-1.571,6.38,-1.356,1.019,1.007]]
+  }],
+  [4102688,{
+    sheet:[11,11],stamp:3231653363,road:318180314,gate:[3.44,-1.61],entry:3.44,
+    base:[14342.1,13227.5,.96827732,.24987802],
+    // The current scan has ground returns across the former hedge.
+    // The short surviving portion is against the next garden.
+    clearance:[3.44,0,3.44,-11,.513],walk:[[3.44,-4.13,.496]],
+    garden:[[5.53,-1.652,5.931,-1.61,1.874,1.173]]
+  }],
   [-156254832326,{
     stamp:1904963482,road:30860571,gate:[-1.63,-2.87],
     crossing:[-1.63,-.47,-1.87,-6.6,1.76,concrete],
@@ -183,6 +212,7 @@ export function surveyedYard(world,m,f){
     }
     if(!f.door.observed||!onWall(f.door,q.entry)||q.bay!=null&&!onWall(f.garage,q.bay))return
   }
+  if(q.garden&&f.garage)return
   if(q.clear&&world.blocked(...xy(...q.clear),.52))return
   const segment=(a,h,d,k)=>{
     const [ax,az]=xy(a,h),[bx,bz]=xy(d,k)
@@ -224,13 +254,17 @@ export function surveyedYard(world,m,f){
   const walls=(q.walls||[]).map(([a,h,d,k,kind,height,col,boards])=>({...segment(a,h,d,k),kind,height,col,boards}))
   const box=q.box&&[...xy(q.box[0],q.box[1]),...q.box.slice(2)]
   return {m,f,drive:outer.drive?outer:null,foot,paths,road,x:X-nx*rim,z:Z-nz*rim,tx:-nz,tz:nx,nx,nz,
-    path:0,rim,depth,yard:{walls,box,swing:q.swing,base}}
+    path:0,rim,depth,yard:{walls,box,swing:q.swing,base,garden:q.garden}}
 }
 
 // Existing parcel centres are in 25 mm units. Recheck both endpoints,
 // unmeasured status and the matched yard before replacing any part of a
 // divider. Keep the rear span where the observed frontage ends.
 const replaced=new Map([
+  [4822258947119,[4102685,136,33,-3.5,3.5]],
+  [4819977245676,[4102686,136,34,-3.51,3.51]],
+  [4817695544233,[4102694,136,33,-3.5,3.5]],
+  [4813132141348,[4102688,136,34,-3.51,3.51]],
   [-3010646268052,[3704262,47,424,-11,11]],
   [-3093089505111,[3728257,177,-193,-7,7]],
   [-3091965431562,[3728257,151,-214,-4.65,7]],
