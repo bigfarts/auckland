@@ -1,5 +1,6 @@
 // Compile every active stage in Chrome, including passes a daytime
 // walking test cannot reach. This runs without a server or network.
+import {paintDirections} from './webgpu-paint.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
@@ -43,6 +44,7 @@ try{
       }))
     },modules.slice(i,i+16))
   }
+  await paintDirections(page)
   const errors=await page.evaluate(()=>messages)
   assert.deepEqual(errors,[])
   console.log(stages+' WGSL modules compiled in Chrome with WebGL disabled')

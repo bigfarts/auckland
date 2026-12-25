@@ -1,5 +1,27 @@
 import {roofPigment} from '../architecture-roof.wgsl.js'
 
+// A world-vertical weathering field. On a diagonal wall x+z alone can
+// be constant over the entire elevation. Select the direction closer to
+// the tangent, leaving a small margin at the axes to keep the choice
+// stable as the camera turns. The sign is invariant to reversed faces.
+export const paintAxis=`
+    let faceX = dot(fragmentIn.vNormal, scene.viewMatrix[0].xyz);
+    let faceZ = dot(fragmentIn.vNormal, scene.viewMatrix[2].xyz);
+    let run = fragmentIn.site.x + select(-fragmentIn.site.z, fragmentIn.site.z, faceX * faceZ < 0.03125f);
+    let surface = select(vec2f(run, fragmentIn.site.y), fragmentIn.site.xz, faceX * faceX + faceZ * faceZ < 0.154f);
+`
+
+// Return microstructure to its average once it is smaller than a pixel.
+// The same coating is used on porch posts, doors and high-rise frames.
+export const paintFinish=`
+${paintAxis}
+    let width = fwidth(surface.x);
+    let fleck = grain(surface * vec2f(3f, 0.78f)) + 0.33f *
+        mix(grain(surface * vec2f(36f, 5.3f)), 0.5f, smoothstep(0.013f, 0.045f, width));
+    let fiber = mix(grain(surface * vec2f(355f, 3.1f)), 0.5f, smoothstep(0.0014f, 0.0046f, width));
+    diffuseColor = vec4f(diffuseColor.xyz * (0.887f + fleck * 0.119f + fiber * 0.055f), diffuseColor.w);
+`
+
 export const directLambert=`
 fn RE_Direct_Lambert(
     directLight: IncidentLight,

@@ -1,5 +1,5 @@
 import * as Shading from './shading.wgsl.js'
-import {firedCourse} from './street-functions.wgsl.js'
+import {firedCourse,paintFinish,paintAxis} from './street-functions.wgsl.js'
 
 export const paint=`
 @fragment
@@ -10,10 +10,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var reflectedLight: ReflectedLight;
     let totalEmissiveRadiance = scene.emissive;
     diffuseColor *= fragmentIn.vColor;
-    let p = vec2f(fragmentIn.site.x + fragmentIn.site.z, fragmentIn.site.y);
-    let fleck = grain(p * vec2f(3f, 0.78f)) + 0.33f * grain(p * vec2f(36f, 5.3f));
-    let fiber = grain(p * vec2f(355f, 3.1f));
-    diffuseColor = vec4f(diffuseColor.xyz * (0.887f + fleck * 0.119f + fiber * 0.055f), diffuseColor.w);
+${paintFinish}
     let specularStrength = 1f;
     var normal = normalize(fragmentIn.vNormal);
     let nonPerturbedNormal = normal;
@@ -197,11 +194,22 @@ ${Shading.clearcoat}
     let sampledDiffuseColor = textureSample(mapMap, mapSampler, fragmentIn.vMapUv);
     diffuseColor *= sampledDiffuseColor;
     diffuseColor *= fragmentIn.vColor;
-    let side = vec2f(fragmentIn.site.x + fragmentIn.site.z, fragmentIn.site.y);
-    let brush = grain(side * vec2f(0.41f, 24f)) + 0.2f * grain(side * vec2f(24f, 129f));
-    let streak = grain(side * vec2f(13f, 0.94f)) * grain(side * vec2f(27f, 0.47f));
-    diffuseColor = vec4f(diffuseColor.xyz * (0.953f + 0.124f * brush - 0.1f * streak), diffuseColor.w);
-    let roughnessFactor = scene.roughness;
+${paintAxis}
+    // The second scan axis follows the timber, independent of the wetting direction.
+    let timber = vec2f(2.4f * fragmentIn.vMapUv.y, fragmentIn.site.y);
+    let footprint = fwidth(surface);
+    let fine = 1f - smoothstep(0.0026f, 0.012f, footprint.y);
+    let narrow = 1f - smoothstep(0.012f, 0.059f, footprint.x);
+    let stain = grain(surface * vec2f(0.745f, 0.61f));
+    let wash = grain(surface * vec2f(11.4f, 0.729f)) - 0.5f;
+    let brush = grain(timber * vec2f(1.37f, 21.3f) + vec2f(0f, 0.627f * stain)) - 0.5f;
+    let bristle = (grain(timber * vec2f(4.46f, 112.7f) + vec2f(0f, 1.058f * brush)) - 0.5f) * fine;
+    let fall = max(0f, wash + stain - 0.56f) * narrow;
+    let marks = (0.106f * brush + 0.092f * bristle) * (1f - smoothstep(0.015f, 0.061f, footprint.y));
+    let chalk = (stain - 0.5f) * 0.135f - 0.153f * fall;
+    let coating = vec3f(1.008f + marks) + vec3f(0.844f, 1.017f, 1.176f) * chalk;
+    diffuseColor = vec4f(diffuseColor.xyz * coating, diffuseColor.w);
+    let roughnessFactor = scene.roughness + 0.16f * chalk + 0.039f * bristle;
     let metalnessFactor = scene.metalness;
     let faceDirection = select(-1f, 1f, fragmentIn.frontFacing);
     var normal = normalize(fragmentIn.vNormal);
@@ -211,7 +219,7 @@ ${Shading.clearcoat}
     tbn[1] *= faceDirection;
     let nonPerturbedNormal = normal;
     var mapN = textureSample(normalMapTexture, normalMapSampler, fragmentIn.vNormalMapUv).xyz * 2f - vec3(1f);
-    mapN = vec3f(mapN.xy * scene.normalScale, mapN.z);
+    mapN = vec3f(mapN.xy * scene.normalScale + vec2f(bristle * 0.098f, 0f), mapN.z);
     normal = normalize(tbn * mapN);
     let course = 21f * (128f + fragmentIn.vMapUv.x);
     let sampleWidth = fwidth(course);

@@ -1,5 +1,5 @@
 import * as Shading from './shading.wgsl.js'
-import {clayGrain,firedCourse} from './street-functions.wgsl.js'
+import {clayGrain,firedCourse,paintFinish} from './street-functions.wgsl.js'
 
 export const glass=`
 @fragment
@@ -2548,10 +2548,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var reflectedLight: ReflectedLight;
     let totalEmissiveRadiance = scene.emissive;
     diffuseColor *= fragmentIn.vColor;
-    let p = vec2f(fragmentIn.site.x + fragmentIn.site.z, fragmentIn.site.y);
-    let fleck = grain(p * vec2f(3f, 0.78f)) + 0.33f * grain(p * vec2f(36f, 5.3f));
-    let fiber = grain(p * vec2f(355f, 3.1f));
-    diffuseColor = vec4f(diffuseColor.xyz * (0.887f + fleck * 0.119f + fiber * 0.055f), diffuseColor.w);
+${paintFinish}
     let specularStrength = 1f;
     var normal = normalize(fragmentIn.vNormal);
     let nonPerturbedNormal = normal;
