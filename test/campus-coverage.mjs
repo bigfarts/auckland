@@ -8,7 +8,7 @@ import {groundAt} from '../src/auckland/streetscape-height.js'
 export function campusCoverage(){
   const single=new GardenSteps(),all=new GardenSteps()
   const stats={names:0,notices:0,halls:0,junior:0,walks:0,sites:0,panels:0,rays:0,buried:0,raised:0,
-    links:0,linkedSites:0,overlap:Infinity,level:0,risers:0,rise:0,cutSills:0}
+    links:0,linkedSites:0,overlap:Infinity,level:0,risers:0,rise:0,cutSills:0,coveredSills:0,obscured:0}
   function signs(b,id){
     for(const [text,x,,z,yaw,,,,,mode] of b.labels){
       if(mode==='shop')stats.names++
@@ -48,11 +48,14 @@ export function campusCoverage(){
     const step=len>.5
     if(step)stats.risers++
     else stats.level++
-    let cut=false
+    let cut=false,covered=false
     for(let i=0;i<=10;i++)for(let j=0;j<=4;j++){
       const u=.996*half*(i/5-1),v=len*j*.25
       const X=x+u*tz+v*tx,Z=z-u*tx+v*tz
-      if(!step&&y-b.ground(X,Z)<.122)cut=true
+      if(!step){
+        if(y-Math.max(b.ground(X,Z),groundAt(b,X,Z))<.122)cut=true
+        if(all.at(X,Z)>y+.01)covered=true
+      }
       if(j<4&&i&&i<10)continue
       const side=j===4?0:i===0?-.022:.022,ahead=j===4?.016:0
       const a=X+tz*side+tx*ahead,c=Z-tx*side+tz*ahead
@@ -61,6 +64,8 @@ export function campusCoverage(){
       stats.rise=Math.max(stats.rise,drop)
     }
     if(cut)stats.cutSills++
+    if(covered)stats.coveredSills++
+    if(cut||covered)stats.obscured++
   }
   function visit(b,id){
     signs(b,id)
@@ -84,9 +89,10 @@ export function campusCoverage(){
   }
   function report(){
     console.log(stats)
-    assert(stats.walks>10000&&stats.links>150&&stats.risers>2000)
+    assert(stats.walks>10000&&stats.links>150&&stats.risers>3000)
     assert(stats.notices>125&&stats.notices<220&&stats.names<1300)
-    assert(stats.cutSills<stats.level*.02)
+    assert(stats.level>22100&&stats.rise<.214)
+    assert(stats.cutSills<stats.level*.0035&&stats.obscured<stats.level*.005)
   }
   return {visit,report}
 }

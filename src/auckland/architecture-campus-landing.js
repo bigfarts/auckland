@@ -2,6 +2,7 @@
 // footprint crosses into the independently streamed lawn and terrain.
 // Store the actual top with the same profiles as a fitted garage apron.
 import {groundAt} from './streetscape-height.js'
+import {campusStair} from './architecture-campus-steps.js'
 
 function register(b,x,z,w,d,y,rear,lip,via){
   if(b.level)return
@@ -24,23 +25,43 @@ export function doorSeat(b,x,w,grade,head){
     high=Math.max(high,h)
   }
   const y=Math.max(base,high+.146)
-  if(y-base>.163||head-y<1.901)return {y:base,low}
+  const fallback=()=>({y:base,low,steep:base-high<.081||base-low>=.275})
+  if(y-base>.163||head-y<1.901)return fallback()
   if(y+.056-low<.331)return {y,low}
   const outer=half+.243
   let bed=low
   for(const u of [x-outer,x-half*.5,x,x+half*.5,x+outer])for(const z of [.083,.354,.627]){
     const at=b.worldPoint(u,0,z)
-    if(b.region.blocked(at.x,at.z,.035))return {y:base,low}
+    if(b.region.blocked(at.x,at.z,.035))return fallback()
     bed=Math.min(bed,grade(u,z))
   }
   // Include the first footfall just beyond the rim. At a change in
   // crossfall it can sit lower than either end of the slab.
   for(let i=-8;i<=8;i++)bed=Math.min(bed,grade(x+outer*i/8,.647))
   for(let j=0;j<=4;j++)bed=Math.min(bed,grade(x-outer-.019,.157*j),grade(x+outer+.019,.157*j))
-  if(y+.056-bed>.532)return {y:base,low}
+  if(y+.056-bed>.532)return fallback()
   return {y,low,bed,tread:(y+.056+bed+.132)*.5}
 }
+export function fitThreshold(b,door,grade,walk){
+  const {seat,x,width,head}=door
+  const floor=walk?walkHigh(walk,x,(width+.23)*.5):-Infinity
+  if(!seat.steep&&floor<=seat.y+.052)return seat
+  // The walk can rise higher than the terrain on its uphill side.
+  // A shorter flight still improves the old grade if a return or
+  // the available headroom prevents the extra lift for the walk.
+  return campusStair(b,x,width,grade,head,Math.max(seat.y,floor-.042))||
+    (seat.steep&&floor>seat.y+.042&&campusStair(b,x,width,grade,head,seat.y))||seat
+}
+
 export function doorLanding(b,x,w,seat){
+  if(seat.extra){
+    for(let i=0;i<seat.extra.length;i++){
+      const {l,r,d,h}=seat.extra[i],base=seat.extra[i+1]?.h??Math.min(h-.083,seat.low-.033)
+      b.box((l+r)*.5,(base+h)*.5,(d-.024)*.5,r-l,h-base,d+.024,i?0xa8a9a0:0xb4b4aa,'plaster',.609)
+      register(b,(l+r)*.5,-.024,r-l,d+.024,h)
+    }
+    return
+  }
   const width=w+.23,{y,low,bed,tread}=seat,top=y+.056
   const base=Math.min(top-.086,low+.046)
   b.box(x,(top+base)*.5,.168,width,top-base,.384,0xb4b4aa)
@@ -163,10 +184,33 @@ function link(b,e,door,row,grade){
 // Follow the actual supporting terrain triangles across the walk. The
 // former level slab used only three grades, leaving its longest corners
 // buried on one side and well above the approach on the other.
-export function coveredWalk(b,e,x,width,depth,grade,anchor){
+export function planWalk(b,e,x,width,depth,grade){
   const w=width+.044
-  const plan=fit(b,e,x,w,depth,grade,false)||fit(b,e,x,w,depth,grade,true)
-  if(!plan)return
+  return fit(b,e,x,w,depth,grade,false)||fit(b,e,x,w,depth,grade,true)
+}
+// Find the highest point of a rectangular door slab over the walkway.
+// A peak can sit at the crossing of a slab edge and a mesh diagonal.
+function walkHigh({grid,rows,n,dx,dz},x,half){
+  let high=-Infinity
+  for(let j=0;j<rows;j++){
+    const a=grid[j],c=grid[j+1]
+    if(a[0][2]>=.36)break
+    const front=Math.min(1,(.36-a[0][2])/dz)
+    for(let i=0;i<n;i++){
+      const u=a[i][0],l=Math.max(0,(x-half-u)/dx),r=Math.min(1,(x+half-u)/dx)
+      if(l>=r)continue
+      const A=a[i][1],B=a[i+1][1],C=c[i][1],D=c[i+1][1]
+      const height=(f,t)=>A+(B-A)*f+(C-A)*t+(A+D-B-C)*Math.max(0,f+t-1)
+      high=Math.max(high,height(l,0),height(r,0),height(l,front),height(r,front))
+      if(l+front>=1)high=Math.max(high,height(l,1-l))
+      if(r+front>=1)high=Math.max(high,height(r,1-r))
+      if(l+front<=1&&r+front>=1)high=Math.max(high,height(1-front,front))
+    }
+  }
+  return high
+}
+export function coveredWalk(b,e,x,width,grade,anchor,plan){
+  const w=width+.044
   const {grid,rows,n,dx,dz}=plan
   for(let j=0;j<rows;j++){
     const a=grid[j],c=grid[j+1]
