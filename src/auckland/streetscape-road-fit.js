@@ -1,4 +1,5 @@
 import survey from './streetscape-road-fit-data.js'
+import bars from './streetscape-corner-bars.js'
 import corners from './streetscape-corner-data.js'
 import {registerCornerWalks} from './streetscape-sections.js'
 import turns from './streetscape-turn-data.js'
@@ -104,6 +105,8 @@ export function fitCornerKerbs(objects,i,j,plan=corners[i+'_'+j]){
     rows.push(matches[0])
   }
   if(!applyKerbs(objects,rings))return false
+  const paint=bars[i+'_'+j]
+  if(paint)objects.cornerBars=paint
   // An independent mapped footway can supply the bend itself. Verify
   // its geometry alongside the roads without adding a second arc.
   for(const [k,[id,,walks]] of roads.entries())if(walks)registerCornerWalks(id,rows[k][7],walks)

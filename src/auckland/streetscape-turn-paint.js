@@ -8,7 +8,10 @@ function measured(sheet){
 
 export function observedYield(world,edge){
   const {x,z}=edge.b
-  for(const {centre:[u,v],arms} of measured(world.at(x,z))){
+  const sheet=world.at(x,z)
+  if(!edge.circle)return sheet?.cornerBars?.some(({centre:[u,v],arms})=>
+    Math.abs(x-u)+Math.abs(z-v)<.001&&arms.includes(edge.id))??false
+  for(const {centre:[u,v],arms} of measured(sheet)){
     if((x-u)**2+(z-v)**2<100&&arms.includes(edge.id))return true
   }
   return false
@@ -28,8 +31,9 @@ export function observedRamp(world,x,z){
 }
 
 export function turnPaint(g,sheet,b){
-  if(!sheet?.pavedCentres)return
-  for(const plan of measured(sheet)){
+  if(!sheet?.pavedCentres&&!sheet?.cornerBars)return
+  const plans=measured(sheet)
+  for(const plan of sheet.cornerBars?plans.concat(sheet.cornerBars):plans){
     const [cx,cz]=plan.centre
     if(b&&Math.max(Math.abs(cx-b.cx),Math.abs(cz-b.cz))>b.size*.5+plan.reach)continue
     g.save()

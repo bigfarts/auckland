@@ -460,7 +460,7 @@ function paintedPocket(g,a,plan,clear){
 
 function approach(g,b,a,clear){
   const {e,distance,kind,length,axis}=a
-  if(e.circle&&kind==='yield'&&observedYield(b.region,e))return
+  if(kind==='yield'&&observedYield(b.region,e))return
   const measured=kind==='signal'&&measuredApproach(a.j,e)
   if(measured?.centrePocket)return paintedPocket(g,a,measured,clear)
   const {width,n,flags}=e

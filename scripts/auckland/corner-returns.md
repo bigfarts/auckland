@@ -112,6 +112,27 @@ column shows independent height controls where available.
 | Ventura Street × Elmdon Street | BB32 0308 | 3722.5, 11572.9 | 9.9 | 25 | — |
 | Yang Place × Old Wairoa Road | BB32 1838 | 17885.4, 22120.9 | 9.4 | 22 | — |
 
+## Give Way lines
+
+Four of the eight controlled approaches here have both a measured incoming
+kerb and visible transverse paint. On the 15 cm overviews measure the
+brightness peak across the road at each station. Fit the axis through the
+band, rejecting the longitudinal centre stripe, pale kerb and guide marks.
+End the road marking inside the asphalt with extra room for the stroke's
+half-width. Keep the existing surveyed centre stripe where available.
+Bridge the final fraction of a metre to that stripe. At the Andalusian
+Way end the stripe is about half a metre from the apparent midline, so
+this also extends the inner end of the bar to meet it. Trace the base
+and tip of each triangle separately. The tips are 10 to 19 m upstream
+of the bars. The four new bars total 28.81 m, compared with 14.52 m
+from nominal half-widths.
+
+The measured overlay is enabled only with the verified arms and seal.
+Key each approach by way and junction node. Gidran Street has controls at
+both ends of a single way. Use the same mask in the near and distant views.
+No traffic stop station changes. Run `node test/corner-bars.mjs` to check
+the outlines and both edges of each painted strip across the sealed width.
+
 ## Attribution
 
 Auckland Council urban aerial imagery 2024–25 via Toitū Te Whenua LINZ,
