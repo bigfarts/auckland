@@ -6,6 +6,7 @@ import {localCharacter} from './architecture-character.js'
 import {splitLevel} from './roof-levels.js'
 import {hallSites} from './architecture-hall-data.js'
 import {completedCampbell} from './architecture-campbell-mass.js'
+import {identitySite} from './architecture-identity.js'
 
 // Forms 0–3 curtain/ribbon/fin walls, 4 masonry, 5–6 apartments,
 // 7 industrial, 8 brick, 9 parking deck, 10 solid, 11–15 homes, 16 shop.
@@ -67,7 +68,11 @@ export function profile(m){
   // Keep a raised retail hall in the panel finish of the covered shops
   // below. The upper slab alone is no evidence of another windowed floor.
   if(kind===4&&levels.length&&Math.max(m.c-m.a,m.d-m.b)>95.6&&splitLevel(m.s,r))form=10
-  return {form,body,trim,podium,salt,height,kind,title,central,residential,seed,family,characterRow,use}
+  // The generic shop pitch can split a measured tall commercial floor.
+  // Share the verified count with the shop, footway and skyline builders.
+  const count=kind===4&&identitySite(r)?.levels
+  const storey=count?height/count:undefined
+  return {form,body,trim,podium,salt,height,kind,title,central,residential,seed,family,characterRow,use,storey}
 }
 
 export function bays(width,form,salt){

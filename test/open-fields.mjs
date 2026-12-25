@@ -1,0 +1,122 @@
+// Exercise the same active inventory as the walkers, light volumes and AKV2.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {district} from './district.mjs'
+import {walkingProbe,verifyRanges} from './open-paving-probes.mjs'
+import {within,pathBounds} from '../src/auckland/world.js'
+import {fieldPlans,fieldRanges} from '../src/auckland/architecture-field-data.js'
+import {laneFallback,laneStamp,structureStamp} from '../src/auckland/architecture-plan-stamp.js'
+import {openFields,surfaceStamp} from '../src/auckland/architecture-paving.js'
+import {District} from '../src/auckland/batch.js'
+import {frontageFixtures,boundaryRuns} from '../src/auckland/streetscape-fronts.js'
+import {accessPaths} from '../src/auckland/streetscape-access.js'
+import {foundationRuns} from '../src/auckland/boundary-light.js'
+import {lightGrid} from '../src/auckland/light-grid.js'
+import data from '../scripts/auckland/open-fields.json' with {type:'json'}
+
+const {world,get,area}=district(),seen=new Set()
+const read=name=>gunzipSync(Buffer.from(readFileSync(new URL('../Auckland-data/'+name+'.js',import.meta.url),'utf8').split('"')[3],'base64'))
+let spans=0,interior=0,paths=0,probes=0,metres=0,step=0
+
+function surroundings(s,r,box){
+  const inside=(x,z)=>within(r[1],x-s.x,z-s.z,.1)
+  const b=new District(world,box.x-24,box.z-24,48,0,1)
+  const crosses=({ax,az,bx,bz})=>{
+    const length=Math.ceil(Math.hypot(bx-ax,bz-az)*4)
+    for(let i=0;i<=length;i++)if(inside(ax+(bx-ax)*i/length,az+(bz-az)*i/length))return true
+    return false
+  }
+  const failures=[foundationRuns(b,0).filter(crosses),boundaryRuns(b,0).filter(crosses),
+    frontageFixtures(b).filter(p=>inside(p.x,p.z)),accessPaths(b).filter(crosses)]
+  assert(failures.every(q=>!q.length),'Footprint shadows or paths '+r[0])
+  // Reinsert just this old outline to check for false negatives in the
+  // collision and indirect-light tests. Keep the actual world untouched.
+  const prior=Object.assign(Object.create(world),{tiles:new Map(world.tiles)})
+  prior.tiles.set(s.i+'_'+s.j,{...s,b:[...s.b,r],houses:null,houseMasks:null,lots:null})
+  const n=32,h=12,N=n*n,grid=new Uint32Array(h*N),control=new Uint32Array(h*N)
+  const scan=(region,cells)=>lightGrid(region,cells,{n,h,below:4,spacing:1,ratio:1,quality:1},false,
+    {x:box.x,z:box.z,y:r[2]*.1})
+  const {x0,z0}=scan(world,grid)
+  scan(prior,control)
+  let closed=0,lost=0
+  for(let i=0;i<N;i++){
+    const x=x0+i%n+.5,z=z0+Math.floor(i/n)+.5
+    if(!inside(x,z))continue
+    if(prior.blocked(x,z,0))closed++
+    for(let j=i;j<grid.length;j+=N)if(control[j]&&!grid[j])lost++
+  }
+  assert(closed>0&&lost>0,'Standing control must obstruct walking and light '+r[0])
+}
+
+for(const [key,page] of Object.entries(fieldPlans)){
+  const s=get(key),raw=read('sheets/'+key)
+  const originals=JSON.parse(raw.subarray(-raw.readUInt32LE(16))).b
+  for(const entry of page){
+    const [id,stamp,kind,way,digest,source,,witness,proof]=entry
+    assert(id>0&&!seen.has(id))
+    seen.add(id)
+    const r=originals.find(q=>q[0]===id),building=s.b.find(q=>q[0]===witness)
+    const row=data.find(q=>q[1]===id)
+    assert.deepEqual(row.slice(0,6),[key,...entry.slice(0,5)])
+    assert(row[7]<=75&&row[10]>=15&&row[11]>=5&&row[12]>=2&&row[14]<=350)
+    assert(row[16]===source&&row[17]<=490&&row[13]>=.90*row[20]&&row[21]<=6000&&row[22]<=row[14])
+    assert.deepEqual([witness,proof],row.slice(18,20))
+    assert(building&&structureStamp(building)===proof&&id!==witness)
+    assert(laneFallback(r,kind)&&structureStamp(r)===stamp)
+    const use=way?s.r.find(q=>q[0]===way&&laneStamp(q)===digest):s.a.find(q=>surfaceStamp(q,source)===digest)
+    assert(use)
+    const check=(q=r,p=use,w=building,d)=>{
+      const bag={b:w?[q,w]:[q],[way?'r':'a']:p?[p]:[],d}
+      openFields(s.i,s.j,bag)
+      if(w)assert(bag.b.includes(w))
+      return bag.b.includes(q)
+    }
+    assert(!check()&&check(r,null)&&check(r,use,null))
+    const moved=structuredClone(building)
+    moved[1][0]++
+    assert(check(r,use,moved))
+    const changed=structuredClone(use)
+    changed[way?7:2][0]++
+    assert(check(r,changed))
+    for(const k of [0,1,2,3,4,5,6,7,8,9,10,11,12,13]){
+      const q=structuredClone(r)
+      if(k===1)q[1][0]++
+      else q[k]=k===9?'survey':k>9?[2]:q[k]+1
+      assert(check(q))
+    }
+    const box=pathBounds(r[1],.1,s.x,s.z)
+    area(box.x,box.z,220)
+    assert(!s.b.some(q=>q[0]===id)&&![...world.houses(box.x,box.z,36,true)].some(q=>q.id===id))
+    let count=0
+    for(let x=box.a+.4;x<box.c;x+=.72)for(let z=box.b+.4;z<box.d;z+=.72){
+      if(!within(r[1],x-s.x,z-s.z,.1))continue
+      if(!count)assert(check(r,use,building,[[x-s.x,z-s.z]]))
+      assert(!world.blocked(x,z,.19),'Retained overlap '+id)
+      count++
+    }
+    assert(count)
+    interior+=count
+    surroundings(s,r,box)
+    if(way){
+      const probe=walkingProbe(world,area)
+      probe.walk(s,r,use,1.6,.5)
+      const t=probe.stats()
+      // The 38 cm side sample can meet the kerb on a curved footway.
+      assert(t.maxStep<(use[1]===12?.14:.06))
+      paths++
+      probes+=t.probes
+      metres+=t.metres
+      step=Math.max(step,t.maxStep)
+    }
+  }
+  spans+=verifyRanges(read('outlook/'+key),key,s.i,s.j,fieldRanges[key],page.length)
+}
+assert.equal(seen.size,data.length)
+assert.equal(spans,data.length)
+// Flat returns alone do not remove an occupied roof. Preserve these
+// previously reviewed homes and the ambiguous rows in the new screen.
+for(const [key,id] of [['10_27',4171406],['10_28',4171409],['13_21',4231603],['3_8',4121646]])
+  assert(get(key).b.some(r=>r[0]===id))
+assert(metres>=80&&probes>3500&&interior>9000)
+console.log({plans:data.length,spans,paths,probes,metres,step,interior})

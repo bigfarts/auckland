@@ -181,6 +181,24 @@ returns between 0.42 and 2.23 m. Lower shoots, plants in shadow and exact
 species cannot be identified from those returns. The solver checks the
 actual footprint stamp, door location, road link and garage status.
 
+At [4101327](veranda-surveys.md), [frames 79–81](https://kartaview.org/details/3587601/79)
+of the same sequence show a white horizontal gate and masonry screen.
+The BB32_0630 and BB32_0631 laser tiles supply 37 elevated returns
+on the gate and 43 on the longer fixed section. The respective median
+distances to the reconstructed lines are 10 and 13 cm. The gate was
+closed. The model parks it behind the right panel to keep the way open.
+The direction of travel, post spacing and hardware are estimates.
+The original sight lines do not resolve a separate pedestrian gate.
+
+Outside the gate both strips across the crossing have median intensity
+below two thirds of the adjoining lawn. Inside, the intensity difference
+between the left and right parts is less than 17%. The reconstruction
+uses one crossing and a shared paved court. Absolute return intensity
+depends on the flight and does not determine material. Median distances
+from the low vertical returns to the two front and two side planes are
+5–11 cm. On the rear canopy 449 building returns have a median height
+residual of 1.3 cm, with 58 ground returns under the same footprint.
+
 ## Replay
 
 Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
@@ -191,6 +209,8 @@ python3 scripts/auckland/yard-survey.py "$LAS/BA31_3631.laz" "$LAS/BA31_3632.laz
 python3 scripts/auckland/yard-survey.py --selwyn "$LAS/BA32_4335.laz" "$LAS/BA32_4336.laz"
 node test/yard-survey.mjs
 node test/yard-howick.mjs
+node test/architecture-flat-bush.mjs
+python3 scripts/auckland/yard-survey.py --paired "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz"
 node test/yard-gates.mjs
 node test/display-court.mjs
 node test/vegetation-palms.mjs

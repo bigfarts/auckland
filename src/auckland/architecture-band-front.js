@@ -1,6 +1,6 @@
 // Wall layout for houses and terraces with registered photographs. Opposite
 // elevations are deliberately kept separate from the photographed record.
-import {wingFittings,downpipes} from './architecture-wing-fittings.js'
+import {wingFittings,downpipes,wingPiers} from './architecture-wing-fittings.js'
 import {shade} from '../mesh.js'
 import {bandRoof,closeBands} from './architecture-band-roof.js'
 import {rectangle,reveal,bandLight,leaf} from './architecture-band-joinery.js'
@@ -235,7 +235,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
       if(o.veranda)glazedEntry(b,p,steps,grade,cut,door[3],body)
       else{
         reveal(b,p,cut.l,cut.r,cut.a,cut.c,cut.c,-.094)
-        leaf(b,p,door,-.079)
+        leaf(b,p,door,-.079,o.slots)
         landingBase(b,p,steps,grade)
       }
     }
@@ -292,6 +292,7 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
   if(section?.timber)Object.assign(trims,{timber:true,modern:false,old:true,period:'bevel',eraStyle:'country'})
   if(section?.dormers)gableJoin(b,trims,section,roof,base,elevation)
   else closeBands(b,roof,trims.body)
+  if(section?.piers)wingPiers(b,section,roof,base,trims,elevation)
   const site=new Map(group.trace)
   // Side eaves only mitre into the same volume. The lower side of a
   // discontinuity is captured between two adjoining masonry walls.
@@ -315,7 +316,19 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
   for(const [j,e] of lines.entries()){
     if(e.bandFace===-1)continue
     const h=e.tier,{w,nx,nz,cx,cz}=e
-    const tone=observed&&sideFinish(observed,e,trims)?.wall||tones.get(h)||(section&&observedFront)||trims
+    const finish=observed&&sideFinish(observed,e,trims)?.wall
+    // Continue an observed end panel around the corner without
+    // transferring the middle field or any windows to the return.
+    let corner
+    if(section&&observed&&!finish){
+      const next=lines[(j+1)%lines.length],prior=lines[(j+lines.length-1)%lines.length]
+      const first=sideFinish(observed,next,trims)?.wall?.claddingBands
+      const last=sideFinish(observed,prior,trims)?.wall?.claddingBands
+      if(first?.length>1)corner=first[0].paint
+      else if(last?.length>1)corner=last.at(-1).paint
+    }
+    const tone=finish||corner||tones.get(h)||(section&&observedFront)||trims
+    const panels=section&&finish?.claddingBands
     const paint={...tone,roomSalt:p.salt+67*j}
     if(section){
       e.registeredWing=true
@@ -354,7 +367,18 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
         const [,c,d=c]=e.suspendEnd
         cuts.push({l:w/2,r,a:foot,c,d})
       }
-      elevation(b,paint,l,r,foot,top,points,cuts)
+      if(panels?.length>1){
+        // Apply horizontal returns only on their photographed face. The
+        // door and glass cuts are shared across any material joints.
+        let start=l
+        for(const {end,paint:low,upper} of panels){
+          const stop=end===1?r:(end-.5)*w
+          const stripe={...paint,...(upper?.paint??low),lower:upper&&
+            {body:low.body,top:upper.line,paint:low}}
+          elevation(b,stripe,start,stop,foot,top,points,cuts)
+          start=stop
+        }
+      }else elevation(b,paint,l,r,foot,top,points,cuts)
       if(section)downpipes(b,paint,section.pipes,j,w,top,grade)
       if(group.cross&&cuts.length&&b.level<2){
         // Recesses are opaque rooms. Stop thin rays around an aluminium

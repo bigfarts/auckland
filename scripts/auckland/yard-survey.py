@@ -235,10 +235,59 @@ def hedges(control, files):
         assert ground > 17 and raised == 0
 
 
+def paired(data):
+    print('4101327')
+    rows = json.loads(Path(__file__).with_name('veranda-surveys.json').read_text())
+    row = next(q for q in rows if q['id'] == 4101327)
+    p = Sample(data, row['base'])
+    # The gate was closed during the flight. Check its support separately
+    # from the fixed screen. The walkthrough uses the retracted position.
+    p.section((1.74, -4.716), (6.65, -4.49), .31, .72, 1.29, 1.86, 18)
+    p.section((6.85, -4.49), (14.258, -4.154), .29, .74, 1.33, 1.86, 25)
+    u, w = p.u, p.w
+    for left, right, start, stop, lo, hi in [
+            (1.72, 7.47, 8.3, 13.6, -9.12, -7.89),
+            (2.02, 6.47, 7.12, 12.8, -5.81, -5.14),
+            (1.84, 6.34, 7.37, 13.1, -3.79, -1.49)]:
+        band = p.ground & (w > lo) & (w < hi)
+        a = p.intensity[band & (u > left) & (u < right)]
+        b = p.intensity[band & (u > start) & (u < stop)]
+        print('  intensity', lo, hi, len(a), len(b), np.median(a), np.median(b))
+        assert min(len(a), len(b)) > 29
+        if hi < -5:
+            assert np.median(a) < .74*np.median(b)
+        else:
+            assert abs(np.median(a)-np.median(b)) < .25*np.median(a)
+    # Use the returns on the vertical planes as an independent check of
+    # the two offset fronts and the slight rotation of the side returns.
+    y = p.y - row['datum']
+    wall = (p.category == 6) & (y > .41) & (y < 4.97)
+    for k in [0, 4, 5, 10]:
+        left, right = np.asarray([row['path'][k], row['path'][(k+1) % len(row['path'])]])
+        span = np.linalg.norm(right-left)
+        x, z = (right-left)/span
+        along = x*(u-left[0])+z*(w-left[1])
+        offset = abs(x*(w-left[1])-z*(u-left[0]))
+        use = wall & (along > .1) & (along < span-.1) & (offset < .45)
+        print('  wall', k, use.sum(), 'median offset', round(np.median(offset[use]), 3))
+        assert use.sum() >= 12 and np.median(offset[use]) < .13
+    # The shallow rear plane extends beyond the enclosed footprint. Ground
+    # and roof returns coexist. Do not extend the collision hull beneath it.
+    (l, r, a, b), [(f, x, z)] = row['roofs'][-1]
+    use = (u > l+.2) & (u < r-.2) & (w > a+1.2) & (w < b-.15)
+    heights = use & (p.category == 6)
+    delta = abs(y-f-x*u-z*w)
+    print('  canopy', heights.sum(), 'median residual', round(np.median(delta[heights]), 3),
+          'ground returns', (use & p.ground).sum())
+    assert heights.sum() > 180 and np.median(delta[heights]) < .06
+    assert (use & p.ground).sum() > 22
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('las', type=Path, nargs='+')
     group = parser.add_mutually_exclusive_group()
+    group.add_argument('--paired', action='store_true', help='Use Flat Bush tiles BB32_0630 and BB32_0631')
     group.add_argument('--selwyn', action='store_true', help='Use Howick tiles BA32_4335 and BA32_4336')
     group.add_argument('--hedges', type=Path, help='Read JSON from node test/street-hedges.mjs --controls')
     args = parser.parse_args()
@@ -246,6 +295,8 @@ def main():
         return hedges(args.hedges, args.las)
     if len(args.las) != 2:
         parser.error('Two LiDAR tiles are required for this survey')
+    if args.paired:
+        return paired(read(args.las, (14388, 14425, 13242, 13310)))
     if args.selwyn:
         return selwyn(read(args.las, (16780, 16930, 4410, 4543)))
     data = read(args.las, (-9254, -8940, -590, -465))

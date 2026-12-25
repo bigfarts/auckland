@@ -29,6 +29,11 @@ https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_3350
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_3750.laz
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3701.laz
 
+Customs Street West tower and podium
+Two inferred additions adjoin LINZ 3973249. Their outlines follow the tower and the canopy from OpenStreetMap contributors (ODbL 1.0). Laser returns in BA32_3504 constrain the terrace levels, canopy edge and footway gradient. The covered frontage extent, glazing, doors and steps in the roof are approximate. The additions carry internal IDs and no business names.
+https://www.openstreetmap.org/way/450283392
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3504.laz
+
 Auckland Part 2, New Zealand 2024 point cloud, CC BY 4.0
 Auckland Council and Toitū Te Whenua Land Information New Zealand (LINZ), 2025. Captured by Woolpert and distributed via OpenTopography and LINZ. Copyright in the underlying dataset from which this work has been derived is owned by Auckland Council.
 https://doi.org/10.5069/G9M906V9
@@ -263,6 +268,8 @@ Residential roof returns. Missing roof plans are estimates fitted to the 2024 Au
 Roof outline translations. The three matches in scripts/auckland/alignment-returns.json use © OpenStreetMap contributors, ODbL 1.0, Auckland Part 1 LiDAR 2024 © Regional Software Holdings Limited and the Auckland Council 2024–25 orthophoto via LINZ (CC BY 4.0). Positions are fitted to roof and ground returns. Cladding, joinery and landscaping remain estimates. See scripts/auckland/alignment-returns.md.
 
 Street replacements. The reviewed way list in scripts/auckland/street-replacements.json and database in src/auckland/architecture-passage-data.js contain © OpenStreetMap contributors under ODbL 1.0. NZ Building Outlines and NZ Addresses © LINZ, 2024 Auckland ground and surface surveys © Regional Software Holdings Limited and 2024–25 aerial imagery at 15 cm © LINZ and Auckland Council, CC BY 4.0. Roof profiles and storey counts are estimates.
+
+Fields, courts and parking areas. The historical outlines in scripts/auckland/open-fields.json and src/auckland/architecture-field-data.js use NZ Building Outlines © LINZ, Auckland Council 2024–25 urban aerial imagery and the 2024 Regional Software Holdings Limited ground and surface surveys under CC BY 4.0. Contains © OpenStreetMap contributors. Derived records are available under ODbL 1.0.
 
 Road and path openings. The reviewed records in scripts/auckland/street-openings.json and src/auckland/architecture-street-openings.js combine NZ Building Outlines © LINZ, Auckland Council 7.5 cm aerial imagery from 2024–25 and 2024 Regional Software Holdings Limited ground and surface surveys under CC BY 4.0. Contains © OpenStreetMap contributors. The derived data is available under ODbL 1.0.
 

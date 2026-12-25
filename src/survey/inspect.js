@@ -3,6 +3,7 @@ import {coordinateText} from '../auckland/coordinates.js'
 import {interior,nearby} from './geometry.js'
 import {layers,style} from './layers.js'
 import {pavilionPages} from '../auckland/architecture-pavilion-data.js'
+import {podiumAdditions} from '../auckland/architecture-podium-additions.js'
 
 const el=id=>document.getElementById(id)
 const icon=i=>'<svg aria-hidden="true"><use href="#i-'+i+'"/></svg>'
@@ -56,7 +57,9 @@ function observations(f,coords,layer){
   const date=e.year?' · '+e.year:''
   const site=pavilions.get(f.id)
   const measured=site?.stamp===e.stamp?site:undefined
-  const current=measured?(measured.way?'OpenStreetMap':'Aerial survey · 2024–25'):source[e.source]+date
+  const addition=podiumAdditions.find(q=>q.r[0]===f.id&&q.stamp===e.stamp)
+  const current=addition?'Estimated podium addition · 2024':
+    measured?(measured.way?'OpenStreetMap':'Aerial survey · 2024–25'):source[e.source]+date
   const density=e.state==='sparse'||!e.valid
   const readings=density?'The survey has too few readings to estimate a height.':
     number(e.high)+' of '+number(e.valid)+' readings reach at least 1.6 m above ground.'
@@ -64,13 +67,15 @@ function observations(f,coords,layer){
   const shift=f.offset
   const station=(v,low,high)=>v?Math.round(100*Math.abs(v))+' cm '+(v<0?low:high):''
   const moved=shift&&[station(shift.dx,'west','east'),station(shift.dz,'north','south')].filter(Boolean).join(' · ')
-  const sourceNote=shift?'The shape is unchanged. The overlap compares the adjusted position with the original LINZ outline.':
+  const sourceNote=addition?'The 2024 laser survey, adjoining tower and mapped canopy constrain this lower wing. Its frontage and openings are estimates.':
+    shift?'The shape is unchanged. The overlap compares the adjusted position with the original LINZ outline.':
     e.agreement==='close'?'The model follows the linked LINZ outline.':
     e.agreement==='different'?'The model differs from the linked LINZ outline.':
     e.agreement==='invalid'?'An outline could not be measured.':'No comparable LINZ outline is linked.'
   const walls=e.walls?number(e.walls)+' '+(e.walls===1?'wall':'walls')+' · '+number(e.windows)+' '+(e.windows===1?'window':'windows'):'No wall records'
   const reference=e.landmark?'<p>The 3D viewer adds landmark geometry to the mapped plan.</p>':''
   return section('Laser survey · 2024',laser,'<p>'+readings+'</p>'+
+    (addition&&!addition.r[10].length?'<p>The terrain model follows the upper slab here. Its height above ground understates the drop to the footway.</p>':'')+
     '<dl class="rows">'+row('Median height',height)+row('Edge drops',e.pairs?e.edges+' of '+e.pairs+' pairs':'—')+'</dl>')+
     section('Footprint',outline,'<dl class="rows">'+row('Plan source',current)+
       (measured?row('Compared with',source[e.source]+date):'')+
@@ -82,6 +87,7 @@ function observations(f,coords,layer){
       row('Roof',style(layers.roof,e)[0])+row('Photo evidence',walls)+'</dl>'+streetPhotos(f,layer)+reference+'</section>'+
     '<details><summary>Survey record'+icon('down')+'</summary><p>'+sourceNote+'</p><dl class="rows">'+
       row('Building ID',f.id)+
+      (addition?row('Adjoins LINZ building',addition.host):'')+
       (measured?.way?row('OSM way','<a href="https://www.openstreetmap.org/way/'+measured.way+'">'+measured.way+'</a>'):'')+
       (e.modified?row('LINZ edit year',e.modified):'')+
       (e.iou==null?'':row('Area overlap',e.iou.toFixed(4)+' / 1'))+

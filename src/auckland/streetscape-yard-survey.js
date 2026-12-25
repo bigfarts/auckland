@@ -66,6 +66,19 @@ const surveys=new Map([
     clearance:[3.44,0,3.44,-11,.513],walk:[[3.44,-4.153,.496]],
     garden:[[5.53,-1.652,6.135,-1.61,1.874,1.173]]
   }],
+  [4101327,{
+    sheet:[12,11],stamp:877119565,road:318180314,gate:[4.18,-4.67],
+    crossing:[4.18,-4.62,4.49,-9.65,2.418,concrete],
+    // The photographed gate is shut over continuous paving. Retract it
+    // behind the right-hand screen and share the opening with the walk.
+    drives:[[3.98,.564,3.98,-4.68,2.97,concrete],
+      [8.33,.563,8.33,-4.29,1.41,concrete],[11.69,.168,11.69,-4.22,1.966,concrete]],
+    walk:[[8.06,-.44,.444],[8.06,-1.14,.444],[5.87,-3.57,.54],[5.68,-6.74,.55]],turf:true,
+    walls:[[.043,-4.762,1.552,-4.716,'brick',1.297,0xb5a990,
+      {screen:{height:.75,pitch:.114,pier:.329,colour:0xe7e6df,stops:[]}}],
+      [6.85,-4.49,14.258,-4.154,'brick',1.252,0xb5a990,
+      {screen:{height:.744,pitch:.114,pier:.329,colour:0xe7e6df,stops:[1.708,3.458,5.48],slide:[5.05,1.154,3]}}]]
+  }],
   [-156254832326,{
     stamp:1904963482,road:30860571,gate:[-1.63,-2.87],
     crossing:[-1.63,-.47,-1.87,-6.6,1.76,concrete],

@@ -2,6 +2,7 @@
 // frame as the registered windows. Coordinates for partial panels remain
 // in metres above the building datum.
 import {shade} from '../mesh.js'
+import {knots} from './architecture-wing-math.js'
 import {rectangle,reveal,leaf} from './architecture-band-joinery.js'
 
 export function wingFittings(b,p,o,x,w,cuts,top,grade){
@@ -61,7 +62,7 @@ export function wingFittings(b,p,o,x,w,cuts,top,grade){
         b.box(mid,y,-.15,r-l-.011,k%4?.012:.026,.02,shade(body,k%4?.79:.49))
         if(!b.level)b.box(mid,y-.012,-.147,r-l-.023,.006,.018,shade(body,1.26))
       }
-      if(!b.level){
+      if(!b.level&&!o.lamp){
         b.box(mid,c+.323,.057,.192,.118,.104,0x605e56)
         b.box(mid,c+.308,.133,.174,.092,.067,0xe6e2cf)
       }
@@ -77,6 +78,54 @@ export function wingFittings(b,p,o,x,w,cuts,top,grade){
   if(o.breakAt&&b.level<2){
     b.box(0,o.breakAt,.034,w+.047,.063,.061,shade(p.body,.64))
     b.box(0,o.breakAt+.039,.041,w+.082,.024,.082,shade(p.body,.93))
+  }
+}
+
+// Freestanding masonry supports under the projecting wing. Fit the
+// sloped head to the actual soffit at each arris, even on a return
+// where two roof pitches overlap. The post also obstructs the walk.
+export function wingPiers(b,section,roof,base,paint,elevation){
+  const [ox,oz,c,s]=section.base
+  for(const [u,w,width,depth,body,lamp] of section.piers){
+    const x=ox+u*c+w*s,z=oz+u*s-w*c
+    const a=b.ground(x,z)-base-.14
+    const top=(i,j)=>roof(x+i*c-j*s,z+i*s+j*c)-base-.104
+    const l=width*.5,r=depth*.5
+    const corners=[[-l,r],[l,r],[l,-r],[-l,-r]]
+    b.at(x,base,z,Math.atan2(-s,c),()=>{
+      b.hit(0,0,width,depth)
+      if(width<.18){
+        const h=top(0,0)
+        return b.box(0,(a+h)*.5,0,width,h-a,depth,body,'metal')
+      }
+      for(const [k,[i,j]] of corners.entries()){
+        const [m,n]=corners[(k+1)%4]
+        const y=top(i,j),h=top(m,n),length=k%2?depth:width
+        b.face(b.level===2?'far':'archBlock',body,[i,a,j],[m,a,n],[m,h,n],[i,y,j],
+          [0,a*1.8,length,a*1.8,length,h*1.8,0,y*1.8],[.62,.62,.89,.89])
+      }
+      if(lamp&&b.level<2){
+        b.box(0,lamp,r+.043,.184,.283,.102,0x77766e)
+        b.box(0,lamp,r+.117,.142,.238,.068,0xe2e1d5)
+      }
+    })
+  }
+  // A projecting gable can have a light, boarded head over the two
+  // supports. Keep the open space below it clear all the way to the door.
+  for(const [left,right,h] of section.heads??[]){
+    const [x,z,a,d]=section.piers[left],[u,,w]=section.piers[right]
+    const l=x+a*.5,r=u-w*.5,face=z-d*.5+.042
+    const X=ox+s*face,Z=oz-c*face
+    const top=t=>roof(X+c*t,Z+s*t)-base-.033
+    const cuts=knots(section.roofs.flatMap(([,planes])=>planes),[l,face],[r,face])
+      .slice(1,-1).map(t=>l+(r-l)*t)
+    b.at(X,base,Z,Math.atan2(-s,c),()=>{
+      elevation(b,paint,l,r,h,top,cuts,[])
+      b.box((l+r)*.5,h-.029,-.06,r-l,.066,.18,paint.trim)
+      if(b.level<2)b.at(0,0,-.114,Math.PI,()=>{
+        elevation(b,{...paint,material:'plaster'},-r,-l,h,t=>top(-t),cuts.map(t=>-t),[])
+      })
+    })
   }
 }
 

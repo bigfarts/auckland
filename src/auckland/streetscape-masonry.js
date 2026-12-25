@@ -117,15 +117,34 @@ function ironwork(b,a,c,y,h,s){
   }
 }
 
+// Framed horizontal slats between masonry piers. A retracted sliding
+// leaf sits behind the fence, leaving the kerb crossing unobstructed.
+function screenPanel(b,l,r,y,h,z,screen){
+  const {pitch,colour}=screen
+  const w=r-l,m=(l+r)*.5
+  if(b.level){
+    b.box(m,y+h*.5,z,w,h,.056,shade(colour,.89),'metal')
+    return
+  }
+  for(const x of [l+.022,r-.022])b.box(x,y+h*.5,z,.044,h,.067,colour,'metal')
+  for(const v of [y+.019,y+h-.019])b.box(m,v,z,w,.038,.068,colour,'metal')
+  const count=Math.max(1,Math.round((h-.078)/pitch)),step=(h-.078)/count
+  for(let i=0;i<count;i++){
+    const v=y+.039+(i+.5)*step
+    b.box(m,v,z,w-.071,step*.83,.026,colour,'metal',.814)
+  }
+}
+
 export function gardenWall(b,e,lo,hi,s,join,scoria){
   const {kind,h,col,key}=s
   const stone=kind==='basalt',brick=kind==='brick',block=kind==='block'
-  const rail=s.rail||0,plain=s.boards?.plain
-  const pier=stone?.293:brick?.23:block?.278:.273
+  const screen=s.boards?.screen
+  const rail=screen?.height||s.rail||0,plain=s.boards?.plain
+  const pier=screen?.pier??(stone?.293:brick?.23:block?.278:.273)
   const id=stone?'aggregate':brick?'homeBrick':block?'archBlock':'plaster'
   const w=stone?.226:brick?.211:block?.191:.197
   const paint=stone?shade(col,.761):col
-  const brickCap=brick&&key%4!==1
+  const brickCap=brick&&!screen&&key%4!==1
   const cope=plain?.026:brickCap?.075:stone?.061:.053
   const trim=brick||block?key%2?0xbdb3a4:0xd4c9b5:stone?shade(col,1.139):shade(col,.952)
   const ground=e.ground
@@ -134,7 +153,7 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
   const pitch=stone?1.941:rail?2.348:2.722
   // A surveyed flush plaster panel has a continuous head up to
   // the observed step, without intermediate piers or mouldings.
-  const n=plain?1:Math.max(1,Math.min(Math.ceil(span/.843),
+  const n=screen?screen.stops.length+1:plain?1:Math.max(1,Math.min(Math.ceil(span/.843),
     Math.ceil(Math.max(span/pitch,Math.abs(R-L)/.236))))
   // 76 mm stretchers plus 10 mm of mortar.
   const course=brick?.086:block?.2:.046
@@ -143,7 +162,8 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
   const bond=brick?{salt:key,modern:s.legacy===false,datum,col,offset}:null
   const posts=[]
   for(let j=0;j<=n;j++){
-    const x=mix(lo,hi,j/n),y=j===0?L:j===n?R:ground(x)
+    const x=screen&&j>0&&j<n?lo+screen.stops[j-1]:mix(lo,hi,j/n)
+    const y=j===0?L:j===n?R:ground(x)
     posts.push({x,y,high:y+h-.038})
   }
   for(let i=0;i<n;i++){
@@ -192,7 +212,8 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
         b.box(m,(l+lower)*.5,0,len,l-lower,w+.021,shade(col,.824),'plaster',.429)
       }
     }
-    if(rail)ironwork(b,l-.006,r+.006,shoulder,rail,s)
+    if(screen)screenPanel(b,l,r,shoulder,rail,0,screen)
+    else if(rail)ironwork(b,l-.006,r+.006,shoulder,rail,s)
   }
   for(let i=0;i<=n;i++){
     if(plain||join&&!i||stone&&i>0&&i<n&&!rail)continue
@@ -206,6 +227,13 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
       b.box(x,top+.079,0,pier+.049,.058,pier+.049,shade(col,.648),'aggregate')
     }else cap(b,x,top,pier,trim,true)
   }
+  if(screen?.slide){
+    const [width,height,n]=screen.slide,z=-pier*.5-.108
+    const left=lo+.022,step=width/n
+    const y=Math.max(ground(left,z),ground(left+width,z))+.045
+    for(let j=0;j<n;j++)screenPanel(b,left+j*step,left+(j+1)*step,y,height,z,screen)
+    b.hit(left+width*.5,z,width,.086)
+  }
   // Retain the full clearance of the overhanging pier caps.
-  b.hit((lo+hi)*.5,0,hi-lo,brick?.282:Math.max(pier,w+.032))
+  b.hit((lo+hi)*.5,0,hi-lo,screen?pier+.042:brick?.282:Math.max(pier,w+.032))
 }

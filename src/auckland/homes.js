@@ -2,6 +2,7 @@ import {previousCentre} from './architecture-placement.js'
 import {pick,withSeed} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
 import {airlinkShell} from './architecture-airlink.js'
+import {identityShell} from './architecture-identity-shell.js'
 import {galleryJoints} from './architecture-airlink-joints.js'
 import {retractableShell} from './architecture-retractable.js'
 import {graftonGlass} from './architecture-grafton-plan.js'
@@ -87,6 +88,7 @@ function building(b,m){
   const lines=edges(outline)
   if(!lines.length)return
   if(kind===11&&airlinkShell(b,r,outline,lines))return
+  if(kind>2&&kind!==9&&identityShell(b,m,outline,lines))return
   if(civic(b,m,outline,lines,h*.1))return
   if(kind===11||kind===13)return shelter(b,m,outline,lines)
   const underside=bridgeClearances.get(id)

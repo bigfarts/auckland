@@ -1,0 +1,162 @@
+// Replay the actual street, map, packed outlook and direct skyline rows.
+// A registration must also be inert if a later survey changes its source.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {Ray,Vector3} from '../vendor/three/three.core.js'
+import {district} from './district.mjs'
+import {identityPages} from '../src/auckland/architecture-identity-data.js'
+import {applyIdentities,identitySite,identityTop} from '../src/auckland/architecture-identity.js'
+import {blocks,outlook} from '../src/auckland/outlook-build.js'
+import {registeredBuildings,surveyBuildings} from '../src/auckland/architecture-registration.js'
+import {District} from '../src/auckland/batch.js'
+import {pathBounds,within} from '../src/auckland/world.js'
+import {homes} from '../src/auckland/homes.js'
+import {profile} from '../src/auckland/architecture-elevation.js'
+import {floorCount} from '../src/auckland/architecture-mall.js'
+import {home,toVilla,unpackSheet} from '../src/auckland/archive.js'
+import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
+import {Stream} from '../src/auckland/stream.js'
+
+const stats={sites:0,canopies:0,direct:0,packed:0,walk:0,clearance:Infinity,cast:0}
+const {world,get,area}=district(),eye={}
+const app=Object.assign(Object.create(Stream.prototype),{
+  world,view:{camera:{position:eye}},marina:{},traffic:{used:false},trains:{},
+  gardenSteps:new GardenSteps(),groups:new Map(),obstacles:{get:()=>[]}
+})
+const read=path=>gunzipSync(Buffer.from(readFileSync(new URL('../Auckland-data/'+path+'.js',import.meta.url),'utf8').split('"')[3],'base64'))
+const skyline=JSON.parse(read('skyline')).skyline
+const a=new Vector3(),b=new Vector3(),c=new Vector3(),hit=new Vector3()
+function cast(x,y,z,dy,meshes){
+  const ray=new Ray(new Vector3(x,y,z),new Vector3(0,dy,0))
+  stats.cast++
+  let distance=Infinity
+  for(const {p,i} of meshes)for(let j=0;j<i.length;j+=3){
+    a.fromArray(p,3*i[j])
+    b.fromArray(p,3*i[j+1])
+    c.fromArray(p,3*i[j+2])
+    if(ray.intersectTriangle(a,b,c,true,hit))distance=Math.min(distance,ray.origin.distanceTo(hit))
+  }
+  return y+dy*distance
+}
+
+function packedSheet(i,j,s,key){
+  const buf=read('outlook/'+key),k=16+14*buf.readUInt32LE(8)
+  const n=buf.readUInt32LE(k),size=buf.readUInt32LE(k+4)
+  const rows=registeredBuildings(i,j,buf.subarray(k+8),n,size),{city}=outlook(buf)
+  const occupied=new Set(city.index),p=Float32Array.from(city.position,(v,t)=>
+    v/32+(t%3===0?s.x+600:t%3===2?s.z+600:0))
+  return (site,m)=>{
+    const [first,count]=site.span
+    const span=rows.find(t=>t.first===first)
+    assert.equal(span.end,first+count)
+    assert.deepEqual(span.r,m.r)
+    for(let h=first;h<span.end;h++)assert(!occupied.has(h),'Stale packed mass '+m.id)
+    const indices=[]
+    for(let h=0;h<city.index.length;h+=3){
+      const q=city.index[h]
+      if(q<n||city.owner[q*2]!==Math.floor(m.x/60)||city.owner[q*2+1]!==Math.floor(m.z/60))continue
+      indices.push(q,city.index[h+1],city.index[h+2])
+    }
+    assert(indices.length)
+    stats.packed++
+    return [{p,i:indices}]
+  }
+}
+
+function directSheet(rows,i,j,m){
+  const r=rows.find(t=>t[0]===m.id)
+  assert.deepEqual({...r,5:m.r[5]},{...m.r})
+  const city=blocks([[i,j,[r]]])
+  const top=Math.max(...city.position.filter((v,k)=>k%3===1))
+  const site=identitySite(m.r)
+  assert(top>=site.level*.1-.01&&top<=site.level*.1+1.6,'Stale skyline '+m.id)
+  stats.direct++
+  return [{p:city.position,i:city.index}]
+}
+
+function verifySource(site,i,j){
+  for(const edit of [r=>r[1][0]++,r=>r[2]++,r=>r[3]++,r=>r[6]++,r=>r[7]++,
+    r=>r[9]='Revised',r=>r[10]=[[44,r[1]]],r=>r[12]=[55],r=>r[13]=[11],r=>r[14]=[8]]){
+    const q=structuredClone(site.source)
+    edit(q)
+    const before=structuredClone(q),rows=[q]
+    applyIdentities(i,j,rows)
+    assert.deepEqual(rows,[before],'Stale override '+q[0])
+  }
+}
+
+for(const [key,page] of Object.entries(identityPages)){
+  const [i,j]=key.split('_').map(Number),s=get(key),coarse=unpackSheet(read('sheets/'+key))
+  const sky=surveyBuildings(i,j,skyline.find(a=>a[0]===i&&a[1]===j)?.[2]||[])
+  const packed=page.size&&packedSheet(i,j,s,key)
+  for(const q of page.sites){
+    verifySource(q,i,j)
+    const id=q.source[0],r=s.b.find(t=>t[0]===id),site=identitySite(r)
+    assert(site&&identitySite(coarse.b.find(t=>t[0]===id)),'Missed page '+id)
+    assert.deepEqual(r[1],q.source[1])
+    assert.equal(r[2],q.source[2])
+    assert.equal(r[2]+r[3],q.level)
+    assert.equal(r[9],q.title||'')
+    assert.deepEqual(r[13],q.source[13])
+    const m={...pathBounds(r[1],.1,s.x,s.z),s,r,id}
+    area(m.x,m.z,260)
+    if(q.levels){
+      const p=profile(m)
+      assert.equal(floorCount(p,r[3]*.1,r[7]),q.levels,'Shop levels '+id)
+      assert.equal(Math.round(r[3]*.1/p.storey),q.levels,'Skyline levels '+id)
+    }
+    const far=q.span?packed(q,m):directSheet(sky,i,j,m)
+    const canopy=r[6]===11
+    const probes=[]
+    if(canopy)for(const road of world.segments(m.x,m.z,156)){
+      if(road.k!==12||road.flags&6)continue
+      for(let t=.09;t<road.len;t+=.19){
+        const x=road.ax+road.tx*t,z=road.az+road.tz*t
+        if(!within(r[1],x-s.x,z-s.z,.1))continue
+        const [u,v]=toVilla(x,z),y=world.terrain(x,z)
+        eye.x=u
+        eye.z=v
+        const foot=app.floor(u,v,y-home.alt)
+        assert(!world.blocked(x,z,.02),'Obstructed footpath '+id)
+        assert(!app.blocked(u,v,foot),'Blocked player '+id)
+        const clear=identityTop(site,x,z)-.242-(foot+home.alt)
+        assert(clear>2.17,'Low soffit '+id+' '+clear)
+        stats.clearance=Math.min(stats.clearance,clear)
+        probes.push([x,z])
+      }
+    }
+    const pt=probes[probes.length>>1]
+    if(canopy){
+      assert(pt,'Missing mapped walk '+id)
+      stats.canopies++
+      stats.walk+=probes.length
+      const [x,z]=pt,y=identityTop(site,x,z)
+      assert(Math.abs(cast(x,y+.45,z,-1,far)-y)<.021,'Missing far roof '+id)
+      assert(Math.abs(cast(x,y-.45,z,1,far)-(y-.197))<.021,'Missing far soffit '+id)
+    }
+    for(const level of [0,1,2]){
+      const batch=new District(world,m.x-.01,m.z-.01,.02,level,1)
+      homes(batch)
+      const packet=batch.finish()
+      const ymax=Math.max(...packet.parts.map(({p})=>Math.max(...p.filter((v,k)=>k%3===1))))
+      const expected=q.level*.1
+      if(!q.slope)assert(ymax>expected-.02&&ymax<expected+1.7,'Wrong street height '+id+' '+ymax)
+      if(q.source[9])assert(packet.labels.every(t=>t[0]!==q.source[9]),'Stale lettering '+id)
+      if(!canopy)continue
+      assert(!packet.solids.length&&!packet.labels.length&&!packet.gardenSteps?.length)
+      const [x,z]=pt,y=identityTop(site,x,z),X=x-batch.ox,Z=z-batch.oz
+      assert(Math.abs(cast(X,y+.45,Z,-1,packet.parts)-y)<.002,'Missing roof '+id)
+      assert(Math.abs(cast(X,y-.45,Z,1,packet.parts)-(y-.197))<.002,'Missing soffit '+id)
+    }
+    stats.sites++
+  }
+}
+
+for(const [key,id,level] of [['1_-2',3973249,662],['1_-8',3797280,383],['0_-1',-867897491,410],
+  ['0_-1',4985259,405],['1_0',3919906,468],['1_0',3919587,363]]){
+  const r=get(key).b.find(q=>q[0]===id)
+  assert.equal(Math.max(r[4],...(r[10]||[]).map(v=>v[0])),level,'Actual tower changed '+id)
+}
+assert(stats.sites>=9&&stats.direct>=6&&stats.packed>=3&&stats.walk>=2000)
+console.log(stats)

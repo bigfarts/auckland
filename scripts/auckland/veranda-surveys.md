@@ -51,6 +51,37 @@ pre-date the completed work. The left sill, hidden corner, door and
 shutter, threshold heights, paint, side and garden windows are partly
 or wholly estimated. The atlas counts two street window openings.
 
+## Paired roof pitches in Flat Bush
+
+[Walk to the measured frontage](https://bigfarts.github.io/auckland/?here=14406.734,13257.242,2.875,0.12)
+of building 4101327. The earlier right-hand shutter occupied the wrong
+part of the house. [Frame 79](https://kartaview.org/details/3587601/79)
+shows the three lights above the garage and the narrow stair window.
+[Frame 80](https://kartaview.org/details/3587601/80) confirms the casing,
+two mullions, low stair rail and three small glazed slots on the door.
+[Frame 81](https://kartaview.org/details/3587601/81) shows the two parallel
+right-hand windows, the smaller front gable, its white horizontal boarding
+and one of the dark masonry posts. The other frames are partly screened
+on this side. The two right windows, their sills and the post depths are
+estimates. The atlas counts only the left and centre window openings.
+A palm conceals the left garage stop. A fence conceals the thresholds.
+The reconstructed shutter width, door width, sill levels, hardware,
+material colours and garden openings are approximate.
+
+The 2024 returns define two front lines at W 0.56 and 0.16 m and a
+separate rear wing. Both long sides retreat about 0.25 m to the left
+between the front and back corners. Above the covered entrance two
+smaller gables share one slope. The narrower one projects another
+85 cm. The lower cap continues beneath the upper drip to the physical
+wall. The two shared slopes form a single sheet. The `underlap` entries
+give the upper and lower roof indices and an oriented line in U and W.
+Only the part on the inward side of this line is clipped. The face above the posts has a horizontal lower edge near 5.14 m
+above the datum in all three rectified views. On the garden side, a
+shallow canopy covers open ground next to the short hip. Only the pitch
+and extent are well constrained there. The three narrow supports are
+inferred. [Yard controls](yard-survey.md) check both the wall lines
+and the canopy independently of the interior roof scores.
+
 ## Coordinates and checks
 
 [Detached house registration](house-frontages.md) describes the local metre
@@ -68,6 +99,18 @@ In `railPanes`, each window lists which lights carry a horizontal rail,
 numbered from zero at the left jamb. A window without this constraint
 uses the full rail width if its record gives a rail height.
 
+A list in `edge` selects the roof envelopes touching a single wall.
+Registration rejects a discontinuous eave across that wall. A fourth
+field in `walls` lists the measured end position of each material,
+source face index and sample index within that face. Null ends at the
+corner. The same 15 cm board sample is used across the central and
+right reveals where the change of finish is visible. Their individual
+paint is uncertain. A `piers` row gives U, W, width, depth, colour
+and optional lamp height. A `heads` row joins two columns by index
+and gives the base of the triangular boarding. A `slots` row gives the
+distance from the left jamb to the light centre, width, height and the
+successive centres above the threshold.
+
 Each `boardSamples` row has a frame index, processed photo ID, left, top,
 exclusive right and bottom pixel coordinates and median sRGB channels.
 These close samples of exposed boards supplement the original field swatch.
@@ -78,21 +121,22 @@ under overcast light. Changes in paint since May 2021 remain unverified.
 ## Replay
 
 Use a read-only checkout at `be113225` as `PRIOR` for the pre-survey
-comparison. Its first wall swatch is retained. The second comes from
+comparison. Its first wall swatch is retained. The other swatches come from
 the current street wall data after checking the earlier outline stamp.
-Set `LAS` to the directory containing the classified tile and
+Set `LAS` to the directory containing the classified tiles and
 `WORK` to an empty working directory. Optional `--photos` takes local,
 public, processed JPEGs named by numeric photo ID to recheck the patch
 medians. Omit the argument to use the recorded channels.
 
 ```sh
 python3 scripts/auckland/house-frontages.py --wings scripts/auckland/veranda-surveys.json \
-  "$WORK" "$LAS/BA32_4336.laz"
+  "$WORK" "$LAS/BA32_4336.laz" "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz"
 node scripts/auckland/register-frontages.mjs "$PRIOR" "$WORK" "$WORK/architecture-veranda-data.js"
 cmp "$WORK/architecture-veranda-data.js" src/auckland/architecture-veranda-data.js
 node scripts/auckland/survey-photos.mjs --check
 node test/architecture-frontages.mjs "$WORK/frontage-checks.json" "$PRIOR"
 node test/architecture-veranda.mjs
+node test/architecture-flat-bush.mjs
 node test/yard-survey.mjs
 ```
 
@@ -112,13 +156,21 @@ height error on the 280 common samples falls from 13.7 to 1.3 cm. The
 walking roof has a 90th percentile error of 3.2 cm and the packed skyline
 3.4 cm. The split uses the same 70 cm cells as the first house.
 
+At 4101327, all 647 interior checks are covered by both roofs. Median
+absolute height error falls from 12.4 to 3.3 cm, and the 90th percentile
+falls from 36.0 to 9.1 cm. The packed skyline gives 3.4 and 9.5 cm.
+Classified wall returns and overlap at the rear wing remain in these
+checks. The footprint, roof interpretations and checks all use the same
+flight. The figures describe consistency with that survey.
+
 ## Sources
 
 The adapted photographic observations and their generated records are
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Credit
-KartaView contributor 40982 and Grab, sequence 3644289, 23 May 2021. The
+KartaView contributor 40982 and Grab, sequence 3644289, 23 May 2021,
+and sequence 3587601, 6 October 2020. The
 repository distributes numerical observations only. Roof and plan references
 come from Regional Software Holdings Limited, Auckland 2024 Part 1,
-tile BA32_4336 in NZTM2000, [NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/)
+tiles BA32_4336, BB32_0630 and BB32_0631 in NZTM2000, [NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/)
 from LINZ and [Auckland Council 2024–25 imagery](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/)
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

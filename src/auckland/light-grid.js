@@ -2,6 +2,7 @@
 // are NZVD metres. Grid columns are x+z*n; the vertical stride is n*n.
 import {courtSurfaces} from './architecture-court-roofs.js'
 import {airlink} from './architecture-airlink-plan.js'
+import {identitySite,identityTop} from './architecture-identity.js'
 import {surveyRoof} from './architecture-roof-survey.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {surveyTone} from './architecture-colour.js'
@@ -155,6 +156,15 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
     const link=kind===11&&airlink(r)
     if(link){
       polygon(s.x,s.z,.1,[path],block(id(link.soffit),id(link.top)))
+      continue
+    }
+    const awning=kind===11&&identitySite(r)
+    if(awning?.slope){
+      polygon(s.x,s.z,.1,[path],index=>{
+        const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+        const k=id(identityTop(awning,x,z))
+        if(k>levels[index]&&k<h)grid[index+k*N]=finish
+      })
       continue
     }
     if(volumes){

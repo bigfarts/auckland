@@ -10,10 +10,12 @@ import {ringSpans} from './architecture-ring-data.js'
 import {bandSpans} from './architecture-band-index.js'
 import {pavilionRanges} from './architecture-pavilion-plan.js'
 import {airlinkRanges} from './architecture-airlink-plan.js'
+import {applyIdentities,identityRanges} from './architecture-identity.js'
 import {shedSpans} from './coastal-boatshed-plan.js'
 import {groundRanges} from './architecture-ground-data.js'
 import {plazaRanges} from './architecture-plaza-data.js'
 import {estateRanges} from './architecture-estate-data.js'
+import {fieldRanges} from './architecture-field-data.js'
 import {streetRanges} from './architecture-street-openings.js'
 import {pavingRanges} from './architecture-paving-data.js'
 import {garageRanges} from './architecture-garage-row-data.js'
@@ -38,6 +40,7 @@ export function surveyBuildings(i,j,rows){
   }
   applyInstitution(i,j,rows)
   applyReconciliation(i,j,rows,true)
+  applyIdentities(i,j,rows,true)
   return rows
 }
 
@@ -59,7 +62,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const plazas=applyRanges(plazaRanges[i+'_'+j],i,j,p,n,size,ground,true)
   const estates=applyRanges(estateRanges[i+'_'+j],i,j,p,n,size,plazas,true)
   const openings=applyRanges(streetRanges[i+'_'+j],i,j,p,n,size,estates,true)
-  const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,openings,true)
+  const fields=applyRanges(fieldRanges[i+'_'+j],i,j,p,n,size,openings,true)
+  const bands=applyRanges(bandSpans[i+'_'+j],i,j,p,n,size,fields,true)
   const measured=applyRanges(ringSpans[i+'_'+j],i,j,p,n,size,bands,true)
   const pavilions=applyRanges(pavilionRanges(i,j,measured),i,j,p,n,size,measured)
   const sheds=applyRanges(shedSpans(i,j,pavilions),i,j,p,n,size,pavilions)
@@ -67,7 +71,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const warehouses=applyRanges(warehouseRanges[i+'_'+j],i,j,p,n,size,rows,true)
   const shops=applyRanges(shopSpans[i+'_'+j],i,j,p,n,size,warehouses,true)
   const links=applyRanges(airlinkRanges(i,j),i,j,p,n,size,shops,true)
-  return passageOutlook(i,j,p,n,size,links)
+  const identities=applyRanges(identityRanges(i,j),i,j,p,n,size,links,true)
+  return passageOutlook(i,j,p,n,size,identities)
 }
 
 function applyRanges(page,i,j,p,n,size,prior,preserve=false){

@@ -10,6 +10,7 @@ import {pathBounds} from '../../src/auckland/world.js'
 import {rowSections} from '../../src/auckland/architecture-row-pitch-data.js'
 import {boatSurvey} from '../../src/auckland/coastal-boatshed-plan.js'
 import {airlink} from '../../src/auckland/architecture-airlink-plan.js'
+import {identitySite} from '../../src/auckland/architecture-identity.js'
 import {pavilionSurvey} from '../../src/auckland/architecture-pavilion-plan.js'
 import {shopSection} from '../../src/auckland/architecture-shop-sections.js'
 import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
@@ -39,7 +40,8 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const named=!!landmark(path[0]?.[0],path[0]?.[1],id)
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})
     const link=r[6]===11&&airlink(raw)
-    const fitted=r[12]?.length||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||link&&!link.partial
+    const fitted=r[12]?.length||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||link&&!link.partial||
+      r[6]===11&&identitySite(raw)?.slope
     const shape=stepped?2:fitted?1:0
     page.push([id,structureStamp(raw),r[6],r[2],r[3],r[4],shape,+named,ring(path),holes])
     counts.outlines++

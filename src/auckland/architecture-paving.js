@@ -4,6 +4,7 @@ import {within} from './world-math.js'
 import {groundPlans} from './architecture-ground-data.js'
 import {plazaPlans,plazaUses} from './architecture-plaza-data.js'
 import {estatePlans} from './architecture-estate-data.js'
+import {fieldPlans} from './architecture-field-data.js'
 import {streetPlans} from './architecture-street-openings.js'
 import {pavingPlans} from './architecture-paving-data.js'
 import {laneFallback,laneStamp,structureStamp} from './architecture-plan-stamp.js'
@@ -31,6 +32,12 @@ export function openGround(i,j,objects){
   openPlazas(i,j,objects)
   clearEstates(i,j,objects)
   open(objects,streetPlans[i+'_'+j])
+}
+
+// A passage validates all sites in its neighbourhood before any further
+// removals. Leave its complete inventory intact until that check is done.
+export function openFields(i,j,objects){
+  open(objects,fieldPlans[i+'_'+j])
 }
 
 // A former plan can now cross several parking spaces or an entire
@@ -67,7 +74,7 @@ function openPlazas(i,j,objects){
 
 function open(objects,page){
   if(!page)return
-  for(const [id,stamp,kind,way,digest,source=7,signature] of page){
+  for(const [id,stamp,kind,way,digest,source=7,signature,witness,proof] of page){
     const index=objects.b.findIndex(r=>r[0]===id)
     if(index<0)continue
     const r=objects.b[index]
@@ -76,6 +83,9 @@ function open(objects,page){
     }else if(!laneFallback(r,kind))continue
     if(structureStamp(r)!==stamp)continue
     if(objects.d?.some(([x,z])=>within(r[1],x,z,.1)))continue
+    // An open field can be well away from the next standing roof.
+    // Require the same separate building used to verify survey coverage.
+    if(witness&&!objects.b.some(q=>q[0]===witness&&structureStamp(q)===proof))continue
     const matched=way?objects.r?.some(q=>q[0]===way&&laneStamp(q)===digest):
       objects.a?.some(q=>surfaceStamp(q,source)===digest)
     if(matched)objects.b.splice(index,1)

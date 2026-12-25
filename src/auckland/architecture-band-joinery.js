@@ -70,23 +70,35 @@ export function bandLight(b,p,q){
   roomCoordinates(b,from,p,win)
 }
 
-export function leaf(b,p,o,z){
+export function leaf(b,p,o,z,slots){
   const [l,r,a,h,t,body]=o
   const x=(l+r)/2,width=r-l
   rectangle(b,l,r,a,t,z-.014,rubber)
   rectangle(b,l+.024,r-.024,a+.019,h-.01,z+.013,body,'paint',[.75,.75,.88,.86])
   // The high light belongs to the same entry at every distance.
   const from=b.batches.get('housePane')?.u.length||0
-  b.face('housePane',0x3c494a,[l,h,z],[r,h,z],[r,t,z],[l,t,z],[0,0,1,0,1,1,0,1])
-  roomCoordinates(b,from,p,{x,y:(h+t)/2,obscure:true})
+  if(slots){
+    const [position,w,depth,...levels]=slots
+    const u=l+position,left=u-w*.5,right=u+w*.5,d=z+.029
+    for(const level of levels){
+      const y=a+level-depth*.5,c=y+depth
+      rectangle(b,left-.017,right+.017,y-.017,c+.017,z+.021,rubber)
+      b.face('housePane',0x3c494a,[left,y,d],[right,y,d],[right,c,d],[left,c,d],[0,0,1,0,1,1,0,1])
+      if(!b.level)for(const edge of [left,right])
+        b.box(edge,(y+c)*.5,d+.004,.022,depth+.041,.021,shade(body,.86))
+    }
+  }
+  if(t>h)b.face('housePane',0x3c494a,[l,h,z],[r,h,z],[r,t,z],[l,t,z],[0,0,1,0,1,1,0,1])
+  if(t>h||slots)roomCoordinates(b,from,p,{x,y:t>h?(h+t)/2:(a+h)/2,obscure:true})
   if(b.level===2)return
   for(const u of [l,r])b.box(u,(a+t)/2,z+.01,.052,t-a+.026,.096,metal)
-  for(const v of [h,t])b.box(x,v,z+.01,width,.048,.083,metal)
+  for(const v of t>h?[h,t]:[t])b.box(x,v,z+.01,width,.048,.083,metal)
   b.box(x,a,z+.035,width+.028,.056,.135,0x7e8280)
-  const u=r-.132,v=a+.973
+  const left=slots&&slots[0]>width*.5
+  const u=left?l+.132:r-.132,v=a+.973
   b.box(u,v,z+.034,.056,.185,.031,0x757474,'metal')
   if(b.level)return
   for(const y of [v,v+.077])b.pipe([u,y,z+.047],[u,y,z+.068],.018,0xc0bdb2,'metal',.02,7)
-  b.box(u-.047,v,z+.078,.142,.026,.024,0xa2a7a8,'metal')
+  b.box(u+(left?.047:-.047),v,z+.078,.142,.026,.024,0xa2a7a8,'metal')
   b.box(x,a+.042,z+.024,width-.074,.027,.014,shade(body,.43))
 }

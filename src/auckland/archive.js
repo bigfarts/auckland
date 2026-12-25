@@ -44,8 +44,10 @@ import {applyReconciliation} from './architecture-reconcile.js'
 import {applyBands,applyPerimeters} from './architecture-band-plan.js'
 import {applyPavilions} from './architecture-pavilion-plan.js'
 import {applyAirlinks} from './architecture-airlink-plan.js'
+import {applyIdentities} from './architecture-identity.js'
+import {customsGrade,customsHeight} from './terrain-customs.js'
 import {installSites,installPassages} from './architecture-renewed.js'
-import {openPaving,openGround} from './architecture-paving.js'
+import {openPaving,openGround,openFields} from './architecture-paving.js'
 import {applyPrimaryRoofs} from './architecture-primary.js'
 import {applyHipEnds} from './architecture-hips.js'
 import {addReturns} from './architecture-returns.js'
@@ -241,8 +243,10 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   applyPerimeters(i,j,objects.b)
   applyPavilions(i,j,objects)
   applyAirlinks(i,j,objects.b)
+  applyIdentities(i,j,objects.b)
   privateSlips(i,j,objects)
   installPassages(i,j,objects)
+  openFields(i,j,objects)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null
   if(gradeData?.length){
@@ -253,6 +257,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
     if(footways&&!(gradeData instanceof Int16Array))gradeFootways(mesh,i,j,footways)
     if(!(gradeData instanceof Int16Array))schoolGrade(i,j,mesh)
   }
+  if(i===1&&j===-2&&!(gradeData instanceof Int16Array))customsGrade(objects,mesh)
   if(nativeGrid(mesh))gradeData=mesh
   return {i,j,x:i*SPAN,z:j*SPAN,mesh,gradeData,roofData,heights,zone,cover,colour,plants,...objects}
 }
@@ -403,7 +408,8 @@ export function rawGrade(s,x,z){
   const j=Math.max(0,Math.min(299,Math.floor(w)))
   const k=i+j*301,h=s.heights
   const fx=Math.max(0,Math.min(1,u-i)),fz=Math.max(0,Math.min(1,w-j))
-  return ((1-fz)*(h[k]+fx*(h[k+1]-h[k]))+fz*(h[k+301]+fx*(h[k+302]-h[k+301])))/32
+  const grade=((1-fz)*(h[k]+fx*(h[k+1]-h[k]))+fz*(h[k+301]+fx*(h[k+302]-h[k+301])))/32
+  return s.customs?customsHeight(x-s.x,z-s.z,grade):grade
 }
 // Keep these double-precision source literals stable when specialising
 // shaders. Trigonometric results can vary by one ULP across browsers.

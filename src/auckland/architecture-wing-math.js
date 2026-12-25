@@ -43,13 +43,13 @@ function visible(P,i,f,roofs,returns){
     const test=[p=>p[0]-l,p=>r-p[0],p=>p[1]-a,p=>d-p[1]]
     // A separately measured upper wall can sit well behind the drip
     // line. Continue the lower sheet all the way to the flashing.
-    if(returns)for(const e of returns)if(e.upper===j&&e.lower===i)test.push(e.inside)
-    let tie=false
-    for(const g of other){
-      if(g.every((t,k)=>Math.abs(t-f[k])<eps)){tie=true;continue}
-      test.push(p=>plane(g,...p)-plane(f,...p))
-    }
+    // A shared pitch remains a single sheet, even if the other side
+    // of the gable continues beneath the adjoining roof to its wall.
+    const same=g=>g.every((t,k)=>Math.abs(t-f[k])<eps)
+    const tie=other.find(same)
     if(tie&&j>i)continue
+    if(!tie&&returns)for(const e of returns)if(e.upper===j&&e.lower===i)test.push(e.inside)
+    for(const g of other)if(g!==tie)test.push(p=>plane(g,...p)-plane(f,...p))
     pieces=pieces.flatMap(q=>{
       const parts=[]
       let p=q

@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process'
 import {join,resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {pathToFileURL} from 'node:url'
+import {wallSegments} from '../../src/auckland/architecture-wing-math.js'
 import {streetCladding as current} from '../../src/auckland/architecture-street-cladding-data.js'
 
 const [prior,work,out]=process.argv.slice(2).map(k=>resolve(k))
@@ -194,7 +195,15 @@ for(const [key,ids] of Object.entries(keys)){
     const ring=input.path.map(([u,w])=>[deci(x+c*u+v*w-s.x),deci(z+v*u-c*w-s.z)])
     const path=ring.slice().reverse().flat()
     const outline=corners(path,s),walls=edges(outline)
-    if(!perimeter)assert.equal(edge.length,walls.length)
+    if(!perimeter){
+      assert.equal(edge.length,walls.length)
+      const local=(a,b)=>[c*(a-x)+v*(b-z),v*(a-x)-c*(b-z)]
+      for(const [k,zones] of edge.entries())if(Array.isArray(zones)){
+        // The surveyed apertures share one datum across a valley. A
+        // real step in eave height needs a separate wall registration.
+        assert.equal(wallSegments(walls[k],zones,roofs,local,[],datum).length,1)
+      }
+    }
     const r=[id,path,old[2],deci(input.wall),deci(Math.max(...roofs.map(peak))),old[5],1,input.levels,2]
     if(perimeter){
       r.push('',[],[],planeRecord(input,outline,r))
@@ -224,12 +233,22 @@ for(const [key,ids] of Object.entries(keys)){
     // this checkout. Accept the new swatch only on the original stamp.
     const paint=(perimeter?current:streetCladding).find(q=>q[0]===id)??current.find(q=>q[0]===id)
     assert.equal(before,paint[1])
-    const surface=input.walls.map(([i,j,joint])=>{
+    const surface=input.walls.map(([i,j,joint,panels])=>{
       const wall=walls[i],prev=paint[5][j]
       const [a,b,c,d]=prev
       assert((c-a)*wall.nz-(d-b)*wall.nx>wall.w*7)
       if(perimeter)return onRing(wall,prev)
-      const swatch=structuredClone(prev[4])
+      // A skew roof outline can collapse several straight wall returns
+      // into one edge. Place the verified swatches at the visible joints
+      // on the new exterior, in metres from its new left corner.
+      const swatch=panels?panels.map(([end,source,k],index)=>{
+        const [,kind,body,pitch]=paint[5][source][4][k]
+        assert((end==null)===(index===panels.length-1))
+        const stop=end==null?1000:Math.round(end*1000/wall.w)
+        assert(stop>Math.round((panels[index-1]?.[0]??0)*1000/wall.w)&&stop<=1000)
+        return [stop,kind,body,pitch]
+      }):structuredClone(prev[4])
+      assert(!(joint&&panels))
       if(joint)swatch[0][4][0]=cm(joint)
       if(input.boardSamples&&j===0){
         assert(swatch.length===1&&swatch[0][1]==='w')
@@ -237,8 +256,8 @@ for(const [key,ids] of Object.entries(keys)){
       }
       return [...[wall.x,wall.z,wall.u,wall.v].map(deci),swatch]
     })
-    const sections={base,roofs,joints,portico,pipes,rear,trim,frame,rim:input.rim,
-      dormers:input.dormers,stack:input.stack,mast:input.mast,rakes:input.rakes}
+    const sections={base,roofs,joints,portico,pipes,rear,trim,frame,rim:input.rim,underlap:input.underlap,
+      dormers:input.dormers,stack:input.stack,mast:input.mast,rakes:input.rakes,piers:input.piers,heads:input.heads}
     const veranda=input.faces?.some(o=>o.veranda)
     if(veranda||input.timber){
       // The detached facade is still a single-storey house. The open

@@ -90,7 +90,10 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
       sides.push(...e.pieces)
       continue
     }
-    e.tier=frames[edge[i]]
+    // A single measured wall may sit below a continuous valley. Keep
+    // its photo frame and cut its rake where the dominant wing changes.
+    e.tier=Array.isArray(edge[i])?wallSegments(e,edge[i],roofs,local,frames,datum,returns)[0].tier:
+      frames[edge[i]]
     e.bandFace=sections.rear.includes(i)?2:1
   }
   let porch

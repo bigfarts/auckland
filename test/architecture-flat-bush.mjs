@@ -1,0 +1,145 @@
+// node test/architecture-flat-bush.mjs
+// A single physical crossing leads to both the left shutter and a
+// separate door beneath a pair of masonry piers. Use the emitted mesh,
+// obstacles and walking surface, including the gate on the slope.
+import assert from 'node:assert/strict'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {homes} from '../src/auckland/homes.js'
+import {bandPages} from '../src/auckland/architecture-veranda-data.js'
+import {recordedWalls} from '../src/survey/evidence.js'
+import {frontage} from '../src/auckland/architecture-front.js'
+import {accessPaths,frontagePlan} from '../src/auckland/streetscape-access.js'
+import {surveyedYard} from '../src/auckland/streetscape-yard-survey.js'
+import {boundaries,boundaryRuns} from '../src/auckland/streetscape-fronts.js'
+import {survey} from '../src/auckland/streetscape-survey.js'
+import {sealDistance} from '../src/auckland/road-footprint.js'
+import {kerbOutline} from '../src/auckland/streetscape-curbs.js'
+import {roadLayers} from '../src/auckland/paving.js'
+import {trunkInPath} from '../src/auckland/vegetation-measured.js'
+import {Stream} from '../src/auckland/stream.js'
+import {toVilla} from '../src/auckland/archive.js'
+import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
+
+const {world,area}=district()
+const {id,stamp,sections:{base:[x,z,c,s]}}=bandPages['12_11'].plans.find(p=>p.id===4101327)
+const location=(u,w)=>[x+c*u+s*w,z+s*u-c*w]
+const local=(a,b)=>[(a-x)*c+(b-z)*s,(a-x)*s-(b-z)*c]
+area(x,z,196)
+const m=[...world.houses(x,z,40)].find(p=>p.id===id)
+const observed=recordedWalls({id,stamp,evidence:{stamp}})
+assert.equal(observed.walls,3)
+assert.equal(observed.glass.length,2,'Do not count partially screened lights')
+assert.deepEqual(observed.photo.frames,[81,79])
+const yard=new District(world,x-26,z-26,52,0,1)
+const q=frontagePlan(yard,m),paths=accessPaths(yard)
+const changed=structuredClone(m.r)
+changed[1][1]++
+assert(!surveyedYard(world,{...m,r:changed},q.f))
+assert.equal(q.yard.walls.length,2)
+for(const w of q.yard.walls)assert(boundaryRuns(yard).some(p=>
+  Math.hypot(p.ax-w.ax,p.az-w.az,p.bx-w.bx,p.bz-w.bz)<.01))
+const edge=q.drive
+assert(q.road.id===318180314&&edge&&sealDistance(world,edge.bx,edge.bz,2)<-.12)
+assert(!trunkInPath(edge.ax,edge.az,edge.bx,edge.bz,edge.half,world))
+const {kerbs}=roadLayers(yard,3)
+assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+  kerbOutline(yard,x,z,path,!!j,[edge],[]).events.some(v=>v.w>edge.half))))
+for(const p of q.paths)assert(p.observed&&paths.includes(p))
+assert.equal(q.paths.filter(p=>p.drive&&!p.deck).length,1)
+assert(q.paths.slice(1,4).every(p=>p.drive&&p.deck))
+const camera={position:{}}
+const app=Object.assign(Object.create(Stream.prototype),{
+  world,marina:{},traffic:{used:false},trains:{},obstacles:new Map(),groups:new Map(),
+  gardenSteps:new GardenSteps(),view:{camera}
+})
+const stats={levels:0,walked:0,rise:0}
+for(const level of [0,1,2]){
+  const b=new District(world,m.x-.02,m.z-.02,.04,level,1)
+  const f=frontage(b,m)
+  assert(!f.garage&&!f.wing&&f.units.length===1)
+  const [u,w]=local(f.door.x,f.door.z)
+  assert(Math.abs(u-7.63)<.07&&Math.abs(w-.56)<.08)
+  const panels=[],cover=[]
+  const face=b.face.bind(b)
+  b.face=(kind,col,...args)=>{
+    const points=args.slice(0,4).filter(Boolean).map(([a,y,h])=>{
+      const v=b.worldPoint(a,y,h)
+      return [...local(v.x,v.z),v.y-34.9]
+    })
+    if(kind==='archIron')cover.push(points)
+    const [us,ws,ys]=[0,1,2].map(i=>points.map(p=>p[i]))
+    panels.push({kind,col,l:Math.min(...us),r:Math.max(...us),a:Math.min(...ys),h:Math.max(...ys),
+      near:Math.min(...ws),far:Math.max(...ws)})
+    return face(kind,col,...args)
+  }
+  homes(b)
+  const data=b.finish()
+  const shutters=panels.filter(p=>p.kind==='paint'&&p.r-p.l>4&&p.h-p.a>2&&p.near<1&&p.far-p.near<.15)
+  assert.equal(shutters.length,1,'Missing or repeated shutter')
+  const shutter=shutters[0]
+  assert(Math.abs(shutter.l-1.73)<.07&&Math.abs(shutter.r-6.02)<.07&&
+    Math.abs(shutter.h-2.17)<.01&&Math.abs(shutter.near-.72)<.082)
+  const glass=panels.filter(p=>p.kind==='housePane'&&p.near>-.04&&p.far<.89)
+  assert.equal(glass.filter(p=>p.l>7.48&&p.r<7.93&&p.h<2.07).length,3)
+  for(const [a,h,l,r] of [[3.82,4.98,1.62,4.53],[3.03,4.88,7.15,7.96],
+    [3.81,4.97,10.83,12.59],[.87,2.11,10.83,12.59]]){
+    assert(glass.some(p=>p.l>=l-.09&&p.r<=r+.09&&p.a>a-.1&&p.h<h+.1))
+  }
+  const faceAt=(kind,u,h,w)=>panels.some(p=>p.kind===kind&&p.l<=u&&p.r>=u&&p.a<=h&&p.h>=h&&
+    Math.abs(p.near-w)<.11&&Math.abs(p.far-w)<.11)
+  if(level<2){
+    assert(faceAt('homeBrick',1.36,3.1,.56))
+    assert(faceAt('siding',5.41,3.1,.56))
+    assert(faceAt('siding',8.3,5.43,-.743))
+    assert(faceAt('siding',11.4,3.06,.16))
+    assert(faceAt('homeBrick',13.11,3.2,.16))
+  }
+  assert(!faceAt('siding',3.4,1.08,.56)&&!faceAt('homeBrick',3.4,1.08,.56))
+  // One shared pitch, then two distinct roofs where the lower gable
+  // slips under the eave. A plaster wall at the drip would fight the rim.
+  const layers=(u,w)=>cover.filter(p=>{
+    const signs=p.map(([x,z],i)=>{
+      const [a,h]=p[(i+1)%p.length]
+      return (u-x)*(h-z)-(w-z)*(a-x)
+    })
+    return signs.every(v=>v>0)||signs.every(v=>v<0)
+  }).length
+  assert.equal(layers(7.921,-.154),1)
+  assert.equal(layers(9.279,-.153),2)
+  assert(!faceAt('plaster',9.19,6.12,-.41))
+  stats.levels++
+  if(level)continue
+  boundaries(yard,survey(yard,32))
+  const boundary=yard.finish()
+  app.gardenSteps.rebuild([data,boundary])
+  const objects=[...data.solids,...boundary.solids].map(([x,z,w,d,a])=>({x,z,w,d,s:Math.sin(a),c:Math.cos(a)}))
+  for(const u of [7.08,9.54])assert(objects.some(p=>Math.hypot(...local(p.x,p.z).map((v,i)=>v-[u,-.55][i]))<.03))
+  const routes=[]
+  for(const d of [-.24,0,.24]){
+    routes.push([[7.603+d,.245],[8.06+d,-.47],[8.06+d,-1.14],[5.87+d,-3.57],[5.68+d,-6.74]])
+    routes.push([[3.91+6*d,.204],[4.18+6*d,-4.62],[4.52+6*d,-10.75]])
+  }
+  for(const route of routes)for(const path of [route,route.slice().reverse()]){
+    let prior=null
+    for(let k=1;k<path.length;k++){
+      const [a,b]=path[k-1],[d,h]=path[k]
+      const count=Math.ceil(Math.hypot(a-d,b-h)/.047)
+      for(let i=0;i<=count;i++){
+        const u=a+(d-a)*i/count,w=b+(h-b)*i/count
+        const [x,z]=location(u,w),[X,Z]=toVilla(x,z),y=app.floor(X,Z,prior)
+        app.obstacles.set(Math.floor(x/12)*65536+Math.floor(z/12),objects)
+        if(prior!=null){
+          stats.rise=Math.max(stats.rise,Math.abs(y-prior))
+          assert(!app.blocked(X,Z,prior),'Obstructed approach '+[u,w])
+        }
+        camera.position.x=X
+        camera.position.z=Z
+        prior=y
+        stats.walked++
+      }
+    }
+  }
+}
+console.log('Measured paired wings',stats)
+assert(stats.walked>2200&&stats.rise<.204)
