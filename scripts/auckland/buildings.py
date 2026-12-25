@@ -1,6 +1,7 @@
 """Fit wall, eave and rooftop levels to surveyed outlines and 2024 returns."""
 from vectors import *
 from infill import footprints,occupancy,gaps
+from building_identity import BuildingIndex
 import numpy as np
 
 roofIds={'flat':0,'hipped':1,'hip':1,'gabled':2,'gable':2,'skillion':3,'pyramidal':1,
@@ -55,10 +56,7 @@ def levels_of(a,mask,x,y,roof,lo,hi,base,pad):
 def footprint_info(v,ground,surface,rgb,zones,other_mask):
     pad=v.pad
     size=len(surface)
-    index=None
-    if v.blocks:
-        polys=[shp.Polygon(a[0]) for a in v.blocks]
-        index=shp.STRtree(polys)
+    index=BuildingIndex(v.blocks) if v.blocks else None
     buildings=[]
     # Work in metres above the vertical datum before estimating percentiles.
     # A hipped roof on a hillside is level even if the ground is sloping.
@@ -97,19 +95,10 @@ def footprint_info(v,ground,surface,rgb,zones,other_mask):
         # survey footprint rather than drawing the same building twice.
         kind=0;tag_h=0;floors=0;shape=None
         if index is not None:
-            c=shp.Point(cx-pad,cy-pad)
-            candidates=index.query(c)
-            if len(candidates):
-                match=None;ratio=.22
-                for q in candidates:
-                    s=polys[q]
-                    f=s.area/area
-                    if f<=.22 or f>=4.1:continue
-                    hit=min(f,1/f)
-                    if hit>ratio and s.contains(c):ratio=hit;match=q
-                if match is not None:
-                    _,kind,tag_h,floors,bname,shape,_=v.blocks[match]
-                    title=bname or title
+            match=index.lookup(fid,rings)
+            if match is not None:
+                _,kind,tag_h,floors,bname,shape,_=match
+                title=bname or title
         zone=int(zones[cy,cx])
         if not kind and (floors>=5 or tag_h>18):kind=5
         if not kind:
