@@ -160,12 +160,29 @@ function flashing(b,e){
   }
 }
 
-export function steppedWalls(b,p,low,roof,front,base){
+// A corner dwelling may face a second street over a lower roof.
+// Require a parallel public road and a clear approach past the
+// lower wing. Never treat the opposite side as a second frontage.
+function cornerView(world,id,e,front,approach){
+  if(!approach?.name||!front||e.w<2.7||Math.abs(e.nx*front.nx+e.nz*front.nz)>.43)return false
+  const {cx,cz,nx,nz}=e
+  const street=world.roadAt(cx,cz,24,a=>a.k>2&&a.k<=9&&!(a.flags&6)&&a.name&&
+    a.name!==approach.name&&Math.abs(a.tx*nz-a.tz*nx)>.82,true)
+  if(!street||street.d<3||((street.x-cx)*nx+(street.z-cz)*nz)<.84*street.d)return false
+  const other=m=>m.id!==id
+  for(let d=2;d<street.d;d+=1.8){
+    const x=cx+(street.x-cx)*d/street.d,z=cz+(street.z-cz)*d/street.d
+    if(world.blocked(x,z,.96,other))return false
+  }
+  return true
+}
+
+export function steppedWalls(b,p,low,roof,front,base,approach){
   for(const e of returns(b,p,roof,low))b.at(e.cx,low,e.cz,e.yaw,()=>{
     const l=-e.w*.5,r=-l
     const foot=Math.min(...e.stops.map(q=>q[1])),top=Math.max(...e.stops.map(q=>q[2]))
     const street=front&&e.nx*front.nx+e.nz*front.nz>.677
-    const windows=street&&b.level<2&&!p.shed?
+    const windows=b.level<2&&!p.shed&&(street||cornerView(b.region,p.id,e,front,approach))?
       upperLights(e,roof,low,p,b.level,base):[]
     const cuts=windows.map(win=>win.fold??win)
     // An observed cladding break belongs to its own outside elevation.

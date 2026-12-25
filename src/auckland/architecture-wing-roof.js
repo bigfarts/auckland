@@ -1,5 +1,6 @@
 // Keep the materials and mesh builder out of the two-dimensional atlas.
 import {shade} from '../mesh.js'
+import {appearanceFor} from './architecture-appearance.js'
 import {at,eps,facets,knots,level,plane,wallSegments} from './architecture-wing-math.js'
 export {sectionPeak} from './architecture-wing-math.js'
 
@@ -26,6 +27,7 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
   if(!b)return roof
   const near=b.level<2,rim=sections.rim??sections.trim??shade(colour,.85),soffit=sections.soffit??0xc9c6ba
   const thickness=.128
+  const inferred=group.stepped&&material==='panTiles'&&!sections.material
   const frames=roofs.map(([,planes],index)=>{
     const h=(x,z)=>datum+level(planes,...local(x,z))
     return Object.assign(h,{style:2,colour,skin:'roof',wall:datum+.18,peak:datum+group.r[4]*.1,index,
@@ -40,7 +42,10 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
     const row=P.map(q=>point(q,plane(f,...q)))
     const [,x,z]=f,fall=Math.hypot(x,z)
     const dx=fall?x/fall:1,dz=fall?z/fall:0
-    const tile=material==='panTiles'?1:.615
+    // Use the same low-slope default as tierRoof and setbackRoof. A
+    // steep main roof does not make its near-flat addition tiled.
+    const cover=inferred&&fall<.17&&!appearanceFor(group.id,fall)?.cover?'archIron':material
+    const tile=cover==='panTiles'?1:.615
     const coords=([u,w])=>[(w*dx-u*dz)/tile,(u*dx+w*dz)*Math.hypot(1,fall)/tile]
     const uv=P.map(coords)
     const o=split?P.reduce(([x,z],[u,w])=>[x+u/P.length,z+w/P.length],[0,0]):P[0]
@@ -49,7 +54,7 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
       const j=k%row.length,T=[origin,row[k-1],row[j]]
       const [p,q,t]=T
       if(Math.abs((p[0]-q[0])*(t[2]-q[2])-(p[2]-q[2])*(t[0]-q[0]))<eps)continue
-      b.face(material,colour,...T,null,[...coords(o),...uv[k-1],...uv[j]])
+      b.face(cover,colour,...T,null,[...coords(o),...uv[k-1],...uv[j]])
       if(near)b.face('paint',soffit,...T.reverse().map(([x,y,z])=>[x,y-thickness,z]))
     }
     if(!near)return

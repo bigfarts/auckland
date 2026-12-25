@@ -37,7 +37,7 @@ import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {measuredSides,sideFinish,setbackFinish,measuredWindows,windowBlocksEntry} from './architecture-street-cladding.js'
-import {composition} from './architecture-arrangement.js'
+import {composition,surround} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
 import {rooftopSolar} from './architecture-solar.js'
@@ -656,7 +656,7 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
   const steps=(full||survey)&&layout?stepPlan(b.region,m,layout):null
   const g=front?b.ground(front.cx,front.cz)-low:0
   const floor=steps?.y??clamp(.327,g+.199,g+.782)
-  if(group.stepped)steppedWalls(b,p,low,roof,front,floor)
+  if(group.stepped)steppedWalls(b,p,low,roof,front,floor,layout?.near?.road)
   const house=p,observed=group.stepped&&measuredSides(m)
   const course=full&&p.material==='siding'?gableCourse(p):null
   const gradeAt=e=>(x,z)=>b.ground(e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z)-low
@@ -700,10 +700,19 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
           return
         }
         const grade=gradeAt(d)
-        const plan=full&&top-high>2&&d.w>=1.35?
+        // A garage can meet the wall above the upper floor. Keep the
+        // room visible where a short recessed light, casing and sill
+        // fit between the projecting trim and the measured top eave.
+        const room=group.stepped&&street&&party==null&&p===house&&d.w>=2&&top-level>4.5
+        const plan=full&&top-high>(room?1.61:2)&&d.w>=1.35?
           openingPlan(b,d,p,null,grade,high,top,1,false,street,null,party,true):null
         wall(b,d,p,-a,a,high,top,street,false,plan?.cuts)
-        if(plan)openings(b,d,p,null,plan,grade,top,street)
+        if(plan){
+          openings(b,d,p,null,plan,grade,top,street)
+          if(room&&p.modern&&!p.mappedWall&&(!p.eraStyle||p.eraStyle==='recent'))
+            for(const win of plan.windows)if(win.lead&&win.inset)
+              surround(b,p,[win],1,-a,top,win.seed)
+        }
       }))
       fascia(b,d,low+top,d.tier,p.body,p.trim,false,false,p.material,null,street?p:null,null,course)
     }

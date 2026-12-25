@@ -16,8 +16,9 @@ import {volumeSurvey} from '../src/auckland/architecture-band-plan.js'
 import {dripMask} from '../src/auckland/architecture-dripline.js'
 import {steppedWalls} from '../src/auckland/architecture-stepped-wall.js'
 import {wingRoof} from '../src/auckland/architecture-wing-roof.js'
-import {residence} from '../src/auckland/architecture-residence.js'
-import {frontage} from '../src/auckland/architecture-front.js'
+import {finishes,residence} from '../src/auckland/architecture-residence.js'
+import {appearanceFor} from '../src/auckland/architecture-appearance.js'
+import {frontage,housePeriod} from '../src/auckland/architecture-front.js'
 import {stepPlan} from '../src/auckland/architecture-steps.js'
 import {oldEnvelopes} from '../src/auckland/architecture-recovery-far.js'
 import {outlook,blocks} from '../src/auckland/outlook-build.js'
@@ -26,8 +27,9 @@ const mesh=process.argv.includes('--mesh')
 const all=mesh||process.argv.includes('--all')
 const live=district()
 const ids=new Set()
-const stats={stacks:0,shortSteps:0,pages:0,houses:0,restored:0,joints:0,triangles:0,walls:0,doors:0,bays:0,meshes:0,metal:0,tiles:0,lights:0,lit:0}
+const stats={shortRooms:0,shortFronts:0,stacks:0,shortSteps:0,pages:0,houses:0,restored:0,joints:0,triangles:0,walls:0,doors:0,bays:0,meshes:0,metal:0,tiles:0,lights:0,lit:0}
 const raw=key=>gunzipSync(Buffer.from(readFileSync('Auckland-data/outlook/'+key+'.js','utf8').split('"')[3],'base64'))
+const covering={sheetOnly:0,mixed:0}
 const match=(x,y,z)=>[x,y,z].map(Math.fround).join(',')
 
 // An oblique wall with a different break on each side of the room.
@@ -88,10 +90,16 @@ function checkCover(s,r,group,shape){
   }},0)
   assert(walls.length>=group.sections.joints.length&&walls.length>0,'missing step '+r[0])
   stats.joints+=group.sections.joints.length
+  const fronts=[]
   for(const e of lines){
+    const low=Math.min(...e.pieces.map(d=>edgeLevel(d,d.tier)))
     assert(Math.abs(e.pieces.reduce((v,q)=>v+q.w,0)-e.w)<.001)
     for(const side of e.pieces){
-      assert(edgeLevel(side,side.tier)-r[2]*.1>2.306)
+      const top=edgeLevel(side,side.tier)
+      assert(top-r[2]*.1>2.306)
+      if(top-low>1.61&&top-low<=2)fronts.push([
+        [side.x,low,side.z],[side.u,low,side.v],[side.u,top,side.v],[side.x,top,side.z]
+      ])
       for(const f of [.113,.535,.844]){
         const x=side.x+(side.u-side.x)*f,z=side.z+(side.v-side.z)*f
         assert(Math.abs(side.tier(x,z)-roof(x,z))<.003,'open fascia '+r[0])
@@ -107,7 +115,7 @@ function checkCover(s,r,group,shape){
     for(const e of lines)assert(nearSegment(x,z,e.x,e.z,e.u,e.v)>=.94)
     stats.stacks++
   }
-  return {surfaces,walls,roof}
+  return {surfaces,walls,roof,fronts}
 }
 
 function checkAccess(m){
@@ -186,19 +194,43 @@ function inspectStack(m,b,parts,roof){
   if(b.level<2)assert(boot,'missing flashing '+[m.id,b.level])
 }
 
-function geometry(m,shape,{surfaces,walls,roof}){
-  let rooms
+function geometry(m,shape,{surfaces,walls,roof,fronts}){
+  let rooms,lights
   const {r,x,z,id}=m
+  const finish=withSeed(hash(x,z,id),()=>finishes(m,housePeriod(null,m),r[5]))
+  const skin=finish.skin==='panTiles'?'panTiles':'archIron'
+  // Recover the rise/run from the final clipped faces and verify all
+  // three actual worker batches, including UV pitch on the low parts.
+  const expected=surfaces.map(([a,d,t])=>{
+    const [u,v,w]=d.map((n,k)=>n-a[k]),[l,h,r]=t.map((n,k)=>n-a[k])
+    const fall=Math.hypot(v*r-w*h,u*h-l*v)/Math.abs(u*r-w*l)
+    if(skin==='panTiles'&&fall<.17-1e-7&&!appearanceFor(id,fall)?.cover)return 'archIron'
+    return skin
+  })
+  if(skin==='panTiles'&&expected.includes('archIron')){
+    if(expected.includes('panTiles'))covering.mixed++
+    else covering.sheetOnly++
+  }
   for(const level of [0,1,2]){
     const b=new District(live.world,x-.01,z-.01,.02,level,1)
-    const missing=new Set(surfaces.flat().map(([x,y,z])=>match(x-b.ox,y,z-b.oz)))
+    const missing=new Map(surfaces.map((face,i)=>[
+      face.map(([x,y,z])=>match(x-b.ox,y,z-b.oz)).sort().join('|'),expected[i]
+    ]))
     withSeed(hash(x,z,id),()=>residence(b,m,shape,edges(shape),r[2]*.1,null,r[5]))
     if(level===0){
       rooms=upperRooms(b,walls,id)
+      lights=upperRooms(b,fronts,id)
+      stats.shortRooms+=lights.length
+      if(lights.length)stats.shortFronts++
+      if(id===4105704)assert(lights.length,'blank short upper wall')
+      if(id===4018350)assert(rooms.length,'blank corner overlooking side street')
       if(rooms.length)stats.lit++
       stats.lights+=rooms.length
       if(id===3720826)assert(rooms.length,'blank upper wall over garage')
-    }else if(level===1)assert.deepEqual(upperRooms(b,walls,id),rooms,'missing upper room '+id)
+    }else if(level===1){
+      assert.deepEqual(upperRooms(b,walls,id),rooms,'missing upper room '+id)
+      assert.deepEqual(upperRooms(b,fronts,id),lights,'missing short light '+id)
+    }
     let metal=0,tile=0
     const {parts}=b.finish()
     if(r[13]?.length)inspectStack(m,b,parts,roof)
@@ -206,14 +238,21 @@ function geometry(m,shape,{surfaces,walls,roof}){
       for(const a of [part.p,part.n,part.u,part.c])assert(a.every(Number.isFinite),'nonfinite '+id)
       assert(part.i.every(k=>k*3<part.p.length))
       if(part.id!=='panTiles'&&part.id!=='archIron')continue
-      const pos=part.p
-      for(let k=0;k<pos.length;k+=3)if(missing.delete(match(pos[k],pos[k+1],pos[k+2]))){
+      const {p,i,u}=part
+      for(let k=0;k<i.length;k+=3){
+        const [a,d,t]=[i[k],i[k+1],i[k+2]]
+        const key=[a,d,t].map(j=>match(p[3*j],p[3*j+1],p[3*j+2])).sort().join('|')
+        if(!missing.has(key))continue
+        assert.equal(part.id,missing.get(key),'roof finish '+id)
+        const base=Math.hypot(...[0,1,2].map(j=>p[3*a+j]-p[3*d+j]))
+        const uv=Math.hypot(u[2*a]-u[2*d],u[2*a+1]-u[2*d+1])
+        assert(Math.abs(base-uv*(part.id==='panTiles'?1:.615))<.00004,'roof scale '+id)
+        missing.delete(key)
         if(part.id==='panTiles')tile++
         else metal++
       }
     }
     assert(!missing.size,'missing roof vertices '+[m.id,level,missing.size,metal,tile])
-    assert(metal===0||tile===0)
     if(tile)stats.tiles++
     if(metal)stats.metal++
     stats.meshes++
@@ -287,4 +326,5 @@ for(const [idx,key] of Object.keys({...steppedPages,...elevatedPages}).entries()
   if(process.env.VERBOSE&&!(stats.pages%50))console.error({...stats})
 }
 assert(stats.houses>0)
+if(mesh)console.log(covering)
 console.log(stats)
