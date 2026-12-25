@@ -31,6 +31,7 @@ import {shopSection} from './architecture-shop-sections.js'
 import {hallSites} from './architecture-hall-data.js'
 import {edges,corners} from './roofs.js'
 import {overhangWalk} from './architecture-overhang.js'
+import {glazedWalk} from './architecture-glazed-plan.js'
 import {registeredFront} from './architecture-survey-plan.js'
 
 // A planimetric retail outline may include the roof over a public pavement.
@@ -168,6 +169,8 @@ function plan(m,world,front){
 export function retailWalk(m,world){
   if(officePlate(m.id))return empty
   if(plans.has(m))return plans.get(m)
+  const covered=glazedWalk(m)
+  if(covered){plans.set(m,covered);return covered}
   const front=registeredFront(m.r)
   if(m.r[6]!==4&&!front?.inset&&m.id!==3968089&&!inset[m.id]&&!surveyedAwnings[m.id]&&!hallSites[m.id]?.inset&&!commercialUse(m.r))return empty
   plans.set(m,plan(m,world,front))

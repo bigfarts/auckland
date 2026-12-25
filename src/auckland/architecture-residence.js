@@ -130,7 +130,8 @@ export function finishes(m,period,roof,archive=false){
 function boot(b,skin,x,z,c,s,flue){
   function ring(w,d,rise){
     function at(u,v){
-      const a=x+c*u-s*v,q=z+s*u+c*v
+      let a=x+c*u-s*v,q=z+s*u+c*v
+      if(skin.trimApron)[a,q]=skin.trimApron(x,z,a,q)
       return [a,skin(a,q)+rise,q]
     }
     return [at(-w,d),at(w,d),at(w,-d),at(-w,-d)]
@@ -861,7 +862,11 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     const main=e.x===front?.x&&e.z===front?.z
     const street=main||front&&nx*front.nx+nz*front.nz>.677
     const grade=gradeAt(e),band=terrainBand(grade,w,null,b.level)
-    const level=Math.min(high-1.916,Math.max(band.foot+.12,floor))
+    // On a staggered terrace the ground follows each unit down the
+    // slope. Keep the actual entrance at its own measured landing.
+    const datum=group.sections.grade?.[group.edge[index]]
+    const local=main||datum==null?floor:datum+.327
+    const level=Math.min(high-1.916,Math.max(band.foot+.12,local))
     const bottom=Math.min(level-.209,high-.546)
     const rows=group.sections.levels===2&&high-level>4.5?2:1
     const party=main?null:partyLevel(e,p.neighbours)

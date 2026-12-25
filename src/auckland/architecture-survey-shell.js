@@ -3,6 +3,7 @@ import {clamp,hash} from './world.js'
 import {corners,edges} from './roofs.js'
 import {profile} from './architecture-elevation.js'
 import {facade} from './architecture-survey-wall.js'
+import {retailWalls} from './architecture-retail-elevations.js'
 import {surveyRoof,surveyKey,drawSurveyRoof} from './architecture-roof-survey.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {observations} from './architecture-observations-data.js'
@@ -216,6 +217,7 @@ export function surveyShell(b,m,outline,lines,base,p){
   // Retain the separate podium, entrance, public halls and apartment
   // floors where dedicated builders already resolve their vertical tiers.
   if(m.r[6]===3||p?.special||p?.hall)return false
+  if(m.r[6]===5&&retailWalls(b,m,outline,lines,base,p))return true
   if(m.id===4034183&&marketVenue(b,m,outline,lines,base))return true
   if(m.r[6]===4&&containerShell(b,m,outline,lines,base))return true
   if(m.r[6]===4&&surveyedRow(b,m,p))return true

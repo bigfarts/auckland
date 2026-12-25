@@ -1,3 +1,4 @@
+import {victoriaBanks,victoriaApron} from './station-victoria-grade.js'
 import {serviceBanks} from './terrain-service-ridges.js'
 import {wellesleyBanks,wellesleyEdge,wellesleyGrade} from './terrain-wellesley-cut.js'
 import {surfaceAt} from './archive.js'
@@ -173,6 +174,7 @@ export function retainingIndex(world,s){
     if(originalSummitBank(s,path))continue
     if(lambie&&lambieWall(s,path))continue
     if(parking&&parkingLine(s,path))continue
+    if(university&&victoriaBanks(path,put))continue
     if(university&&path.length===4&&wellesleyEdge(s.x+(path[0]+path[2])*.05,s.z+(path[1]+path[3])*.05))continue
     wall(world,s,spec,path,put)
   }
@@ -203,6 +205,16 @@ export function shelf(e,t,upper,original,d=0){
   // stair connecting those two grades.
   if(e.stairEnd&&d>0)return original
   const {a,b}=e
+  if(e.spec==='victoria'){
+    // A separate stone walk sits over the centre of the cut. Keep its
+    // bed continuous without pulling down the cycleway on either side.
+    if(!upper)return mix(a.lo,b.lo,t)
+    if(!e.portal){
+      const along=(a.hi>b.hi?t:1-t)*e.len
+      const w=mix(ease((radius-d)/2.37),ease((1.21-d)/.89),ease(along/2))
+      return mix(original,mix(a.hi,b.hi,t),w)
+    }
+  }
   const ramp=e.spec==='ramp'
   if(e.upperWalk){
     if(!upper){
@@ -231,5 +243,6 @@ export function retainedTerrain(world,s,x,z,h){
   if(s.j===4&&(s.i===-6||s.i===-5))h=lynnTerrain(x,z,h)
   const q=cutAt(index,x,z,s.i===0&&s.j===0?7.32:index.walkRadius||radius)
   if(!s.i&&!s.j&&(!q||q.e.west&&q.upper))h=westStreet(x,z,h)
-  return q&&!q.e.lynn&&!q.e.wellesley?shelf(q.e,q.t,q.upper,h,q.d):h
+  if(q&&!q.e.lynn&&!q.e.wellesley)h=shelf(q.e,q.t,q.upper,h,q.d)
+  return s.i===1&&s.j===-1?victoriaApron(x,z,h):h
 }

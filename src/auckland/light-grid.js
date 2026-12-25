@@ -159,7 +159,7 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
       continue
     }
     const awning=kind===11&&identitySite(r)
-    if(awning?.slope){
+    if(awning?.slope||awning?.vault){
       polygon(s.x,s.z,.1,[path],index=>{
         const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
         const k=id(identityTop(awning,x,z))

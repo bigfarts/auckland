@@ -1,6 +1,7 @@
 // Rectangular roof sections above existing, unmodified wall coordinates.
 // Both distance requests validate their own archived source. Neither
 // depends on the other having finished or even been requested.
+import {partyGables} from './architecture-party-gables.js'
 import {gradedPages} from './architecture-graded-data.js'
 import {asymmetricPages} from './architecture-asymmetric-data.js'
 import {elevatedPages} from './architecture-upper-data.js'
@@ -81,7 +82,7 @@ const matches=(r,stamp)=>!r[9]&&!r[10]?.length&&!r[14]?.length&&pitchStamp(r)===
 
 export function bindStep(s,r,q,far=false){
   if(!q||r[0]!==q.id||!far&&!matches(r,q.stamp))return
-  const edge=coverage(s,r,q.sections)
+  const edge=q.edge??coverage(s,r,q.sections)
   if(edge.some(part=>Array.isArray(part)&&!part.length))return
   const model={id:q.id,r,edge,sections:q.sections,volumes:true,stepped:true,graded:q.graded,shortStep:q.shortStep}
   bound.set(r,{stamp:far?null:q.stamp,model})
@@ -93,8 +94,15 @@ export function storeySurvey(r){
     return record.model
 }
 
+export function storeyRows(i,j){
+  const page=steppedRows(i,j),rows=partyGables(i,j)
+  if(!page)return rows
+  if(rows)for(const [id,q] of rows)if(!page.has(id))page.set(id,q)
+  return page
+}
+
 export function applyStoreys(i,j,buildings){
-  const page=steppedRows(i,j)
+  const page=storeyRows(i,j)
   if(!page)return
   const s={x:i*1200,z:j*1200}
   for(const r of buildings)if(page.has(r[0]))bindStep(s,r,page.get(r[0]))

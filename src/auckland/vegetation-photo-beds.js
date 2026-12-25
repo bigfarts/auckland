@@ -50,6 +50,19 @@ const beds=new Map([
     ['lily',9.786,-4.463,1.076,.594],
     ['lily',10.743,-4.56,1.278,.71]
   ]}],
+  // Flat Bush School Road. KartaView contributor 40982 and Grab, sequence
+  // 3587601, frames 23–24 (6 October 2020). LINZ BB32_0632 and aerial
+  // BB32_1000_0632 support two distinct pale yellow-green groups. Keep
+  // the original verge tree and the neighbouring drive clear.
+  [4100409,{yard:true,hue:[1.47,1.17,.88],stations:[
+    ['shrub',-.22,-4.075,1.79,.568],
+    ['shrub',-.04,-3.298,2.012,.533],
+    ['shrub',.038,-2.481,2.186,.511],
+    ['shrub',.012,-1.664,2.094,.487],
+    ['shrub',12.10,-4.248,2.122,.705,.468],
+    ['shrub',12.927,-4.227,2.196,.622,.48],
+    ['shrub',12.833,-1.133,2.093,.423]
+  ]}],
   [4075727,{stamp:1518231096,stations:[
     ['shrub',3.84,-2.24,.774,.428],
     ['shrub',3.76,-2.94,.833,.493],
@@ -84,7 +97,7 @@ export function registeredBed(site,m,place){
       const d=(span-r)*1.27
       if(!site.clear(x+d*tx,z+d*tz,margin)||!site.clear(x-d*tx,z-d*tz,margin))continue
     }
-    place(site,form,x,z,height,r,{span,yaw,bed:true,margin,wall:margin+.073,spread:margin,light:7.62})
+    place(site,form,x,z,height,r,{span,yaw,bed:true,hue:row.hue,margin,wall:margin+.073,spread:margin,light:7.62})
   }
   return true
 }

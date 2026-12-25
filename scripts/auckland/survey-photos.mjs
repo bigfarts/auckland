@@ -5,10 +5,14 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {shopElevation} from '../../src/auckland/architecture-shop-colours.js'
 import {shopSection,shopSpans} from '../../src/auckland/architecture-shop-sections.js'
+import {bayRanges} from '../../src/auckland/architecture-bay-data.js'
+import {glazedWalk} from '../../src/auckland/architecture-glazed-plan.js'
 import {retailWalk} from '../../src/auckland/architecture-walk.js'
 import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {sectionData} from '../../src/auckland/architecture-section-data.js'
 import {corners} from '../../src/auckland/architecture-rings.js'
+import {identityPages} from '../../src/auckland/architecture-identity-data.js'
+import {shopWalls} from '../../src/auckland/architecture-retail-dimensions.js'
 import {observedFaces} from '../../src/auckland/architecture-band-plan.js'
 import {bandPages as verandas} from '../../src/auckland/architecture-veranda-data.js'
 
@@ -87,6 +91,26 @@ for(const [key,[,,[,,,r]]] of Object.entries(shopSpans)){
   extras.push({id,stamp,segments})
   rows.push([id,stamp,...datedShops.get(id)])
 }
+// Mark only the glazed parts visible in the pharmacy and clinic views.
+// The second clipped corner and most of the west return are out of view.
+{
+  const id=3957460
+  const r=bayRanges['2_6'].slice(2).find(q=>q[3][0]===id)[3]
+  const court=glazedWalk({id,r,s:{x:2400,z:7200}})
+  const segments=[]
+  for(const [i,first,end] of [[2,1,4],[3,0,1],[4,0,1],[5,1,2],[6,0,4]]){
+    const e=court.lines[i],openings=court.gallery.faces[i].lights.slice(first,end)
+    const a=openings[0][0],b=openings.at(-1)[1]
+    const at=t=>[mm(e.x+t*e.nz),mm(e.z-t*e.nx)]
+    const slots=openings.map(([l,r])=>[Math.round(100*(l-a)),Math.round(100*(r-a))])
+    segments.push([...at(a),...at(b),slots])
+  }
+  extras.push({id,stamp:structureStamp(r),segments,pages:[
+    ['Healthpoint','https://www.healthpoint.co.nz/pharmacy/pharmacy/unichem-onehunga-centre-pharmacy/'],
+    ['BusinessMe','https://businessme.co.nz/places/the-doctors-onehunga-2/']
+  ]})
+}
+
 function jointSpan(sections,index,lights){
   const [x,z,c,s]=sections.base
   const [,,a,b,u,v]=sections.joints[index]
@@ -95,7 +119,10 @@ function jointSpan(sections,index,lights){
 }
 
 for(const {plans} of Object.values(verandas))for(const {id,stamp,sections} of plans){
-  const segments=sections.dormers?.map(([index,l,r])=>jointSpan(sections,index,[[l,r]]))
+  // Include the boarding measured above a lower roof, even if a post
+  // hid a jamb and the opening itself had to be completed by symmetry.
+  const segments=sections.dormers?.map(([index,l,r,,,,,,partial])=>
+    jointSpan(sections,index,partial?[]:[[l,r]]))
   if(segments?.length)extras.push({id,stamp,segments})
 }
 
@@ -129,6 +156,30 @@ for(const item of read('oblique-fronts')){
     return [name,link.href]
   })
   extras.push({id,stamp,segments,pages,opposite,single:sources.length===1||undefined})
+}
+// Paired views of the registered retail site. Count only the two upper
+// storeys facing the cameras. Street doors and the rear are partly inferred.
+const shopSources=new Map([
+  [-944458570,[
+    ['Realestate.co.nz','https://www.realestate.co.nz/42189985/commercial/lease/c1-83-te-oneroa-way-long-bay'],
+    ['OneRoof','https://www.oneroof.co.nz/property/auckland/long-bay/4-83-te-oneroa-way/HtOJQ']
+  ]]
+])
+for(const [key,{sites}] of Object.entries(identityPages))for(const {addition:r} of sites){
+  const id=r?.[0],site=shopWalls[id]
+  if(!site)continue
+  const [i,j]=key.split('_').map(Number)
+  const ring=corners(r[1],{x:i*1200,z:j*1200})
+  assert.equal(site.stamp,structureStamp(r))
+  const segments=[]
+  for(const [k,face] of site.edges.entries()){
+    if(face.estimate)continue
+    const [x,z]=ring[k],[u,v]=ring[(k+1)%ring.length]
+    const lights=site.rows.flatMap(()=>face.upper).map(([l,r])=>[Math.round(l*100),Math.round(r*100)])
+    segments.push([x,z,u,v].map(mm).concat([lights]))
+  }
+  assert(shopSources.has(id))
+  extras.push({id,stamp:site.stamp,segments,pages:shopSources.get(id),opposite:true})
 }
 rows.sort((a,b)=>a[0]-b[0])
 assert.equal(rows.length,new Set(rows.map(q=>q[0])).size)

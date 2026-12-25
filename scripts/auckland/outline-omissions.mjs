@@ -14,6 +14,7 @@ import {groundPlans} from '../../src/auckland/architecture-ground-data.js'
 import {plazaPlans} from '../../src/auckland/architecture-plaza-data.js'
 import {estatePlans} from '../../src/auckland/architecture-estate-data.js'
 import {infieldPlans} from '../../src/auckland/architecture-infield-data.js'
+import {victoriaPlans} from '../../src/auckland/architecture-victoria.js'
 import {fieldPlans} from '../../src/auckland/architecture-field-data.js'
 import {streetPlans} from '../../src/auckland/architecture-street-openings.js'
 import {outlinePages} from '../../src/auckland/architecture-reconcile-data.js'
@@ -28,7 +29,7 @@ function bytes(layer,key){
 }
 
 const causes={overlap:retiredPlans,lane:lanePlans,paved:pavingPlans,ground:groundPlans,plaza:plazaPlans,
-  estate:estatePlans,street:streetPlans,field:fieldPlans,infield:infieldPlans,plan:outlinePages,access:accessPlans}
+  estate:estatePlans,street:streetPlans,station:victoriaPlans,field:fieldPlans,infield:infieldPlans,plan:outlinePages,access:accessPlans}
 const result={}
 for(const [key,ids] of Object.entries(JSON.parse(readFileSync(0,'utf8')))){
   const data=bytes('sheets',key)

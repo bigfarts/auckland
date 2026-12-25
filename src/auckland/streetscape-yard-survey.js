@@ -66,6 +66,22 @@ const surveys=new Map([
     clearance:[3.44,0,3.44,-11,.513],walk:[[3.44,-4.153,.496]],
     garden:[[5.53,-1.652,6.135,-1.61,1.874,1.173]]
   }],
+  [4100409,{
+    sheet:[12,11],stamp:3904324821,road:225879049,gate:[3.42,-5.27],
+    crossing:[3.43,-5.04,3.52,-8.97,2.82,concrete],
+    // The door and garage both open onto one paved court. The
+    // pedestrian route turns before the planted bed by the footpath.
+    drives:[[3.36,1.89,3.36,-5.17,2.539,concrete],
+      [5.83,-2.102,11.16,-2.102,1.347,concrete]],
+    walk:[[7.15,-2.34,.535],[4.99,-2.98,.547],[4.93,-6.25,.556]],turf:true
+  }],
+  [4100440,{
+    sheet:[12,11],stamp:3597315642,road:132604887,gate:[10.41,-5.21],
+    crossing:[10.41,-5.21,10.39,-9.36,3.102,concrete],
+    drives:[[10.52,2.01,10.52,.49,2.97,aggregate],[10.64,.55,10.64,-5.21,3.583,aggregate]],
+    // Pavers beside the full-width court, one unobstructed walking line.
+    walk:[[6.19,-.14,.85],[6.19,-5.51,.936,[7,.69,.49,.11]]]
+  }],
   [4101327,{
     sheet:[12,11],stamp:877119565,road:318180314,gate:[4.18,-4.67],
     crossing:[4.18,-4.62,4.49,-9.65,2.418,concrete],
@@ -284,10 +300,11 @@ export function surveyedYard(world,m,f){
   let foot=q.clearance&&outer
   if(q.walk){
     let {x:ax,z:az}=f.door
-    for(const [u,w,half] of q.walk){
+    for(const [u,w,half,slabs] of q.walk){
       const [bx,bz]=xy(u,w)
       const path={ax,az,bx,bz,half,driveTone:concrete,observed:true,joined:true}
       if(q.turf)path.maskOnly=true
+      if(slabs)path.slabs=slabs
       paths.push(path)
       foot??=path
       ax=bx;az=bz

@@ -69,3 +69,42 @@ for(const group of groups){
   }
 }
 console.log('Registered low plants',groups.map(group=>group.length))
+
+// Two distinct shrub groups flank the broad court in Flat Bush.
+// The public tree and narrower shrubs on the neighbour remain independent.
+{
+  area(14924,13356,196)
+  const m=[...world.houses(14924,13356,41)].find(q=>q.id===4100409)
+  const [x,z,c,s]=bandSurvey(m.r).sections.base
+  function group(level){
+    const b=new District(world,14880,13320,60,level,1)
+    treesIn(b)
+    const site=new PlantingSite(b),left=[],right=[]
+    for(const t of b.crowns){
+      if(t.form!=='shrub'||!t.hue)continue
+      const a=t.x+b.ox,d=t.z+b.oz
+      const u=(a-x)*c+(d-z)*s,w=(a-x)*s-(d-z)*c
+      if(u< -1||u>13.4||w< -5||w>-.3)continue
+      assert(Math.abs(site.elevation(a,d)-t.y)<.001&&!site.paved(a,d))
+      assert(t.h>1.71&&t.h<2.4&&t.hue[0]>t.hue[1]&&t.hue[1]>t.hue[2])
+      const axes=new Float32Array(16)
+      treeAxes(axes,0,t,t.form)
+      for(const [g] of meshes.get('shrub')){
+        const p=g.attributes.position
+        for(let i=0;i<p.count;i++){
+          const A=p.getX(i),B=p.getY(i),D=p.getZ(i)
+          const dx=axes[0]*A+axes[4]*B+axes[8]*D,dz=axes[2]*A+axes[6]*B+axes[10]*D
+          const station=u+dx*c+dz*s
+          assert(station<.821||station>11.16,'Leaves crossing the garage approach')
+        }
+      }
+      ;(u<1?left:right).push(t)
+    }
+    assert.equal(left.length,4)
+    assert.equal(right.length,3)
+    return keys([...left,...right])
+  }
+  const near=group(0)
+  assert.deepEqual(near,group(1))
+  console.log('Shrubs beside a recessed garage',near.length)
+}

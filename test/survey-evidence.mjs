@@ -19,7 +19,7 @@ const all=process.argv.includes('--all')
 const stats=JSON.parse(readFileSync(new URL('survey-data/coverage.json',root)))
 const group=key=>key.split('_').map(q=>Math.floor(+q/5)).join('_')
 const selection=all?readdirSync(archive('sheets/')).filter(n=>n.endsWith('.js')).map(n=>n.slice(0,-3)):
-  ['0_0','3_-3','-8_-1','-7_-7','-12_-1','11_11','12_11','-1_-5','-4_-24','-1_0','-1_2','-1_3','14_3']
+  ['0_0','2_6','3_-3','-8_-1','-7_-7','-12_-1','11_11','12_11','-1_-5','-4_-24','-1_0','-1_2','-1_3','14_3','-1_-16']
 const totals={sheets:0,plans:0,interior:0,pairs:0,walls:0,windows:0}
 const classes={source:{},outline:{},laser:{},roofs:{}}
 function count(category,label){
@@ -27,7 +27,7 @@ function count(category,label){
   group[label]=(group[label]||0)+1
 }
 let packet,cache
-const observed=new Map([[3728302,1],[-156254832326,9],[-156254765136,6],[-886342452,6],[-886342453,7],[-1106772409,3],[-886342454,2],[-1106772411,3],[3977988,4],[3967222,6],[4032728,2],[4075709,3],[4075724,6]])
+const observed=new Map([[3728302,1],[3957460,10],[-156254832326,9],[-156254765136,6],[-886342452,6],[-886342453,7],[-1106772409,3],[-886342454,2],[-1106772411,3],[3977988,4],[3967222,6],[4032728,2],[4075709,3],[4075724,6],[-944458570,26]])
 const references=new Set(photographs.map(q=>q[0]))
 assert.equal(references.size,photographs.length)
 for(const {id,pages} of additionalWalls)if(pages)references.add(id)

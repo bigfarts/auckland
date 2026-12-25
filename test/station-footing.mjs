@@ -57,6 +57,13 @@ for(const side of [-.625,.625]){
   check('Mt Albert',[[-52,.491+side],[-65.82,.146+side],[-66.341,.146+side],[-66.95,-.49],
     [-70,-.434],[-71.383,-.073],[-74.674,1.19],[-125,3.57]],46.6128,51.046)
 }
+// Leave the northern balcony below the plaza and continue beyond both
+// retaining returns. Reverse walks must not be captured by the street.
+// Keep the mapped bollard at the end of the ramp between the walks.
+for(const d of [-1.53,-.74,.74,1.53]){
+  check('Te Waihorotiu',[[-106.248+d,-.42],[-106.248+d,-19.19],
+    [-106.397+d,-47.216],[-106.397+d,-51.356]],16.087,18.61)
+}
 check('Homai',[[42,-.49],[49.503,-.497],[112.214,-2.872],[131.315,-3.343]],31.08,36.282)
 // Confirm the walk controller sees the recovered walking grade in
 // both directions. These approaches lost stairs or turf-covered

@@ -7,6 +7,7 @@ import {surveyedEaves} from './architecture-eaves.js'
 import {shade} from '../mesh.js'
 import {corners,edges,fascia} from './roofs.js'
 import {measuredRow} from './architecture-row-pitch.js'
+import {glazedCourt} from './architecture-glazed-court.js'
 import {drawFold} from './architecture-folds.js'
 import {hallRoof} from './architecture-podium.js'
 import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
@@ -226,7 +227,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const cutouts=holes.map(h=>corners(h,s))
   const original=outline
   const surveyed=under==null&&!levels.length&&!holes.length&&!p.special&&walk.fronts
-  if(surveyed){
+  if(surveyed||walk.gallery){
     lines=walk.lines
     outline=lines.map(e=>[e.x,e.z])
   }
@@ -234,6 +235,7 @@ export function commercial(b,m,outline,lines,low,under,colour){
   const height=folded?drawFold(b,m,outline,lines,folded,colour):
     kiwi?{wall:low+wall,top:low+top,style:0}:
     hallRoof(b,cutting?.m||m,outline,cutouts,lines,low+wall,low+top,cutting?.style??shape,colour,0,original)
+  if(walk.gallery)return glazedCourt(b,m,walk,height)
   if(height.nursery)return rooftop(b,m,lines,outline,cutouts,height,[],low,p,true)
   if(kiwi)kiwiHotelMesh(b,lines)
   if(officeEnvelope(b,m,lines,height.wall,low)){

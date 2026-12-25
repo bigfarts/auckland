@@ -85,9 +85,9 @@ for(const level of [0,1,2]){
         // The opening is unobstructed even at former glass-rail height.
         for(const offset of [-1.61,0,1.61]){
           const u=q.from[0]+offset
-          if(dy<2.6)ray(u,y+dy,v-side*.91,0,0,side*2,false)
+          if(dy<2.6)ray(u,y+dy,v-side*.91,0,1.13*q.rise/q.span,side*2,false)
           if(dy===1.677)for(const d of [-.23,.03,.29])ray(u,y+dy,v+side*d,0,3,0)
-          if(dy===.057)ray(u,y+dy,v+side*2,0,-.6,0)
+          if(dy===.057)ray(u,y+dy+2*q.rise/q.span,v+side*2,0,-.6,0)
         }
       }
     }
@@ -104,7 +104,8 @@ for(const {l,r,a,b,y,exits:doors} of rooms){
       const u=q.from[0]+offset,v=(a+b)*.5
       const path=[[l<c.l?c.l+4:c.r-4,v],[u,v],[u,q.to[1]-Math.sign(q.to[1])*.46]]
       if(reverse)path.reverse()
-      let prior=y
+      const level=v=>y+q.rise*Math.max(0,(v-q.from[1])/(q.to[1]-q.from[1]))
+      let prior=level(path[0][1])
       for(let i=1;i<path.length;i++){
         const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z
         const n=Math.ceil(Math.hypot(dx,dz)/.092)
@@ -112,7 +113,7 @@ for(const {l,r,a,b,y,exits:doors} of rooms){
           const p=groundPoint(s,x+dx*j/n,z+dz*j/n)
           assert.equal(stationBlocked(...p,prior),false)
           prior=stationFloor(...p,prior)
-          assert.equal(prior,y)
+          assert(Math.abs(prior-level(z+dz*j/n))<.008)
           steps++
         }
       }

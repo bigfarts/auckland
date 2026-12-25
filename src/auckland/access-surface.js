@@ -301,6 +301,22 @@ export function accessFinish(g,path,close){
   const stop=path.lawnStart??length+(path.slab?half:path.slot?.056:joined?half*.412:.16)
   if(path.courtLane)clipApron(g,path.courtLane,ax,az,tx,tz,half,start,stop)
   g.fillRect(-half,start,2*half,stop-start)
+  // Dark transverse slabs set in a pale path. Keep the underlying
+  // clearance continuous through the narrow strips between stones.
+  if(path.slabs){
+    const [count,pitch,depth,first]=path.slabs
+    for(let i=0;i<count;i++){
+      const z=first+i*pitch
+      g.fillStyle='rgb(6,255,18)'
+      g.fillRect(.061-half,z,2*half-.122,depth)
+      if(close){
+        g.fillStyle='rgb(24,255,18)'
+        g.fillRect(.061-half,z,2*half-.122,.034)
+      }
+    }
+    g.restore()
+    return
+  }
   if(path.landing){
     const {sign,l,r,a,c}=path.landing
     g.beginPath()

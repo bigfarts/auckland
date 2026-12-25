@@ -1,3 +1,4 @@
+import {portal,kerb} from './station-victoria-grade.js'
 import {stations,section} from './station-index.js'
 
 // Each transfer level is separate from the street above. Rectangles
@@ -67,16 +68,24 @@ export function cityAccess(connect){
   const south=run(te,low(te,41.155,-.455),[57.311,-.455,ys],3.134,{shell:false})
   const victoria=room(connect,te,-108.57,-64.431,-3.433,2.832,yn,3.113,{open:true,balcony:north,exits:{}})
   const wellesley=room(connect,te,57.274,129.886,-3.818,2.636,ys,3.887,{open:true,balcony:south,exits:{}})
-  // The level passage starts just inside its portal. Its wall, opening
+  // The passage starts just inside its portal. Its wall, opening
   // and walking edge all follow that same width on the landing.
-  const branch=(room,axis,label,u,v,width,start,end,w,options)=>{
+  const exit=(room,axis,label,u,v,width,y=room.y)=>{
     const edge=room[axis]+(axis==='a'?.033:-.033)
-    const path=extend(te,[u,edge,room.y],[u,v,room.y],width,{balconyExit:label,overlap:Math.abs(edge-room[axis])})
-    path.flight=run(te,[u,start,room.y],end,w,{...options,threshold:true})
+    const path=extend(te,[u,edge,room.y],[u,v,y],width,{balconyExit:label,overlap:Math.abs(edge-room[axis])})
     room.exits[axis]=path
+    return path
   }
-  branch(victoria,'a','Victoria Street',-106.248,-11.693,4.318,-11.613,[-106.39,-18.568,19.034],3.93,
-    {escalator:0,surface:true,cut:0.02})
+  const branch=(room,axis,label,u,v,width,start,end,w,options)=>{
+    const path=exit(room,axis,label,u,v,width)
+    path.flight=run(te,[u,start,room.y],end,w,{...options,threshold:true})
+  }
+  // The covered passage and the open Victoria Street walk meet under
+  // the glazed parapet. Only the narrower doorway passes the jambs.
+  const door=exit(victoria,'a','Victoria Street',portal.axis,portal.z,4.318,portal.y)
+  const offset=portal.axis-portal.x
+  connect(te,[portal.x,portal.z,portal.y],[kerb.x,kerb.z,kerb.y],5.874,{hidden:true,
+    guards:[[0,-portal.half,1.032,offset-door.half],[0,offset+door.half,.401,portal.half]]})
   branch(victoria,'b','Albert Street',-106.248,12.92,4.318,12.86,[-106.248,35.271,26.441],4.377,
     {surface:true,cut:.395})
   extend(te,[-106.248,35.188,26.441],[-106.248,39.395,26.49],4.588,{shell:false})

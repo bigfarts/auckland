@@ -79,10 +79,41 @@ def match(p, sites):
         return info, ring
 
 
+def pairs(sources, sites):
+    # Two surveyed halves can be a single current shell. Require the
+    # same residential role, storeys and wall attributes on both sides.
+    halves = defaultdict(list)
+    owners = Counter()
+    for way, (p, tone, material, use, levels) in sources.items():
+        hits = [(q, ring, info) for q, ring, info in sites[way]
+                if q.is_valid and p.intersection(q).area > .18*min(p.area, q.area)]
+        owners.update(info[0] for _, _, info in hits if info)
+        if (use not in residential or material not in surfaces or levels not in {"1", "2", "3"}
+                or len(hits) != 1 or any(not q.is_valid or q.area <= 0 for q, *_ in sites[way])):
+            continue
+        q, ring, info = hits[0]
+        if (not info or info[9] == "shed" or str(info[3]) != levels
+                or info[4] is not None or info[5] or not .30*q.area < p.area < .70*q.area):
+            continue
+        halves[info[0]].append((way, p, (tone, material, use, levels), q, ring, info))
+    for fid, group in halves.items():
+        if len(group) != 2 or owners[fid] != 2:
+            continue
+        (a, p, tags, q, ring, info), (b, t, other, shape, _, _) = group
+        if tags != other or q != shape or not p.touches(t) or p.intersection(t).length < 3:
+            continue
+        merged = p.union(t)
+        if merged.geom_type != "Polygon" or merged.interiors:
+            continue
+        if merged.intersection(q).area > .92*merged.union(q).area:
+            yield sorted([a, b]), (info, ring), tags
+
+
 def registered(sources, sites):
     collected = []
-    for w, (p, tone, material, use, levels) in sources.items():
-        candidate = match(p, sites[w])
+    matches = [(w, match(p, sites[w]), tags) for w, (p, *tags) in sources.items()]
+    matches.extend(pairs(sources, sites))
+    for w, candidate, (tone, material, use, levels) in matches:
         if not candidate:
             continue
         (fid, stamp, kind, n, paint, finish, i, j, salt, period), ring = candidate
@@ -116,7 +147,7 @@ def main():
     content = [
         "// scripts/auckland/house-wall-tags.py. NZ Building Outlines © LINZ, CC BY 4.0.",
         "// Wall evidence © OpenStreetMap contributors, ODbL 1.0. See house-wall-tags.md.",
-        "// ID, way, stamp, use, cladding, colour, owner cell, tenant, form, ring in dm.",
+        "// ID, way or pair, stamp, use, cladding, colour, owner cell, tenant, form, ring in dm.",
         "export const houseWalls=[",
         *("  "+json.dumps(row, separators=(",", ":"))+"," for row in rows),
         "]", ""]

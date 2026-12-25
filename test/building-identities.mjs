@@ -18,7 +18,13 @@ import {home,toVilla,unpackSheet} from '../src/auckland/archive.js'
 import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
 import {Stream} from '../src/auckland/stream.js'
 
-const stats={sites:0,canopies:0,direct:0,packed:0,walk:0,clearance:Infinity,cast:0}
+const stats={sites:0,canopies:0,direct:0,packed:0,walk:0,inferred:0,posts:0,clearance:Infinity,cast:0}
+// Local decimetres along the clear part of two canopies without mapped
+// footways. These are collision probes, not additions to the street map.
+const corridors={
+  '-1379647532':[[6142,10234],[6166,10448],[6071,10672]],
+  '-1095282051':[[11592,5193],[11541,5267],[11663,5369]]
+}
 const {world,get,area}=district(),eye={}
 const app=Object.assign(Object.create(Stream.prototype),{
   world,view:{camera:{position:eye}},marina:{},traffic:{used:false},trains:{},
@@ -107,7 +113,7 @@ for(const [key,page] of Object.entries(identityPages)){
       assert.equal(Math.round(r[3]*.1/p.storey),q.levels,'Skyline levels '+id)
     }
     const far=q.span?packed(q,m):directSheet(sky,i,j,m)
-    const canopy=r[6]===11
+    const canopy=r[6]===11,depth=q.depth??.197
     const probes=[]
     if(canopy)for(const road of world.segments(m.x,m.z,156)){
       if(road.k!==12||road.flags&6)continue
@@ -126,34 +132,56 @@ for(const [key,page] of Object.entries(identityPages)){
         const foot=app.floor(u,v,y-home.alt)
         assert(!world.blocked(x,z,.02),'Obstructed footpath '+id)
         assert(!app.blocked(u,v,foot),'Blocked player '+id)
-        const clear=identityTop(site,x,z)-.242-(foot+home.alt)
-        assert(clear>2.17,'Low soffit '+id+' '+clear)
+        const clear=identityTop(site,x,z)-(q.depth??.242)-(foot+home.alt)
+        assert(clear>(q.depth?1.93:2.17),'Low soffit '+id+' '+clear)
         stats.clearance=Math.min(stats.clearance,clear)
         probes.push([x,z])
       }
     }
+    stats.walk+=probes.length
+    const line=corridors[id]
+    if(line)for(let n=1;n<line.length;n++){
+      const [a,c]=line[n-1],[u,v]=line[n]
+      const steps=Math.ceil(Math.hypot(a-u,c-v)/1.9)
+      for(let k=0;k<=steps;k++){
+        const x=s.x+.1*(a+(u-a)*k/steps),z=s.z+.1*(c+(v-c)*k/steps)
+        assert(within(r[1],x-s.x,z-s.z,.1),'Outside canopy '+id)
+        assert(!world.blocked(x,z,.02),'Blocked centre '+id)
+        const [X,Z]=toVilla(x,z),foot=app.floor(X,Z,world.terrain(x,z)-home.alt)
+        assert(!app.blocked(X,Z,foot),'Blocked passage '+id)
+        assert(identityTop(site,x,z)-.242-foot-home.alt>2.17)
+        probes.push([x,z])
+        stats.inferred++
+      }
+    }
     const pt=probes[probes.length>>1]
     if(canopy){
-      assert(pt,'Missing mapped walk '+id)
+      assert(pt,'Missing walk '+id)
       stats.canopies++
-      stats.walk+=probes.length
       const [x,z]=pt,y=identityTop(site,x,z)
       assert(Math.abs(cast(x,y+.45,z,-1,far)-y)<.021,'Missing far roof '+id)
-      assert(Math.abs(cast(x,y-.45,z,1,far)-(y-.197))<.021,'Missing far soffit '+id)
+      assert(Math.abs(cast(x,y-.45,z,1,far)-(y-depth))<.021,'Missing far soffit '+id)
     }
     for(const level of [0,1,2]){
       const batch=new District(world,m.x-.01,m.z-.01,.02,level,1)
       homes(batch)
       const packet=batch.finish()
       const ymax=Math.max(...packet.parts.map(({p})=>Math.max(...p.filter((v,k)=>k%3===1))))
-      const expected=q.level*.1
+      const expected=(q.crest??q.level)*.1
       if(!q.slope)assert(ymax>expected-.02&&ymax<expected+1.7,'Wrong street height '+id+' '+ymax)
       if(q.source[9])assert(packet.labels.every(t=>t[0]!==q.source[9]),'Stale lettering '+id)
       if(!canopy)continue
-      assert(!packet.solids.length&&!packet.labels.length&&!packet.gardenSteps?.length)
+      assert(!packet.labels.length&&!packet.gardenSteps?.length)
+      const posts=level<2&&site.posts?site.posts.reduce((s,[,n])=>s+n,0):0
+      assert.equal(packet.solids.length,posts)
+      if(!level)stats.posts+=posts
+      for(const [x,z] of packet.solids){
+        assert(within(r[1],x-s.x,z-s.z,.1),'Stray post '+id)
+        for(const [u,v] of probes)assert(Math.hypot(x-u,z-v)>.52,'Blocked post '+id)
+      }
       const [x,z]=pt,y=identityTop(site,x,z),X=x-batch.ox,Z=z-batch.oz
       assert(Math.abs(cast(X,y+.45,Z,-1,packet.parts)-y)<.002,'Missing roof '+id)
-      assert(Math.abs(cast(X,y-.45,Z,1,packet.parts)-(y-.197))<.002,'Missing soffit '+id)
+      assert(Math.abs(cast(X,y-.45,Z,1,packet.parts)-(y-depth))<.002,'Missing soffit '+id)
     }
     stats.sites++
   }

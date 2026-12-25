@@ -1196,7 +1196,7 @@ function walkAprons(region,m,e,pads,outer){
 // wall ring so the arcade remains fully paved even at a mitred corner.
 function arcadeAprons(walk,points,pads){
   if(!walk.path||walk.path.length!==2*points.length)return
-  for(let i=0;i<points.length;i++){
+  for(let i=walk.gallery?.first??0;i<points.length;i++){
     const j=(i+1)%points.length
     const [x,z]=points[i],[u,v]=points[j]
     const a=walk.path[i*2],b=walk.path[i*2+1],c=walk.path[j*2],d=walk.path[j*2+1]
@@ -1243,11 +1243,19 @@ function apronPlan(region,m){
     apronCache.set(m,item)
     return item
   }
-  const points=corners(m.r[1],m.s)
+  const points=walk.rim??corners(m.r[1],m.s)
   const pads=[]
   let longest
   const outer=edges(points)
   if(walk.lines)arcadeAprons(walk,points,pads)
+  // Where both edges of a canopy have been traced, stay within the
+  // observed paving instead of estimating the gap from the road centre.
+  if(walk.landings){
+    for(const points of walk.landings)pads.push({points})
+    const item={pads,stalls:[]}
+    apronCache.set(m,item)
+    return item
+  }
   const shop=!deck&&(mappedShop||!!walk.lines||region.zone(m.x,m.z)===1)
   const court=parkingFront(region,m,walk.lines||outer)
   if(court){

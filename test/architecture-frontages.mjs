@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {height,skyline,prior,raw} from './terrace-rays.mjs'
 import {district} from './district.mjs'
 import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
+import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {bandSurvey,applyBands} from '../src/auckland/architecture-band-plan.js'
 import {bandPages as detached,bandSpans as originalSpans} from '../src/auckland/architecture-frontage-data.js'
 import {bandPages as veranda,bandSpans as verandaSpans} from '../src/auckland/architecture-veranda-data.js'
@@ -23,7 +24,22 @@ const errors={old:[],walk:[],direct:[],packed:[],shared:[]}
 
 for(const [key,page] of Object.entries(bandPages)){
   const [i,j]=key.split('_').map(Number)
-  const city=outlook(raw('outlook',key)).city
+  const packet=raw('outlook',key)
+  const city=outlook(packet).city
+  for(const [first,count,,source,earlier] of bandSpans[key].slice(2)){
+    if(!earlier)continue
+    const start=16+14*packet.readUInt32LE(8)
+    const n=packet.readUInt32LE(start),size=packet.readUInt32LE(start+4)
+    const p=packet.subarray(start+8,start+8+n*16+size)
+    const old={first,end:first+count,r:earlier}
+    const active=row=>registeredBuildings(i,j,p,n,size,[row]).find(q=>q.first===first)
+    assert.deepEqual(active(old).r,source)
+    const changed=structuredClone(old)
+    changed.r[3]++
+    // Even an exact old byte span and ID cannot supersede a later edit.
+    for(const other of [changed,{...old,end:old.end+1},{...old,parts:[old.r]}])
+      assert.equal(active(other),other)
+  }
   const direct=blocks([[i,j,bandSpans[key].slice(2).map(span=>span[3])]])
   const priorRoofs=[],walk=[],archive=[],live=[]
   for(const p of page.plans){
@@ -54,7 +70,8 @@ for(const [key,page] of Object.entries(bandPages)){
         for(const q of [part.p,part.c,part.n,part.u])assert(q.every(Number.isFinite))
         assert(part.i.every(k=>k>=0&&k*3<part.p.length))
       }
-      const roofs=data.parts.filter(q=>q.id==='archIron')
+      const roofs=data.parts.filter(q=>q.id==='archIron'||q.id==='panTiles')
+      for(const cover of p.sections.cover??[])assert(roofs.some(q=>q.id===cover))
       assert(roofs.length)
       const pane=data.parts.find(q=>q.id==='housePane')
       assert(pane)
@@ -147,10 +164,10 @@ for(const [key,page] of Object.entries(bandPages)){
   }
 }
 assert.deepEqual(new Set(example.map(q=>q.id)),address)
-assert.equal(metrics.walls,11)
-assert.equal(metrics.windows,26)
-assert.equal(metrics.doors,7)
-assert.equal(metrics.estimatedDoors,7)
+assert.equal(metrics.walls,15)
+assert.equal(metrics.windows,28)
+assert.equal(metrics.doors,9)
+assert.equal(metrics.estimatedDoors,9)
 console.log('Detached houses',metrics)
 for(const [source,v] of Object.entries(errors))if(v.length){
   const hits=v.filter(Number.isFinite).sort((a,b)=>a-b),at=f=>hits[Math.floor(hits.length*f)]

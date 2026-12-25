@@ -83,18 +83,47 @@ Five further OSM ways have `building=roof`, `layer=1` and mapped paths below. Th
 
 | OSM way | 2024 DSM cells | P10, median and P90 elevation (m NZVD2016) | Estimated top (m) |
 |---|---:|---:|---:|
-| [1585467823](https://www.openstreetmap.org/way/1585467823) | 77 | 19.547, 20.649, 20.688 | 20.6 |
+| [1585467823](https://www.openstreetmap.org/way/1585467823) | 77 | 19.547, 20.649, 20.688 | 19.55 / 20.66 |
 | [1585467826](https://www.openstreetmap.org/way/1585467826) | 248 | 20.104, 20.177, 20.694 | 20.2 |
 | [1247940237](https://www.openstreetmap.org/way/1247940237) | 107 | 23.641, 24.313, 24.976 | 24.3 |
 | [437261897](https://www.openstreetmap.org/way/437261897) | 31 | 71.893, 71.963, 73.049 | 72.0 |
 | [434946798](https://www.openstreetmap.org/way/434946798) | 144 | 34.763, 34.943, 35.019 | 34.9 |
 
-A 43 cm inset reduces mixing with taller walls. Each median gives one representative elevation. The individual falls, supports, fittings and construction depth are uncertain. Local overlap with an adjacent building remains where the original plans meet. At ways 434946941 and 1247940244 the recorded centreline reaches the neighbouring wall. Walking tests use a parallel line 35 cm within the same 1.56 m wide path, leaving room for the player on either side.
+A 43 cm inset reduces mixing with taller walls. Each median gives a representative elevation. Two groups of cells on the first canopy resolve a step, also visible from the street. The individual falls, supports, fittings and construction depth are uncertain. Local overlap with an adjacent building remains where the original plans meet. At ways 434946941 and 1247940244 the recorded centreline reaches the neighbouring wall. Walking tests use a parallel line 35 cm within the same 1.56 m wide path, leaving room for the player on either side.
 
-At 89 Te Oneroa Way, the block behind the first canopy was absent from the walking and skyline meshes. [OSM way 944458570](https://www.openstreetmap.org/way/944458570) covers 529 m² and abuts the canopy for 52 m. Eight LINZ address points share the same street number. The original way identifies a building without a more specific use. The three floors, occupancy, facade, doorway positions and glazing are estimates. No business name has been assigned.
+At 89 Te Oneroa Way, the block behind the first canopy was absent from the walking and skyline meshes. [OSM way 944458570](https://www.openstreetmap.org/way/944458570) covers 529 m² and abuts the canopy for 52 m. Eight LINZ address points share the same street number. The original way identifies a building without a more specific use. [Two street photographs](retail-elevations.md) establish three floors, the brick finishes and opening pattern on three sides. The back, occupancy, shop doors and glazing details are estimates. No business name has been assigned.
 
-A 65 cm inset leaves 461 top and ground cells. The median ground is 15.71 m above NZVD2016. A two-ridge fit aligned with the long side uses 370 surface cells. It predicts the other 91 cells with 5.7 cm median absolute error and 18.7 cm at the 90th percentile. The central equipment area is unresolved. Roof colour comes from the median of the aerial image inside a 90 cm inset. There is no independent street photograph in this check.
+A 65 cm inset leaves 461 top and ground cells. The median ground is 15.71 m above NZVD2016. A two-ridge fit aligned with the long side uses 370 surface cells. It predicts the other 91 cells with 5.7 cm median absolute error and 18.7 cm at the 90th percentile. The central equipment area is unresolved. Roof colour comes from the median of the aerial image inside a 90 cm inset. The two street views are separate from this roof-height test.
 
 The original page inventory, canopy and skyline position stream are guarded separately. At the twenty-one interior probes, the number of near roofs, distant roofs and occupied ground locations each rises from zero to twenty-one. The four pages affected are `-1_-16`, `-1_-6`, `0_0` and `1_-1`. The added fitted roof offsets the conversion of one house roof to a level canopy.
 
 Run `node test/building-identities.mjs` and `node test/covered-fronts.mjs` for the integrated walk, skyline, duplicate-shade and sign checks. Use `python3 scripts/auckland/covered-fronts.py ways.gz ELEVATION` with the way extract above, Pillow and SciPy. The 2024 DEM and DSM folders must contain BA31_10000_0205, BA31_10000_0305 and BA32_10000_0401 TIFFs.
+
+## Covered paths at ground level
+
+The source for each solid house below is a mapped `building=roof` way on layer 1. Each retains its original ID, outline, ground datum, roof swatch and packed ownership. No LINZ address points fall inside. The minimum overlap with the original OSM way is 0.975 by intersection over union. The 2024 aerial image shows a continuous thin roof in each case. Surface samples are metre cells with centres at least 43 cm inside the outline. Elevations are NZVD2016.
+
+| Site and OSM way | Page | Cells | P10, median and P90 elevation (m) | Representation |
+|---|---|---:|---|---|
+| [Blockhouse Bay](https://www.openstreetmap.org/way/1379647532) | `-4_4` | 63 | 20.242, 20.313, 20.374 | Level canopy at 20.3 m along the two school buildings 1379647530 and 1379647531 |
+| [Wiri](https://www.openstreetmap.org/way/1095282051) | `9_13` | 104 | 34.221, 34.319, 34.402 | Level canopy at 34.3 m adjoining hotel 812725929 |
+| [Māngere](https://www.openstreetmap.org/way/1069510309) | `2_13` | 676 | 10.757, 11.611, 12.001 | Cambered airport walkway with two mapped crossings |
+
+At the airport the curved, sloping canopy turns toward the terminal. The previous straight gable projected across the first arm and flattened the second. Seven cross-sections anchored to the mapped edges use 542 surface samples. Each specifies the elevation at either end and the rise of a parabola between them. The roof faces are triangulated in twelve strips across the width. The model keeps edge elevations above 10.23 m because extrapolation across mixed cells near the elbow would obstruct the walk. The turning end remains less certain than the straight section. The former equipment record remains on the new surface.
+
+At 134 withheld centres the median and 90th percentile absolute differences between the old model and the 2024 DSM are 0.248 m and 0.686 m. For the new triangulated surface they are 0.065 m and 0.385 m. The grid is not independent street photography. Construction depth, visible finishes, post sizes, count and spacing remain estimates. No tenant or access right has been inferred. The first two site checks use interior probes only, without adding paths to the map.
+
+`node test/covered-walks.mjs` compares the original 145 airport vertices with the historical owner after isolating it from the surrounding airport scenery. It checks the complete plan area, standing clearance and through movement with the actual column collision index. `node test/building-identities.mjs` also checks the packed and street surfaces. Run `python3 scripts/auckland/walkway-roofs.py ways.gz ELEVATION` as above with BA31_10000_0505, BB32_10000_0101 and BB32_10000_0103 TIFFs in the DEM and DSM folders.
+
+### Low airport shelters on the eastern approach
+
+OSM roof ways [868208470](https://www.openstreetmap.org/way/868208470) and [868208473](https://www.openstreetmap.org/way/868208473) align with [846618648](https://www.openstreetmap.org/way/846618648) and [846618650](https://www.openstreetmap.org/way/846618650), both tagged as covered concrete footways. The decimetre archive and OSM rings overlap at 0.9816 and 0.9696 IoU. Maximum plan separation is 7.1 cm. The original registered forms are both one-storey houses, with upper returns from a nearby tree apparently giving the latter a 5.3 m peak above grade. A third shelter, 846618642, is excluded because of a later mapped service road.
+
+For these narrow shelters the inset is 23 cm. A robust fit measures the fall across each pair of long sides, including the change in direction at the elbow. The inferred low edge stays at least 2.05 m above the highest sampled terrain to leave headroom over the raised in-game footway. This limits the first fall more strongly than the unconstrained data suggest. The 68 mm skin, one-sided supports and knee braces are illustrative.
+
+| Way | Fit and withheld cells | Low and high edges (m NZVD2016) | Median absolute error on withheld cells (m), before → after | P90 after (m) |
+|---|---|---|---|---|
+| 868208470 | 48 and 11 | 7.77 and 7.90 | 0.084 → 0.056 | 0.073 |
+| 868208473 | 47 and 7 | 7.64 and 7.98 | 1.687 → 0.030 | 0.663 |
+
+These are small samples and the second includes tree cover. The inset, measurement and comparison replay in `walkway-roofs.py`. `node test/airport-shelters.mjs` checks the historical packed positions and traces the near mesh with its installed obstacles. All 777 centreline samples pass with at least 1.97 m of clearance. A further 13,028 walkable samples across the full plan retain 1.85 m or more, including beneath the low edge. This exceeds the viewer's standing eye height of 1.67 m. These figures describe the model only. These two roofs change from modelled to fitted on page `2_13`.

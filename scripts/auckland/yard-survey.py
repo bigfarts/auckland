@@ -303,16 +303,89 @@ def paired(data):
     assert (use & p.ground).sum() > 22
 
 
+def hips(data):
+    print('4100440')
+    rows = json.loads(Path(__file__).with_name('veranda-surveys.json').read_text())
+    row = next(q for q in rows if q['id'] == 4100440)
+    p = Sample(data, row['base'])
+    u, w = p.u, p.w
+    # Ground intensity separates the lawn from the driveway inside the
+    # verge and ahead of the garage, independently of the old road mask.
+    for start, stop, paved in [
+            (-8.88, -7.31, [(7.6, 12.91)]),
+            (-4.64, -1.06, [(5.58, 6.84), (8.18, 10.75)])]:
+        ground = p.ground & (w > start) & (w < stop)
+        lawn = p.intensity[ground & (u > 2.20) & (u < 4.61)]
+        assert len(lawn) > 29
+        for l, r in paved:
+            hard = p.intensity[ground & (u > l) & (u < r)]
+            print('  paving at', start, l, len(lawn), len(hard), 'medians',
+                  np.median(lawn), np.median(hard))
+            assert len(hard) > 24 and np.median(hard) < .64*np.median(lawn)
+    # Test the vertical part of the left bay below its pitched cap.
+    wall = ((p.category == 6) & (u > 1.01) & (u < 5.35) & (abs(w-.66) < .24)
+            & (p.height > .46) & (p.height < 4.95))
+    print('  front wall', wall.sum(), 'returns, median distance',
+          round(np.median(abs(w[wall]-.66)), 3))
+    assert wall.sum() > 14 and np.median(abs(w[wall]-.66)) < .1
+    # The flat canopy allows a route behind the enclosed wing.
+    (l, r, a, b), [(f, x, z)] = row['roofs'][-1]
+    covered = (u > l+.24) & (u < r-.23) & (w > 16.25) & (w < b-.12)
+    err = abs(p.y-row['datum']-(f+x*u+z*w))
+    upper = covered & (p.category == 6) & (p.height > 1.86)
+    print('  rear canopy', upper.sum(), 'returns, median residual',
+          round(np.median(err[upper]), 3), 'ground returns', p.ground[covered].sum())
+    assert upper.sum() > 72 and np.median(err[upper]) < .078 and p.ground[covered].sum() > 18
+
+    print('4100409')
+    row = next(q for q in rows if q['id'] == 4100409)
+    p = Sample(data, row['base'])
+    u, w = p.u, p.w
+    # Side walls and the perpendicular garage return establish the
+    # bearing independently of the old rectangular roof trace.
+    for x, start, stop, n, top in [(.40, 1.9, 8.51, 27, 4.92), (6.09, -.74, 1.76, 8, 4.92),
+                                   (11.08, .8, 13.88, 41, 4.92), (2.46, 9.31, 19.37, 25, 2.46)]:
+        use = ((p.category == 6) & (abs(u-x) < .32) & (w > start) & (w < stop)
+               & (p.height > .22) & (p.height < top))
+        delta = np.median(abs(u[use]-x))
+        print('  side return', x, use.sum(), 'median distance', round(delta, 3))
+        assert use.sum() >= n and delta < .112
+    # Keep both the garage apron and the turn toward the entrance open.
+    # Some of this paving was inside the earlier inferred footprint.
+    for l, r, a, b in [(1.2, 5.67, -.063, 1.58), (5.73, 8.3, -2.7, -1.14)]:
+        pad = (u > l) & (u < r) & (w > a) & (w < b)
+        hits = pad & (p.category == 6) & (p.height > .44) & (p.height < 3.6)
+        print('  former footprint', l, p.ground[pad].sum(), 'ground and', hits.sum(), 'low building returns')
+        assert p.ground[pad].sum() > 16 and hits.sum() < 3
+    lawn = (w > -7.86) & (w < -6.93) & (u > 6.99) & (u < 11.58)
+    strip = (w > -5.02) & (w < -.73) & (u > 1.56) & (u < 5.32)
+    verge = p.intensity[lawn & p.ground]
+    court = p.intensity[strip & p.ground]
+    print('  verge and court', len(verge), len(court), 'medians', np.median(verge), np.median(court))
+    assert len(verge) > 18 and len(court) > 81 and np.median(court) < .78*np.median(verge)
+    # Crown bands can overlap boundary fences. Restrict the height check
+    # to returns classified as vegetation, excluding the public tree.
+    for l, r, a, b in [(-.95, 1, -4.48, -1.21), (11.23, 13.76, -4.97, -.55)]:
+        hits = ((p.category >= 3) & (p.category <= 5) &
+                (u > l) & (u < r) & (w > a) & (w < b))
+        crest = np.quantile(p.height[hits], .9)
+        print('  shrubs', l, hits.sum(), '90th percentile height', round(crest, 2))
+        assert hits.sum() >= 28 and 1.92 < crest < 2.85
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('las', type=Path, nargs='+')
     group = parser.add_mutually_exclusive_group()
+    group.add_argument('--hips', action='store_true', help='Use Flat Bush tile BB32_0632')
     group.add_argument('--paired', action='store_true', help='Use Flat Bush tiles BB32_0630 and BB32_0631')
     group.add_argument('--selwyn', action='store_true', help='Use Howick tiles BA32_4335 and BA32_4336')
     group.add_argument('--hedges', type=Path, help='Read JSON from node test/street-hedges.mjs --controls')
     args = parser.parse_args()
     if args.hedges:
         return hedges(args.hedges, args.las)
+    if args.hips:
+        return hips(read(args.las, (14886, 14963, 13316, 13443)))
     if len(args.las) != 2:
         parser.error('Two LiDAR tiles are required for this survey')
     if args.paired:

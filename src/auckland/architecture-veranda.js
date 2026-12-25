@@ -223,6 +223,11 @@ export function gableJoin(b,p,section,roof,base,elevation){
     const y=U[1]-base,v=V[1]-base,a=L[1]-base,c=R[1]-base
     const bottom=Math.min(y,v)
     const row=section.dormers.find(q=>q[0]===index)
+    // A low garage can have a different finish from the upper room.
+    // Carry the registered board and its course through every roof cut.
+    const board=row?.[7]
+    const face=board?{...p,material:'siding',brick:false,body:board[0],
+      wallCourse:board[1]*.001,aluminium:!section.timber}:p
     const top=u=>a+(c-a)*u/w,cut=[]
     const yaw=Math.atan2(U[2]-V[2],V[0]-U[0])
     b.at(U[0],base,U[2],yaw,()=>{
@@ -230,9 +235,9 @@ export function gableJoin(b,p,section,roof,base,elevation){
         const [,l,r,low,h,x,rail]=row
         const q={l:l-t,r:r-t,a:low,c:h,d:h,bar:x-t,rail,overRoof:true}
         if(q.l<w&&q.r>0)cut.push(q)
-        if(q.bar>=0&&q.bar<w)bandLight(b,p,q)
+        if(q.bar>=0&&q.bar<w)bandLight(b,face,q)
       }
-      elevation(b,p,0,w,bottom,top,[],cut)
+      elevation(b,face,0,w,bottom,top,[],cut)
     })
   })
   const {stack,mast,base:[x,z,c,s]}=section

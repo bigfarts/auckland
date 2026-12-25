@@ -6,6 +6,7 @@ import {plazaPlans,plazaUses} from './architecture-plaza-data.js'
 import {estatePlans} from './architecture-estate-data.js'
 import {infieldPlans,infieldContext} from './architecture-infield-data.js'
 import {vicinityStamp} from './architecture-passage-stamp.js'
+import {openVictoria} from './architecture-victoria.js'
 import {fieldPlans} from './architecture-field-data.js'
 import {streetPlans} from './architecture-street-openings.js'
 import {pavingPlans} from './architecture-paving-data.js'
@@ -41,6 +42,7 @@ export function openGround(i,j,objects){
 export function openFields(i,j,objects){
   const key=i+'_'+j
   open(objects,fieldPlans[key])
+  if(i===1&&j===-1)openVictoria(objects)
   // Old address points can outlive an entire row. Require every plan
   // and the exact surrounding addresses, walls and routes as one group.
   // Keep the addresses for lookup and abandon a changed group intact.

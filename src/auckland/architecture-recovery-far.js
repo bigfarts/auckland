@@ -5,7 +5,7 @@
 // from the original decimetre wall coordinates, which round-trip through
 // the packed 1/32 m grid. The same Envelope builder supplies the update.
 // No city archive request, repack or scene-wide vertex lookup is needed.
-import {steppedRows,bindStep} from './architecture-stepped-plan.js'
+import {storeyRows,bindStep} from './architecture-stepped-plan.js'
 import {sites} from './architecture-recovery-sites.js'
 import {recovered} from './architecture-recovery-data.js'
 import {setbackRows,bindSetback} from './architecture-setback-plan.js'
@@ -34,7 +34,7 @@ function anchors(source){
   return records
 }
 
-export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j),stepped=tierRows(i,j),upper=setbackRows(i,j),mono=monoRoofs(i,j),split=steppedRows(i,j)){
+export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j),stepped=tierRows(i,j),upper=setbackRows(i,j),mono=monoRoofs(i,j),split=storeyRows(i,j)){
   const page=sites[i+'_'+j]
   const fitted=returns(i,j)
   if(!page&&!fitted&&!stepped&&!upper&&!hips&&!primary&&!mono&&!split)return

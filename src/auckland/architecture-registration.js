@@ -17,6 +17,7 @@ import {groundRanges} from './architecture-ground-data.js'
 import {plazaRanges} from './architecture-plaza-data.js'
 import {estateRanges} from './architecture-estate-data.js'
 import {infieldRanges} from './architecture-infield-data.js'
+import {victoriaRanges} from './architecture-victoria.js'
 import {fieldRanges} from './architecture-field-data.js'
 import {terraceRanges} from './architecture-compact-terraces.js'
 import {streetRanges} from './architecture-street-openings.js'
@@ -65,7 +66,8 @@ export function registeredBuildings(i,j,p,n,size,prior){
   const plazas=applyRanges(plazaRanges[i+'_'+j],i,j,p,n,size,ground,true)
   const estates=applyRanges(estateRanges[i+'_'+j],i,j,p,n,size,plazas,true)
   const openings=applyRanges(streetRanges[i+'_'+j],i,j,p,n,size,estates,true)
-  const fields=applyRanges(fieldRanges[i+'_'+j],i,j,p,n,size,openings,true)
+  const victoria=applyRanges(victoriaRanges[i+'_'+j],i,j,p,n,size,openings,true)
+  const fields=applyRanges(fieldRanges[i+'_'+j],i,j,p,n,size,victoria,true)
   // Keep a changed group of infield spans intact, just as on the walk.
   const group=infieldRanges[i+'_'+j]
   const edited=applyRanges(group,i,j,p,n,size,fields,true)
@@ -93,7 +95,12 @@ function applyRanges(page,i,j,p,n,size,prior,preserve=false){
     if(first<0||!count||end>n||shapeHash(p,n,first,count)!==digest)continue
     const active=rows||prior
     const old=active?.find(q=>q.first<end&&q.end>first)
-    if(old&&(preserve||old.first!==first||old.end!==end||source&&old.r?.[0]!==source[0]))continue
+    // A measured wing may replace an earlier coarse roof correction.
+    // Require that exact single volume in addition to the byte range,
+    // shape checksum and source ID. Keep all unrelated spans reserved.
+    const envelope=page[k][4]&&page===bandSpans[i+'_'+j]&&page[k][4]
+    if(envelope&&(!old||old.parts||JSON.stringify(old.r)!==JSON.stringify(envelope)))continue
+    if(old&&(preserve&&!envelope||old.first!==first||old.end!==end||source&&old.r?.[0]!==source[0]))continue
     rows??=prior?.slice()||[]
     // A prior roof correction on exactly this span is superseded by
     // the current source record. A removed shape contributes no faces.

@@ -211,6 +211,41 @@ from the low vertical returns to the two front and two side planes are
 5–11 cm. On the rear canopy 449 building returns have a median height
 residual of 1.3 cm, with 58 ground returns under the same footprint.
 
+At [4100440](veranda-surveys.md), the 15 cm overview of the 2024–25
+aerial tile BB32_1000_0632 shows seven pale transverse slabs at about
+69 cm intervals. Their centres follow station 6.19 m on the approach
+to the central recess. The 49 cm slab depth, 1.75 m width and intervening
+gravel are approximations. Continuous concrete to the right follows the
+garage, with a single broad crossing. The front of the lawn appears open.
+[Frames 23–25](https://kartaview.org/details/3587601/23) show the garage
+and projecting brick wing in October 2020.
+
+The BB32_0632 laser tile gives median return intensity on the crossing
+about half that of the adjacent lawn. At the path and court it drops
+to 43% and 37% of the adjoining lawn. These ratios support distinct
+surfaces. They do not identify the finish. The crossing joins the
+viewer kerb at about W −9.7 m, roughly 0.7 m outside the apparent
+aerial edge. The pavement centre differs by about 0.1 m. Of the returns
+near the brick front, 22 have median distance 5.2 cm to the wall.
+The rear canopy has 134 returns with median height difference 4.5 cm
+and 39 ground returns beneath it.
+
+At [4100409](veranda-surveys.md), garage and entrance paths turn
+across one court on road 225879049. A single crossing reaches the
+kerb. On tile BB32_0632, the approach and turning area retain 31
+and 22 ground returns inside the old footprint and no building
+returns from 0.44 to 3.6 m above grade. Median return intensity is
+1784 on the court and 2754 on the verge. Four vertical strips have
+median distances 3.4–8.8 cm from the revised wall planes.
+
+The aerial overview BB32_1000_0632 and [frames 23–24](https://kartaview.org/details/3587601/24)
+show pale yellow-green groups beside the drive. The left and right
+strips have 57 and 101 vegetation returns with 90th percentile heights
+2.17 and 2.35 m. The seven shrub stations describe sections of those
+crowns. Plant count, species and hue are estimates. Leave space at
+the neighbouring property boundary and retain the public verge tree.
+The entrance and side glazing are inferred above the parked vehicle.
+
 ## Replay
 
 Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
@@ -223,9 +258,11 @@ node test/yard-survey.mjs
 node test/yard-howick.mjs
 node test/architecture-flat-bush.mjs
 python3 scripts/auckland/yard-survey.py --paired "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz"
+python3 scripts/auckland/yard-survey.py --hips "$LAS/BB32_0632.laz"
 node test/yard-gates.mjs
 node test/display-court.mjs
 node test/vegetation-palms.mjs
+node test/vegetation-photo-beds.mjs
 node test/street-portals.mjs
 node test/street-hedges.mjs
 node test/street-hedges.mjs --controls > /tmp/auckland-hedges.json

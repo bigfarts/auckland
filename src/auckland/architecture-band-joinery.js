@@ -58,7 +58,8 @@ export function bandLight(b,p,q){
   const from=b.batches.get('housePane')?.u.length||0
   if(b.level===2){
     b.face('housePane',0x4b5859,[l,a,.012],[r,a,.012],[r,d,.012],[l,c,.012],[0,0,1,0,1,1,0,1])
-    for(const t of bars)rectangle(b,t-.034,t+.034,a,(c+d)*.5,.024,p.frame)
+    const half=q.postHalf??.034
+    for(const t of bars)rectangle(b,t-half,t+half,a,(c+d)*.5,.024,p.frame)
     if(q.rail!=null){
       const cuts=[l,...bars,r]
       if(q.railPanes)for(const k of q.railPanes)

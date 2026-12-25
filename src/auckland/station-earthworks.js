@@ -134,6 +134,18 @@ function druryPaving(g,b,path){
 // near-grade concrete slab must remain sealed, but a ramp crossing
 // high above a bank must still allow turf and paths underneath.
 export function stationBed(g,b,path){
+  if(Math.abs(b.cx-1243)<b.size*.5+33&&Math.abs(b.cz+868)<b.size*.5+24){
+    // Stone apron above the Victoria Street walk. Align the corner,
+    // east footway and carpark boundary before painting the cycleway.
+    const [s]=stations.get('Te Waihorotiu')
+    g.beginPath()
+    g.moveTo(...groundPoint(s,-107.54,-6.49))
+    for(const [x,z] of [[-111.32,-7.16],[-111.36,-12.91],[-110.24,-15.16],
+      [-109.94,-54.29],[-98.86,-54.29],[-98.71,-16.7],[-97.54,-14.71],
+      [-90.89,-12.19],[-90.89,-7.31],[-98.16,-7.14]])g.lineTo(...groundPoint(s,x,z))
+    g.closePath()
+    g.fillStyle=path;g.fill()
+  }
   if(Math.abs(b.cx-17431)<b.size*.5+84&&Math.abs(b.cz-27884)<b.size*.5+47)druryPaving(g,b,path)
   const spans=beds.get(Math.floor(b.cx/120)*65536+Math.floor(b.cz/120))
   if(!spans)return

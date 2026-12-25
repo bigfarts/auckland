@@ -10,6 +10,8 @@ import {corners,edges,fascia,houseWall,housePeak,edgeLevel,eaveCorners} from './
 import {setbackRecord} from './architecture-setback-plan.js'
 import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
 import {measuredRow} from './architecture-row-pitch.js'
+import {glazedWalk} from './architecture-glazed-plan.js'
+import {glazedCourt} from './architecture-glazed-court.js'
 import {drawFold} from './architecture-folds.js'
 import {bandSurvey,surveyedProjection} from './architecture-band-plan.js'
 import {bandRoof,closeBands} from './architecture-band-roof.js'
@@ -305,12 +307,14 @@ function building(b,s,r){
     eaveCorners(lines)
     cover=lines.map(e=>[e.x+e.left[0]*rim,e.z+e.left[1]*rim])
   }
-  const height=folded?drawFold(b,m,outline,lines,folded,tint):
+  const court=folded&&glazedWalk(m)
+  const height=folded?drawFold(b,m,court?.ring??outline,court?.lines??lines,folded,tint):
     bands?bandRoof(b,bands,s,outline,lines,tint):cap?setbackRoof(b,cap,outline,lines,base,shape,tint):
     tiers?tierRoof(b,tiers,outline,base,shape,tint):
     hallRoof(b,m,cover,voids,lines,base+wall,summit,museum?0:shape,museum?0x777778:tint,0,outline)
   finishNativeRoof(id,firstRoof,b.vertices,b.colour,b.uv)
   b.mode=solid
+  if(court)return glazedCourt(b,m,court,height)
   if(holes.length)courtRoofs(b,m)
   if(bands)closeBands(b,height,p.body)
   if(tiers)closeTier(b,height,base,p)
@@ -320,10 +324,11 @@ function building(b,s,r){
     if(museum&&memorialWing(b,e))continue
     const surface=e.tier??height
     const eave=domestic?edgeLevel(e,surface)-base:surface.wallAt?surface.wallAt(e)-base:wall
-    const rows=domestic&&(bands||tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
+    const grade=bands?.sections?.grade?.[surface.index]
+    const rows=grade!=null?n:domestic&&(bands||tiers||eave>wallDm*.1+1.37)?Math.max(1,Math.round(eave/3.098)):floors
     if(e.suspended!=null)b.wall(e,base,e.suspended,eave,p,p.podium,
       Math.max(1,Math.round((eave-e.suspended)/3.098)),e.suspended)
-    else b.wall(e,base,0,eave,p,p.podium,rows,under==null?-6.86:.039)
+    else b.wall(e,base,grade??0,eave,p,p.podium,rows,under==null?-6.86:.039)
     if(surface.style)fascia(b,e,base+eave,surface,p.body,p.trim,false)
   }
   if(cap)for(const e of height.setback.walls){

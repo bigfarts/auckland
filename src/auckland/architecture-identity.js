@@ -6,13 +6,26 @@ import {structureStamp} from './architecture-plan-stamp.js'
 import {inventory} from './architecture-renewed.js'
 import {canopyCRC} from './canopy-changes.js'
 import {within} from './world-math.js'
+import {coveredWalk} from './architecture-covered-walk.js'
+import {coverSteps} from './architecture-retail-dimensions.js'
+import {corners} from './architecture-rings.js'
+
+function steppedDeck(id,path,stamp,i,j){
+  const q=coverSteps[id]
+  if(!q||q.stamp!==stamp)return
+  const ring=corners(path,{x:i*1200,z:j*1200})
+  const [x,z]=ring[q.edge],[u,v]=ring[(q.edge+1)%ring.length]
+  const w=Math.hypot(u-x,v-z),nx=(z-v)/w,nz=(u-x)/w
+  if(!(q.along>0&&q.along<w))return
+  return {...q,nx,nz,distance:(a,c)=>(a-x)*nz-(c-z)*nx-q.along}
+}
 
 const buildings=new Map(),fronts=new Map(),hosts=new Map()
 for(const [key,page] of Object.entries(identityPages)){
   const [i,j]=key.split('_').map(Number)
   for(const site of page.sites){
     const [id,path,low,,,tone]=site.source,h=site.level-low
-    const row=[id,path,low,h,h,tone,site.kind,site.levels||1,0,site.title||'']
+    const row=[id,path,low,h,site.crest?site.crest-low:h,tone,site.kind,site.levels||1,0,site.title||'']
     if(site.source[13]?.length)row.push([],[],null,site.source[13])
     let x=0,z=0
     if(site.slope){
@@ -20,7 +33,8 @@ for(const [key,page] of Object.entries(identityPages)){
       x=i*1200+(Math.min(...X)+Math.max(...X))*.05
       z=j*1200+(Math.min(...Z)+Math.max(...Z))*.05
     }
-    buildings.set(id,{...site,row,x,z})
+    const vault=site.vault&&coveredWalk(path,i*1200,j*1200,site.vault)
+    buildings.set(id,{...site,row,x,z,vault,step:steppedDeck(id,path,site.stamp,i,j)})
     if(site.adjacent)fronts.set(site.adjacent[0],site)
     if(site.addition)hosts.set(site.addition[0],site)
   }
@@ -28,12 +42,14 @@ for(const [key,page] of Object.entries(identityPages)){
 
 export function identitySite(r){
   const s=buildings.get(r[0])
-  if(s&&r[6]===s.kind&&r[3]===s.row[3]&&r[4]===r[3]&&r[7]===s.row[7]&&
+  if(s&&r[6]===s.kind&&r[3]===s.row[3]&&r[4]===s.row[4]&&r[7]===s.row[7]&&
      !r[8]&&!r[10]?.length&&!r[12]?.length&&!r[14]?.length&&structureStamp(r)===s.stamp&&
      (!r[13]?.length||JSON.stringify(r[13])===JSON.stringify(s.row[13])))return s
 }
 
 export function identityTop(s,x,z){
+  if(s.step)return s.step.distance(x,z)<0?s.step.lower:s.step.upper
+  if(s.vault)return s.vault.height(x,z)??s.level*.1
   return s.level*.1+(s.slope?(x-s.x)*s.slope[0]+(z-s.z)*s.slope[1]:0)
 }
 

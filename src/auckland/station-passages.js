@@ -120,7 +120,8 @@ function curvedSegment(b,q,l,r){
 function landingTiles(b,l,r,a,v,y,q){
   const dir=q?Math.sign(q.to[1]-q.from[1]):0
   const uv=(x,z)=>dir?[q.from[0]-z*dir,24.52+q.from[1]+x*dir]:[x,24.52+z]
-  b.face('stationDeck',tile,[l,y,a],[l,y,v],[r,y,v],[r,y,a],
+  const h=q?y+(r-l)*q.rise/q.span:y
+  b.face('stationDeck',tile,[l,y,a],[l,y,v],[r,h,v],[r,h,a],
     [...uv(l,a),...uv(l,v),...uv(r,v),...uv(r,a)])
 }
 
@@ -158,7 +159,8 @@ function accessSegment(b,q,l,r){
       b.box(a-.199,y+.54,d*(half-.058),.023,.138,.107,0x259e64,'stationLight')
     }
   }else if(q.balconyExit){
-    landingTiles(b,Math.max(a,q.overlap),c,-half,half,y+.005,q)
+    const start=Math.max(a,q.overlap)
+    landingTiles(b,start,c,-half,half,y+.005+(start-a)*slope,q)
   }else{
     const uv=[a/2.4,0,a/2.4,w/2.4,c/2.4,w/2.4,c/2.4,0]
     const blue=q.s.name==='Glen Innes'&&q.subway

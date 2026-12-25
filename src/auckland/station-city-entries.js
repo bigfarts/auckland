@@ -1,3 +1,4 @@
+import {victoriaEntrance} from './station-victoria.js'
 import {stations,groundPoint} from './station-index.js'
 import {entranceSign,exitSign,ticketGates,beacon} from './station-entrance-details.js'
 import {guard} from './station-passages.js'
@@ -108,7 +109,7 @@ function wellesley(b){
   })
 }
 function albert(b){
-  // Recessed Albert Street doors and the shallow Victoria Street stair
+  // Recessed Albert Street doors and the Victoria Street ramp
   // have different grades despite sharing the same underground landing.
   if(owned(b,te,-106.2,31.54)){
     b.at(-106.157,26.475,32.504,-Math.PI/2,()=>{
@@ -127,16 +128,7 @@ function albert(b){
       b.box(0,1.072,2.779,29.859,.146,.212,0x997251)
     })
   }
-  if(owned(b,te,-106.38,-16.51)){
-    for(const d of [-1,1]){
-      const u=-106.337+2.196*d
-      b.box(u,19.36,-14.854,.366,.643,7.605,grey,'pierFace')
-      b.box(u,19.728,-14.806,.418,.126,7.729,silver,'metal')
-      b.line(u,19.93,-18.527,u,19.93,-11.063,.068,.072,silver,'metal')
-    }
-    b.box(-106.348,19.148,-10.984,4.731,1.325,.331,grey,'pierFace')
-    beacon(b,-103.542,19.113,-18.247,Math.PI)
-  }
+  if(owned(b,te,-106.62,-33.2))victoriaEntrance(b,te)
 }
 
 // The two street pavilions are rotated independently of the running

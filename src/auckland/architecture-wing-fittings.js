@@ -2,13 +2,67 @@
 // frame as the registered windows. Coordinates for partial panels remain
 // in metres above the building datum.
 import {shade} from '../mesh.js'
+import {roomCoordinates} from './architecture-rooms.js'
 import {knots} from './architecture-wing-math.js'
 import {rectangle,reveal,leaf} from './architecture-band-joinery.js'
 
+// Fixed glass beside a door has one common jamb and head. Keep it
+// independent of inferred casements, hinges and transoms on windows.
+function sidelight(b,p,l,r,a,h,t,z){
+  const x=(l+r)*.5,w=r-l
+  rectangle(b,l,r,a,t,z-.016,0x222526)
+  rectangle(b,l+.022,r-.022,a+.018,h,z+.014,p.frame)
+  const u=l+.036,v=r-.036,y=t-.042
+  const from=b.batches.get('housePane')?.u.length||0
+  b.face('housePane',0x445155,[u,h,z],[v,h,z],[v,y,z],[u,y,z],[0,0,1,0,1,1,0,1])
+  roomCoordinates(b,from,p,{x,y:(h+y)*.5,obscure:true})
+  if(b.level===2)return
+  for(const at of [l+.019,r-.019])b.box(at,(a+t)*.5,z+.021,.032,t-a,.066,p.frame,'paint')
+  for(const at of [h-.013,t-.023])b.box(x,at,z+.018,w-.039,.036,.079,p.frame,'paint')
+  if(!b.level)for(const at of [u,v])b.box(at,(h+y)*.5,z+.008,.011,y-h,.019,0x252629)
+}
+
+// Estimated details of a solid leaf set into deep masonry. Leave the
+// measured opening, external threshold and approach in the wall plane.
+export function dressedEntry(b,p,door,depth,cut,low){
+  const [l,r,a,h,t,body]=door,x=(cut.l+cut.r)/2,w=cut.r-cut.l,z=-depth
+  reveal(b,p,cut.l,cut.r,a,t,t,z-.017)
+  leaf(b,p,door,z)
+  if(low!=null){
+    if(cut.l<l)sidelight(b,p,cut.l,l,a,low,t,z)
+    else sidelight(b,p,r,cut.r,a,low,t,z)
+  }
+  if(b.level===2)return
+  const frame=shade(p.trim,.915)
+  // Jamb liners stop just ahead of the weather seal. The outer
+  // architrave covers the rough opening without narrowing the leaf.
+  for(const side of [-1,1]){
+    const u=x+side*w*.5
+    b.box(u+side*.036,(a+t)*.5,.016,.079,t-a,.05,frame,'paint')
+    b.box(u+side*.012,(a+t)*.5,z*.5+.028,.043,t-a,depth-.025,shade(frame,.81),'paint')
+  }
+  b.box(x,t+.04,.019,w+.152,.081,.051,frame,'paint')
+  b.box(x,t+.083,.043,w+.201,.025,.11,shade(frame,.82),'metal')
+  b.box(x,a-.015,z*.5+.036,w+.064,.056,depth+.109,0x85847c,'metal')
+  // Keep the interrupted shadow of each panel on the inside of
+  // the stiles. No guessed glazing or added interior emitter.
+  for(let k=1;k<5;k++){
+    const v=a+(h-a)*k/5
+    rectangle(b,l+.03,r-.03,v-.007,v+.004,z+.016,shade(body,.47))
+    if(!b.level)rectangle(b,l+.03,r-.03,v-.011,v-.007,z+.017,shade(body,1.17))
+  }
+  if(!b.level){
+    b.box(x,t+.063,.093,w+.187,.025,.011,0x969893,'metal')
+    for(let i=0;i<3;i++)b.box(x,a+.014,.014+.023*i,w-.022,.006,.009,0x666765,'metal')
+    for(const y of [a+.22,a+.81,h-.24])b.box(l+.024,y,z+.035,.009,.083,.017,0xa29f96,'metal')
+  }
+}
+
 export function wingFittings(b,p,o,x,w,cuts,top,grade){
   if(o.clad){
-    const [body,material]=o.clad
-    Object.assign(p,{body,material,brick:false,lower:null})
+    const [body,material,mm]=o.clad
+    Object.assign(p,{body,material,brick:material==='archBrick',lower:null})
+    if(mm)p.wallCourse=mm*.001
   }
   if(o.plinth){
     // Carry the block foundation continuously under the lower brick.
@@ -27,6 +81,12 @@ export function wingFittings(b,p,o,x,w,cuts,top,grade){
     b.box(x+at,h,.132,width-.038,height-.034,.078,0xecebdc)
     if(!b.level)for(let t=-2;t<=2;t++)
       b.box(x+at,h+t*height*.13,.174,width-.045,.006,.009,0xb0afa1)
+  }
+  if(!b.level&&o.button){
+    const [at,h]=o.button
+    b.box(x+at,h,.02,.096,.139,.049,0x807f77,'metal')
+    b.box(x+at,h,.047,.082,.118,.014,0xd9d6c8)
+    b.pipe([x+at,h,.052],[x+at,h,.065],.021,0x625f56,'metal',.021,10)
   }
   if(o.panel){
     const [l,r,a,c,tone,seam]=o.panel
@@ -56,10 +116,11 @@ export function wingFittings(b,p,o,x,w,cuts,top,grade){
       b.box(mid,c+.057,.027,r-l+.217,.117,.098,p.trim)
       b.box(mid,c+.12,.051,r-l+.281,.032,.104,shade(p.trim,.73))
       b.box(mid,a+.022,-.139,r-l,.043,.038,0x282724)
-      const count=b.level?4:16
+      const count=o.sections??(b.level?4:16)
       for(let k=1;k<count;k++){
         const y=a+high*k/count
-        b.box(mid,y,-.15,r-l-.011,k%4?.012:.026,.02,shade(body,k%4?.79:.49))
+        const joint=o.sections||!(k%4)
+        b.box(mid,y,-.15,r-l-.011,joint?.026:.012,.02,shade(body,joint?.49:.79))
         if(!b.level)b.box(mid,y-.012,-.147,r-l-.023,.006,.018,shade(body,1.26))
       }
       if(!b.level&&!o.lamp){

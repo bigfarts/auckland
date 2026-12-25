@@ -97,13 +97,16 @@ function seams(faces,emit){
 
 export function facets(roofs,emit,returns){
   const faces=[]
-  for(const [i,[[l,r,a,d],planes]] of roofs.entries()){
-    const ring=[[l,a],[r,a],[r,d],[l,d]]
+  for(const [i,[box,planes,outline]] of roofs.entries()){
+    const [l,r,a,d]=box??[]
+    const ring=outline??[[l,a],[r,a],[r,d],[l,d]]
     for(const f of planes){
       let P=ring
       for(const g of planes)if(f!==g&&P.length)P=clip(P,q=>plane(g,...q)-plane(f,...q))
       if(P.length<3)continue
-      for(const poly of visible(P,i,f,roofs,returns))faces.push([poly,f,i])
+      // Party-line sections partition the building without overlapping.
+      if(outline)faces.push([P,f,i])
+      else for(const poly of visible(P,i,f,roofs,returns))faces.push([poly,f,i])
     }
   }
   seams(faces,emit)

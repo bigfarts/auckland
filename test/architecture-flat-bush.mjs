@@ -13,6 +13,7 @@ import {accessPaths,frontagePlan} from '../src/auckland/streetscape-access.js'
 import {surveyedYard} from '../src/auckland/streetscape-yard-survey.js'
 import {boundaries,boundaryRuns} from '../src/auckland/streetscape-fronts.js'
 import {survey} from '../src/auckland/streetscape-survey.js'
+import {accessFinish} from '../src/auckland/access-surface.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {kerbOutline} from '../src/auckland/streetscape-curbs.js'
 import {roadLayers} from '../src/auckland/paving.js'
@@ -84,20 +85,13 @@ function checkPalm(level){
   assert(Math.abs(peak-5.64)<.165)
 }
 
-const stats={levels:0,walked:0,rise:0}
-for(const level of [0,1,2]){
-  checkPalm(level)
-  const b=new District(world,m.x-.02,m.z-.02,.04,level,1)
-  const f=frontage(b,m)
-  assert(!f.garage&&!f.wing&&f.units.length===1)
-  const [u,w]=local(f.door.x,f.door.z)
-  assert(Math.abs(u-7.63)<.07&&Math.abs(w-.56)<.08)
+function measure(b,local,base){
   const panels=[],cover=[]
   const face=b.face.bind(b)
   b.face=(kind,col,...args)=>{
     const points=args.slice(0,4).filter(Boolean).map(([a,y,h])=>{
       const v=b.worldPoint(a,y,h)
-      return [...local(v.x,v.z),v.y-34.9]
+      return [...local(v.x,v.z),v.y-base]
     })
     if(kind==='archIron')cover.push(points)
     const [us,ws,ys]=[0,1,2].map(i=>points.map(p=>p[i]))
@@ -107,6 +101,18 @@ for(const level of [0,1,2]){
   }
   homes(b)
   const data=b.finish()
+  return {panels,cover,data}
+}
+
+const stats={levels:0,walked:0,rise:0}
+for(const level of [0,1,2]){
+  checkPalm(level)
+  const b=new District(world,m.x-.02,m.z-.02,.04,level,1)
+  const f=frontage(b,m)
+  assert(!f.garage&&!f.wing&&f.units.length===1)
+  const [u,w]=local(f.door.x,f.door.z)
+  assert(Math.abs(u-7.63)<.07&&Math.abs(w-.56)<.08)
+  const {panels,cover,data}=measure(b,local,34.9)
   // One three-light casement has a continuous pale blind. Verify the
   // hem from the final glass vertices at all three walking distances.
   const pane=data.parts.find(p=>p.id==='housePane')
@@ -156,16 +162,20 @@ for(const level of [0,1,2]){
   assert(!faceAt('plaster',9.19,6.12,-.41))
   stats.levels++
   if(level)continue
-  boundaries(yard,survey(yard,32))
-  const boundary=yard.finish()
-  app.gardenSteps.rebuild([data,boundary])
-  const objects=[...data.solids,...boundary.solids].map(([x,z,w,d,a])=>({x,z,w,d,s:Math.sin(a),c:Math.cos(a)}))
-  for(const u of [7.08,9.54])assert(objects.some(p=>Math.hypot(...local(p.x,p.z).map((v,i)=>v-[u,-.55][i]))<.03))
   const routes=[]
   for(const d of [-.24,0,.24]){
     routes.push([[7.603+d,.245],[8.06+d,-.47],[8.06+d,-1.14],[5.87+d,-3.57],[5.68+d,-6.74]])
     routes.push([[3.91+6*d,.204],[4.18+6*d,-4.62],[4.52+6*d,-10.75]])
   }
+  const objects=walk(yard,data,location,routes)
+  for(const u of [7.08,9.54])assert(objects.some(p=>Math.hypot(...local(p.x,p.z).map((v,i)=>v-[u,-.55][i]))<.03))
+}
+
+function walk(yard,data,location,routes){
+  boundaries(yard,survey(yard,32))
+  const boundary=yard.finish()
+  app.gardenSteps.rebuild([data,boundary])
+  const objects=[...data.solids,...boundary.solids].map(([x,z,w,d,a])=>({x,z,w,d,s:Math.sin(a),c:Math.cos(a)}))
   for(const route of routes)for(const path of [route,route.slice().reverse()]){
     let prior=null
     for(let k=1;k<path.length;k++){
@@ -186,6 +196,155 @@ for(const level of [0,1,2]){
       }
     }
   }
+  return objects
 }
+
 console.log('Measured paired wings',stats)
 assert(stats.walked>2200&&stats.rise<.204)
+
+// A recessed shutter and the white room above it have distinct wall
+// lines. One return belongs to a separate pitched garage roof.
+{
+  const {id,stamp,sections:{base:[x,z,c,s]}}=bandPages['12_11'].plans.find(p=>p.id===4100440)
+  const point=(u,w)=>[x+c*u+s*w,z+s*u-c*w]
+  const local=(a,b)=>[(a-x)*c+(b-z)*s,(a-x)*s-(b-z)*c]
+  area(x,z,196)
+  const m=[...world.houses(x,z,40)].find(p=>p.id===id)
+  const seen=recordedWalls({id,stamp,evidence:{stamp}})
+  assert.deepEqual(seen.photo.frames,[25,23])
+  assert.equal(seen.walls,3)
+  assert.equal(seen.glass.length,1,'Screened jamb counted as measured')
+  const yard=new District(world,x-26,z-26,52,0,1),q=frontagePlan(yard,m)
+  assert(q.drive&&q.road.id===132604887&&sealDistance(world,q.drive.bx,q.drive.bz,2)<-.12)
+  assert.equal(q.paths.filter(p=>p.drive&&!p.deck).length,1)
+  const {kerbs}=roadLayers(yard,3)
+  assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+    kerbOutline(yard,x,z,path,!!j,[q.drive],[]).events.some(v=>v.w>q.drive.half))))
+  const path=q.paths.find(p=>p.slabs)
+  for(const close of [true,false]){
+    const centres=[]
+    const g={save(){},restore(){},transform(){},
+      fillRect(l,a,width,depth){
+        if(depth>.4&&depth<.53&&width>1.67)centres.push(a+depth*.5)
+      }}
+    accessFinish(g,path,close)
+    assert.equal(centres.length,7)
+    for(let i=0;i<centres.length;i++)assert(Math.abs(centres[i]-.355-.69*i)<.01)
+  }
+  const before=stats.walked
+  for(const level of [0,1,2]){
+    const b=new District(world,m.x-.02,m.z-.02,.04,level,1)
+    const f=frontage(b,m)
+    assert(!f.garage&&!f.wing&&f.units.length===1)
+    const [u,w]=local(f.door.x,f.door.z)
+    assert(Math.abs(u-6.30)<.06&&Math.abs(w-2.04)<.07)
+    const {panels,data}=measure(b,local,43.3)
+    const face=(kind,u,h,w)=>panels.filter(p=>p.kind===kind&&p.l<=u&&p.r>=u&&p.a<=h&&p.h>=h&&
+      Math.abs(p.near-w)<.105&&Math.abs(p.far-w)<.105)
+    const shutters=panels.filter(p=>p.kind==='paint'&&p.r-p.l>4.5&&p.h-p.a>2&&p.near<2.3&&p.far-p.near<.15)
+    assert.equal(shutters.length,1)
+    const shutter=shutters[0]
+    assert(Math.abs(shutter.l-7.97)<.07&&Math.abs(shutter.r-12.76)<.07&&
+      Math.abs(shutter.h-2.31)<.01&&Math.abs(shutter.near-2.17)<.082)
+    for(const [u,h,w] of [[3.14,4.48,.66],[3.04,1.77,.66],[9.16,4.57,2.09]]){
+      const panes=panels.filter(p=>p.kind==='housePane'&&p.l<u&&p.r>u&&p.a<h&&p.h>h&&Math.abs(p.near-w)<.24)
+      assert.equal(panes.length,1,'Missing or duplicated glazing at '+[level,u,h,w])
+    }
+    assert(f.units[0].opening.estimated)
+    for(const u of [2.45,3.57])assert(face('paint',u,4.41,.66).some(p=>
+      Math.abs(p.r-p.l-.096)<.002),'Missing broad upright')
+    const leaf=face('paint',6.29,1.16,2.25).filter(p=>p.col===0xdeddd6)
+    assert.equal(leaf.length,1,'A single solid leaf behind the masonry')
+    assert(leaf[0].near-w>.18&&leaf[0].near-w<.25)
+    assert(!face('homeBrick',6.29,1.16,2.04).length)
+    assert(!face('housePane',6.29,1.16,2.25).length)
+    if(level<2){
+      assert(face('homeBrick',6.29,2.92,2.04).length)
+      for(const at of [1.12,1.79])assert(panels.some(p=>p.kind==='homeBrick'&&
+        p.near<at&&p.far>at&&Math.abs(p.l-7.13)<.07&&p.a<1.51&&p.h>1.51),'Missing brick return')
+      assert(panels.some(p=>p.col===0xecebdc&&Math.abs(p.l-6.96)<.08&&
+        Math.abs((p.near+p.far)*.5-1.14)<.043&&p.a<2.34&&p.h>2.34),'Missing wall light')
+      assert(face('homeBrick',1.37,3.29,.66).length)
+      assert(face('siding',3.18,3.16,.66).length)
+      assert(face('siding',9.73,3.53,2.09).length)
+      assert(face('homeBrick',13.11,1.34,2.01).length)
+      assert(!face('siding',9.16,4.57,2.09).length)
+    }
+    if(level)continue
+    const routes=[]
+    for(const d of [-.24,0,.24]){
+      routes.push([[6.30+d,1.67],[6.19+d,-.14],[6.19+d,-6.22]])
+      routes.push([[10.39+7*d,1.68],[10.41+7*d,-5.21],[10.39+7*d,-10.39]])
+    }
+    walk(yard,data,point,routes)
+  }
+  console.log('Garage under a separate hip',stats.walked-before,'samples, max rise',stats.rise)
+  assert(stats.walked-before>2290&&stats.rise<.204)
+}
+
+// A projecting entry gable meets a recessed garage at a right angle.
+// The upper side lights are partly screened in one of the two frames.
+{
+  const {id,stamp,sections:{base:[x,z,c,s]}}=bandPages['12_11'].plans.find(p=>p.id===4100409)
+  const point=(u,w)=>[x+c*u+s*w,z+s*u-c*w]
+  const local=(a,b)=>[(a-x)*c+(b-z)*s,(a-x)*s-(b-z)*c]
+  area(x,z,196)
+  const m=[...world.houses(x,z,40)].find(p=>p.id===id)
+  const seen=recordedWalls({id,stamp,evidence:{stamp}})
+  assert.deepEqual(seen.photo.frames,[24,23])
+  assert.equal(seen.walls,2)
+  assert.equal(seen.glass.length,1)
+  const yard=new District(world,x-26,z-26,52,0,1),q=frontagePlan(yard,m)
+  assert(q.drive&&q.road.id===225879049&&sealDistance(world,q.drive.bx,q.drive.bz,2)<-.12)
+  assert.equal(q.paths.filter(p=>p.drive&&!p.deck).length,1)
+  const {kerbs}=roadLayers(yard,3)
+  assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+    kerbOutline(yard,x,z,path,!!j,[q.drive],[]).events.some(v=>v.w>q.drive.half))))
+  const before=stats.walked
+  for(const level of [0,1,2]){
+    const b=new District(world,m.x-.02,m.z-.02,.04,level,1)
+    const f=frontage(b,m)
+    assert(!f.garage&&!f.wing&&f.units.length===1&&f.units[0].opening.estimated)
+    const [u,w]=local(f.door.x,f.door.z)
+    assert(Math.abs(u-7.15)<.053&&Math.abs(w+.77)<.061)
+    const {panels,data}=measure(b,local,43)
+    assert(!panels.some(p=>['archIron','panTiles'].includes(p.kind)&&
+      p.l<11.55&&p.r>9.77&&p.near<.08&&p.far> -1.1&&p.a>2.4&&p.h<3.7),
+      'A small crown beside the gable is not a second roof')
+    const face=(kind,u,h,w)=>panels.filter(p=>p.kind===kind&&p.l<=u&&p.r>=u&&p.a<=h&&p.h>=h&&
+      Math.abs(p.near-w)<.081&&Math.abs(p.far-w)<.081)
+    const shutters=panels.filter(p=>p.kind==='paint'&&p.r-p.l>4.5&&p.h-p.a>2&&
+      p.near<2.38&&p.far-p.near<.15)
+    assert.equal(shutters.length,1)
+    const shutter=shutters[0]
+    assert(Math.abs(shutter.l-.9)<.062&&Math.abs(shutter.r-5.72)<.062&&
+      Math.abs(shutter.h-2.39)<.01&&Math.abs(shutter.near-2.03)<.082)
+    for(const [u,h,w] of [[2.11,4.62,1.87],[5.38,4.42,1.87],[7.66,4.43,-.77],[7.82,1.69,-.77]]){
+      const panes=panels.filter(p=>p.kind==='housePane'&&p.l<u&&p.r>u&&p.a<h&&p.h>h&&Math.abs(p.near-w)<.24)
+      assert.equal(panes.length,1,'Missing or duplicated glazing at '+[level,u,h,w])
+    }
+    for(const u of [1.63,2.63])assert(face('paint',u,4.41,1.87).some(p=>
+      Math.abs(p.r-p.l-.088)<.002),'Missing broad upright')
+    assert.equal(face('paint',7.11,1.38,-.64).filter(p=>p.col===0xe3e3de).length,1)
+    const [fixed]=face('housePane',7.82,1.69,-.64)
+    assert(fixed&&fixed.a>.128&&fixed.a<.18&&fixed.h>2.31&&fixed.h<2.39)
+    assert(!face('siding',7.82,1.69,-.77).length)
+    if(level<2)assert(face('paint',7.47,2.43,-.81).some(p=>p.l<6.71&&p.r>8.18),
+      'The leaf and sidelight must share a head')
+    if(level<2){
+      assert(face('homeBrick',2.52,3.27,1.87).length)
+      assert(face('siding',7.63,3.34,-.77).length)
+      assert(face('homeBrick',8.87,4.14,-.77).length)
+      assert(!face('homeBrick',3.15,1.54,1.87).length)
+    }
+    if(level)continue
+    const routes=[]
+    for(const d of [-.24,0,.24]){
+      routes.push([[7.15+d,-1.16],[7.15+d,-2.34],[4.99+d,-2.98],[4.93+d,-6.25]])
+      routes.push([[3.31+7*d,1.54],[3.41+7*d,-5.11],[3.48+7*d,-9.62]])
+    }
+    walk(yard,data,point,routes)
+  }
+  console.log('Entrance beside a recessed garage',stats.walked-before,'samples, max rise',stats.rise)
+  assert(stats.walked-before>2050&&stats.rise<.204)
+}

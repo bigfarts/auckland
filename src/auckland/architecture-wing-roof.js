@@ -1,8 +1,19 @@
 // Keep the materials and mesh builder out of the two-dimensional atlas.
+import {nearSegment} from './world-math.js'
 import {shade} from '../mesh.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {at,eps,facets,knots,level,plane,wallSegments} from './architecture-wing-math.js'
 export {sectionPeak} from './architecture-wing-math.js'
+
+function panelGap(ring,u,w){
+  let inside=false,near=Infinity
+  for(let k=0,j=ring.length-1;k<ring.length;j=k++){
+    const [x,z]=ring[j],[a,d]=ring[k]
+    if((z>w)!==(d>w)&&u<x+(a-x)*(w-z)/(d-z))inside=!inside
+    near=Math.min(near,nearSegment(u,w,x,z,a,d))
+  }
+  return inside?0:Math.sqrt(near)
+}
 
 export function wingRoof(b,group,lines,colour,material='archIron'){
   const {sections,edge}=group
@@ -13,8 +24,8 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
   const height=(u,w,zones)=>{
     let distance=Infinity,top=-Infinity
     for(const k of zones){
-      const [[l,r,a,d],planes]=roofs[k]
-      const gap=Math.max(0,l-u,u-r,a-w,w-d)
+      const [box,planes,ring]=roofs[k]
+      const gap=ring?panelGap(ring,u,w):Math.max(0,box[0]-u,u-box[1],box[2]-w,w-box[3])
       if(gap>distance+eps)continue
       if(gap<distance-eps)top=-Infinity
       distance=gap
@@ -25,6 +36,20 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
   const all=roofs.map((_,i)=>i)
   const roof=(x,z)=>datum+height(...local(x,z),all)
   if(!b)return roof
+  if(sections.grade&&group.r[13]?.length){
+    // A measured stack can sit beside a party wall. Stop its sheet
+    // flashing at the step instead of bridging to the adjacent roof.
+    roof.trimApron=(x,z,a,b)=>{
+      const [u,w]=local(x,z),[l,r]=local(a,b)
+      let limit=1
+      for(const [i,j,X,Z,U,V] of joints){
+        if(i>j||nearSegment(u,w,X,Z,U,V)>.8)continue
+        const d=(u-X)*(V-Z)-(w-Z)*(U-X),e=(l-X)*(V-Z)-(r-Z)*(U-X)
+        if(d*e<=0&&Math.abs(d-e)>eps)limit=Math.min(limit,Math.max(0,d/(d-e)-.012))
+      }
+      return [x+(a-x)*limit,z+(b-z)*limit]
+    }
+  }
   const near=b.level<2,rim=sections.rim??sections.trim??shade(colour,.85),soffit=sections.soffit??0xc9c6ba
   const thickness=.128
   const inferred=group.stepped&&material==='panTiles'&&!sections.material
@@ -38,13 +63,17 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
     upper,lower,inside:([a,d])=>(d-z)*(u-x)-(a-x)*(w-z)
   })):null
   facets(roofs,(P,f,index,split)=>{
-    const [[l,r,a,d],planes]=roofs[index]
+    const [box,planes,ring,exterior]=roofs[index]
+    const [l,r,a,d]=box??[]
+    if(ring)split=true
     const row=P.map(q=>point(q,plane(f,...q)))
     const [,x,z]=f,fall=Math.hypot(x,z)
     const dx=fall?x/fall:1,dz=fall?z/fall:0
     // Use the same low-slope default as tierRoof and setbackRoof. A
     // steep main roof does not make its near-flat addition tiled.
-    const cover=inferred&&fall<.17&&!appearanceFor(group.id,fall)?.cover?'archIron':material
+    // An observed tiled main roof can adjoin a metal porch or low bay.
+    const cover=sections.cover?.[index]??
+      (inferred&&fall<.17&&!appearanceFor(group.id,fall)?.cover?'archIron':material)
     const tile=cover==='panTiles'?1:.615
     const coords=([u,w])=>[(w*dx-u*dz)/tile,(u*dx+w*dz)*Math.hypot(1,fall)/tile]
     const uv=P.map(coords)
@@ -62,12 +91,14 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
       const j=(i+1)%P.length,p=P[i],q=P[j],A=row[i],B=row[j]
       const u=q[0]-p[0],w=q[1]-p[1],span=Math.hypot(u,w)
       if(span<.008)continue
-      const ext=Math.abs(u)<eps&&(Math.abs(p[0]-l)<eps||Math.abs(p[0]-r)<eps)||
+      const ext=exterior?exterior.some(([a,b])=>
+        nearSegment((p[0]+q[0])*.5,(p[1]+q[1])*.5,...a,...b)<eps*eps):
+        Math.abs(u)<eps&&(Math.abs(p[0]-l)<eps||Math.abs(p[0]-r)<eps)||
         Math.abs(w)<eps&&(Math.abs(p[1]-a)<eps||Math.abs(p[1]-d)<eps)
       if(ext){
         // Do not hang a gutter into a wall or across a continuous hip.
         const U=(p[0]+q[0])*.5+.005*w/span,W=(p[1]+q[1])*.5-.005*u/span
-        if(roofs.some(([[l,r,a,d],g],k)=>index!==k&&l<U&&U<r&&a<W&&W<d&&
+        if(!ring&&roofs.some(([[l,r,a,d],g],k)=>index!==k&&l<U&&U<r&&a<W&&W<d&&
             level(g,U,W)>plane(f,U,W)-thickness))continue
         const lower=([x,y,z])=>[x,y-thickness,z]
         b.face('paint',rim,lower(A),lower(B),B,A,null,[.76,.76,1,1])

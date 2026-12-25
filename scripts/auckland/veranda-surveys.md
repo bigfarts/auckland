@@ -89,6 +89,75 @@ and extent are well constrained there. The three narrow supports are
 inferred. [Yard controls](yard-survey.md) check both the wall lines
 and the canopy independently of the interior roof scores.
 
+## Hipped wings above an offset garage
+
+[Frames 23–25](https://kartaview.org/details/3587601/23) of sequence
+3587601 show the [front of 4100440](https://bigfarts.github.io/auckland/?here=14925.013,13383.158,2.911,0.16).
+The processed photo IDs are 1300208101, 1300208117 and 1300208141.
+The street elevation has four intersecting upper hips, a lower garage
+roof, a separate rear slope and a broad rear canopy. The lower hip
+cuts across the white boards of the upper room. The canopy is open
+underneath. Its supports are estimated.
+
+The previous shutter was on the left of the entrance. The right-hand
+shutter spans stations 7.97–12.76 m, with its head 2.31 m above the
+datum. Four visible lines in the pale panel suggest five broad sections.
+The bottom edge is obscured in places. The recessed door position and panel
+finish are estimates guided by the [stepping stones](yard-survey.md)
+and the returns on either side. Frame 25 shows an edge of a pale
+frame, a slatted light and a smaller rectangular fitting below. The
+dark return has the same visible horizontal joints and staggered
+vertical seams as the exposed masonry. Use the adjoining swatch for
+that return, the narrow pier and the screened entry as an estimate.
+
+On the left wing registration plane, the pier corner and light centre
+read 6.69 and 5.82 m in frame 24, 7.24 and 6.65 m in frame 25.
+Project the sight lines back to the right reveal. Neglecting fixture
+depth places the light about 45 cm behind the corner in both views.
+Allow about 8 cm for the effect of bracket depth on this oblique
+measurement. Its height is approximately 2.34 m. The button at 1.41 m
+is visible in only one frame. The 22 cm leaf inset, jamb, panel joints
+and hardware are estimated. Keep the original external threshold and
+the single approach to the door.
+
+In the projecting brick wing the upper pane group runs from 1.83 to
+4.26 m, 3.82–5.00 m above the datum. The two mullions lie at 2.45
+and 3.57 m. A vehicle and fence hide much of the lower light, whose
+divisions follow the upper one. Over the garage, the left jamb is hidden
+by the return and estimated by reflection across the centre mullion.
+The atlas reports one measured window here and omits both estimates.
+
+## Recessed garage and front gable
+
+[Frames 23–24](https://kartaview.org/details/3587601/24) of sequence
+3587601 show [4100409](https://bigfarts.github.io/auckland/?here=14940.569,13354.897,1.331,0.13)
+in the opposite direction across the same junction. Photo IDs are
+1300208101 and 1300208117. The former footprint occupied much of
+the garage approach. Four wall strips in the 2024 laser tile establish
+the new bearing. The garage wall lies 1.87 m behind the old edge.
+The projecting gable starts 2.64 m forward of this wall. Its visible
+roof profile and the garage show tiles. The rear covering is inferred.
+
+A short patch of high returns beside the gable initially resembled a
+second roof. The native 7.5 cm orthophoto shows a mottled crown there.
+In the patch at U 9.53–11.55 m, W −1.00 to 0.08 m and height
+2.56–3.53 m, five of 13 first returns have multiple echoes. The same
+height band also contains five later returns. Median intensity of the
+first returns is 2836. The nearby garage roof has 90 single returns
+with median intensity 977. Adjacent points include vegetation returns.
+Keep this spot clear of any extra roof or walls.
+
+The left upper opening spans 0.56–2.94 m on the garage face, with posts
+at 1.23 and 2.23 m and sill and head at 3.78 and 5.02 m. Verify both
+edges of both uprights in both views. The 125 mm brick and 155 mm
+board courses are estimates in shade. The other two upper openings
+are partly screened. The 4.82 m shutter width and two-storey wall
+offset use the visible upper edge, return and [court](yard-survey.md).
+A white panel beside dark glass suggests the entrance under the gable.
+Vehicles hide the sill and the right return is obscured. The door
+position, jamb, glazing extent and hardware are estimates. Count
+only the broad upper window in the atlas.
+
 ## Coordinates and checks
 
 [Detached house registration](house-frontages.md) describes the local metre
@@ -97,7 +166,21 @@ archive. A `continuous` group lists pairs of wing and facet indices that share
 one plane. The fitter uses the exposed returns on all those parts. A
 `dormers` row contains its joint index, the left and right stations along that
 joint, sill and head heights, mullion station and rail height. The window cuts
-both halves of the gable. A `rakes` row specifies a roof index, two endpoints in
+both halves of a gable or the exposed room above a lower roof. The
+optional next field pairs a wall sample group and swatch index for
+weatherboarding this return. Set the last flag to true to record only the
+visible wall when a window jamb is obscured. In a garage face `sections`
+gives the number of visible horizontal panels. A `brickReturn` pair
+selects the existing wall sample group and brick swatch for an adjoining
+face. The optional `reveal` on an estimated door gives the depth to its
+frame in metres. Neither records an additional measured wall.
+
+For a previously segmented skyline, `envelope` gives its original start,
+vertex count and digest. Registration checks that source span and attaches
+the original archive record to the replacement. A changed or missing record,
+a changed range or a new subdivision leaves the current skyline intact.
+
+A `rakes` row specifies a roof index, two endpoints in
 U and W and an optional finial tip. The intersection of the two roof planes
 locates the mitre. The stair, post and letterbox offsets use the left edge of
 the entry wall. Depth on this face increases toward the street.
@@ -129,6 +212,14 @@ At its luma the blue channel varies by seven codes across the seven patches.
 The renderer uses the median per channel. This is an approximate colour
 under overcast light. Changes in paint since May 2021 remain unverified.
 
+A `windowChecks` row identifies the revised face, original survey edge
+and half-width of a broad divider. Zero checks the centre only. With
+`--photos`, replay the measured garage groups at 4101327, 4100440 and
+4100409 directly on the original registered planes. The estimated
+openings and fixed `sidelight` remain outside these checks. The latter
+records its outer jamb and sill and shares the door head. Each optional
+`cover` value selects a roof finish for the corresponding wing.
+
 ## Replay
 
 Use a read-only checkout at `be113225` as `PRIOR` for the pre-survey
@@ -141,7 +232,7 @@ medians. Omit the argument to use the recorded channels.
 
 ```sh
 python3 scripts/auckland/house-frontages.py --wings scripts/auckland/veranda-surveys.json \
-  "$WORK" "$LAS/BA32_4336.laz" "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz"
+  "$WORK" "$LAS/BA32_4336.laz" "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz" "$LAS/BB32_0632.laz"
 node scripts/auckland/register-frontages.mjs "$PRIOR" "$WORK" "$WORK/architecture-veranda-data.js"
 cmp "$WORK/architecture-veranda-data.js" src/auckland/architecture-veranda-data.js
 node scripts/auckland/survey-photos.mjs --check
@@ -174,6 +265,18 @@ Classified wall returns and overlap at the rear wing remain in these
 checks. The footprint, roof interpretations and checks all use the same
 flight. The figures describe consistency with that survey.
 
+At 4100440 the archive covers 254 of 255 reserved returns. The new
+walking roof and both skyline roofs cover all 255. The median absolute
+height error drops from 24.0 to 2.3 cm and the 90th percentile from
+77.4 to 6.4 cm. The packed roof gives 2.3 and 6.4 cm. Four points still
+differ by more than 15 cm. These returns come from the same flight
+used to interpret the wings.
+
+At 4100409 all roofs cover all 277 reserved returns. The median and
+90th percentile errors are 17.5 and 158.7 cm for the earlier skyline,
+2.7 and 6.6 cm for the walking roof, 2.7 and 6.5 cm for the packed
+skyline. These checks use the same flight as the plan measurements.
+
 ## Sources
 
 The adapted photographic observations and their generated records are
@@ -182,6 +285,6 @@ KartaView contributor 40982 and Grab, sequence 3644289, 23 May 2021,
 and sequence 3587601, 6 October 2020. The
 repository distributes numerical observations only. Roof and plan references
 come from Regional Software Holdings Limited, Auckland 2024 Part 1,
-tiles BA32_4336, BB32_0630 and BB32_0631 in NZTM2000, [NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/)
+tiles BA32_4336, BB32_0630, BB32_0631 and BB32_0632 in NZTM2000, [NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/)
 from LINZ and [Auckland Council 2024–25 imagery](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/)
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

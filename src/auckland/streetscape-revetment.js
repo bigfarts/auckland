@@ -8,6 +8,8 @@ const joint=2.437
 const shade=(a,f)=>a*(.91+.09*Math.sin(f*1.371+1.31))
 
 export function retainingFace(b,a,c){
+  // The station builds the exposed walls, glazing and open doorway.
+  if(a.spec==='victoria'||c.spec==='victoria')return
   const dx=c.x-a.x,dz=c.z-a.z,len=Math.hypot(dx,dz)
   if(len<.00004)return
   const span=Math.max(a.hi-a.lo,c.hi-c.lo)

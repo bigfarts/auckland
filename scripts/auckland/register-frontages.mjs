@@ -142,7 +142,7 @@ function boardColour(tone,samples,frames){
   },0)
 }
 
-function trace(row,walls){
+function trace(row,walls,paint){
   return row.faces.map(({face,windows,inferred,door,garage,start=0,reverse,estimated, ...extra})=>{
     const e=walls[face],s=reverse?-1:1
     const p=row.path[face],q=row.path[(face+1)%walls.length]
@@ -171,6 +171,28 @@ function trace(row,walls){
       o.door=[...horizontal(door),...door.slice(2,5).map(cm),door[5]]
       if(estimated)o.estimated=true
     }
+    const check=row.windowChecks?.find(v=>v[0]===face)
+    if(check?.[2]){
+      assert(check[2]>.018&&check[2]<=.105&&o.windows.some(q=>q[5].length))
+      o.postHalf=check[2]
+    }
+    if(o.sidelight){
+      const [end,low]=o.sidelight
+      assert(door&&o.reveal&&!reverse&&end>start&&end<start+length&&low>door[2]&&low<door[2]+.52)
+      const width=Math.max(door[0]-end,end-door[1])
+      assert(width>.24&&width<.94)
+    }
+    if(o.reveal!=null)assert(estimated&&door&&!o.veranda&&o.reveal>.115&&o.reveal<.37)
+    if(o.brickReturn){
+      // Continue adjacent masonry into the recessed entry. A return
+      // does not establish a new sample or a surveyed exterior wall.
+      const [source,k]=o.brickReturn
+      const [,kind,body,mm]=paint[5][source][4][k]
+      assert(!o.clad&&kind==='b'&&mm>0)
+      o.clad=[body,'archBrick',mm]
+      delete o.brickReturn
+    }
+    if(o.sections!=null)assert(garage&&Number.isInteger(o.sections)&&o.sections>=2&&o.sections<=8)
     if(garage)o.garage=[...horizontal(garage),cm(garage[2]),cm(garage[3]),garage[4]]
     return [face,[o]]
   })
@@ -263,6 +285,10 @@ for(const [key,ids] of Object.entries(keys)){
     })
     const sections={base,roofs,joints,portico,pipes,rear,trim,frame,rim:input.rim,underlap:input.underlap,
       dormers:input.dormers,stack:input.stack,mast:input.mast,rakes:input.rakes,piers:input.piers,heads:input.heads}
+    if(input.cover){
+      assert(input.cover.length===roofs.length&&input.cover.every(k=>k==='panTiles'||k==='archIron'))
+      sections.cover=input.cover
+    }
     const veranda=input.faces?.some(o=>o.veranda)
     if(veranda||input.timber){
       // The detached facade is still a single-storey house. The open
@@ -270,12 +296,19 @@ for(const [key,ids] of Object.entries(keys)){
       assert(!perimeter&&input.levels===1&&paint[5][0][4][0][1]==='w')
       sections.timber=true
       archived[9]=[surface[0][4][0][2],archived[9][1],veranda?11:12]
-      for(const [j,l,r,a,b,x,y] of input.dormers??[]){
-        const [,,u,w,t,h]=joints[j]
-        assert(0<l&&l<x&&x<r&&r<Math.hypot(t-u,h-w)&&a<y&&y<b)
-      }
     }
-    const traceRows=perimeter?[]:trace(input,walls)
+    if(input.dormers)sections.dormers=input.dormers.map(row=>{
+      const [j,l,r,a,b,x,y,swatch,partial]=row
+      const [,,u,w,t,h]=joints[j]
+      assert(0<l&&l<x&&x<r&&r<Math.hypot(t-u,h-w)&&a<b)
+      assert(y==null||a<y&&y<b)
+      if(!swatch)return row
+      const [source,k]=swatch
+      const [,kind,body,mm]=paint[5][source][4][k]
+      assert(kind==='w'&&mm>=100&&mm<=225)
+      return [j,l,r,a,b,x,y,[body,mm],!!partial]
+    })
+    const traceRows=perimeter?[]:trace(input,walls,paint)
     const surfaces=new Set(input.walls.map(w=>w[0]))
     const extraFaces=traceRows.filter(([k,row])=>!surfaces.has(k)&&row.some(o=>o.windows.length)).length
     const photo=input.frames.concat(input.reverseFrames??[])
@@ -297,13 +330,32 @@ execFileSync(process.execPath,['scripts/auckland/architecture-registration.mjs',
 const report=JSON.parse(readFileSync(join(work,'claims.json')))
 assert.equal(report.registered,inside.length)
 assert.deepEqual(report.walkOnly,absent)
-for(const k of ['towers','overrides','reserved','skipped'])assert(!report[k].length)
+for(const k of ['towers','reserved','skipped'])assert(!report[k].length)
+const expected=inside.filter(row=>row.envelope)
+assert.equal(report.overrides.length,expected.length)
+for(const [key,id] of report.overrides)assert(expected.some(row=>row.id===id)&&keys[key].includes(id))
 const {registeredPages}=await load(work,'architecture-registration-data')
-for(const [key,raw] of Object.entries(registeredPages)){
-  const page=spans[key]=typeof raw==='string'?JSON.parse(gunzipSync(Buffer.from(raw,'base64'))):raw
+for(const [key,blob] of Object.entries(registeredPages)){
+  const page=spans[key]=typeof blob==='string'?JSON.parse(gunzipSync(Buffer.from(blob,'base64'))):blob
   for(const span of page.slice(2)){
     const plan=pages[key].plans.find(q=>q.id===span[3][0])
     assert(plan?.archived)
+    // A prior low eave may already replace the original AKV2 span.
+    // Retain its exact source so a later correction to either record
+    // can never inherit this replacement by ID or position alone.
+    const priorSpan=inside.find(row=>row.id===plan.id)?.envelope
+    if(priorSpan){
+      assert.deepEqual(span.slice(0,3),priorSpan)
+      const [i,j]=key.split('_').map(Number)
+      const bytes=raw(key,'outlook')
+      const start=16+14*bytes.readUInt32LE(8),n=bytes.readUInt32LE(start)
+      const {oldEnvelopes}=await before('architecture-recovery-far')
+      const old=oldEnvelopes(i,j,bytes.subarray(start+8),n).find(q=>q.first===priorSpan[0])
+      assert(old&&old.end===old.first+priorSpan[1]&&!old.parts)
+      assert.equal(old.r[0],plan.id)
+      assert.equal(old.r[2],plan.r[2])
+      span.push(old.r)
+    }
     span[3]=plan.archived
     delete plan.archived
   }

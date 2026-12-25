@@ -1,6 +1,6 @@
 // Wall layout for houses and terraces with registered photographs. Opposite
 // elevations are deliberately kept separate from the photographed record.
-import {wingFittings,downpipes,wingPiers} from './architecture-wing-fittings.js'
+import {wingFittings,downpipes,wingPiers,dressedEntry} from './architecture-wing-fittings.js'
 import {shade} from '../mesh.js'
 import {bandRoof,closeBands} from './architecture-band-roof.js'
 import {rectangle,reveal,bandLight,leaf} from './architecture-band-joinery.js'
@@ -206,6 +206,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
     const lights=o.secondary?[...o.windows,...o.secondary]:o.windows
     for(const [i,data] of lights.entries()){
       const q=sill(data,x,y)
+      if(o.postHalf&&i<o.windows.length)q.postHalf=o.postHalf
       if(o.tilt?.[i])q.vented=o.tilt[i]
       if(o.railPanes?.[i])q.railPanes=o.railPanes[i]
       if(o.whiteBlinds?.[i]!=null){
@@ -236,12 +237,21 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
       const [l,r,a,h,d,body]=o.door
       const door=[x+l*.01,x+r*.01,y+a*.01,y+h*.01,y+d*.01,body]
       const cut={l:door[0],r:door[1],a:door[2],c:door[4],d:door[4]}
+      const side=o.sidelight
+      if(side){
+        const end=x+side[0]
+        if(end<cut.l)cut.l=end
+        else cut.r=end
+      }
       cuts.push(cut)
       const steps=layout?.units?.find(q=>q.opening===o)?.steps
       if(o.veranda)glazedEntry(b,p,steps,grade,cut,door[3],body)
       else{
-        reveal(b,p,cut.l,cut.r,cut.a,cut.c,cut.c,-.094)
-        leaf(b,p,door,-.079,o.slots)
+        if(o.reveal)dressedEntry(b,p,door,o.reveal,cut,side&&y+side[1])
+        else{
+          reveal(b,p,cut.l,cut.r,cut.a,cut.c,cut.c,-.094)
+          leaf(b,p,door,-.079,o.slots)
+        }
         landingBase(b,p,steps,grade)
       }
     }

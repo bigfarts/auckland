@@ -140,6 +140,23 @@ def fit(row, points, perimeter=None):
     return np.column_stack([xx,zz,y[check]+row['datum'],actual[check]+row['datum']]).round(5).tolist()
 
 
+def check_windows(row, photos, wings):
+    """Check the photographed outer frame and its internal divisions."""
+    samples = importlib.import_module('street-cladding')
+    samples.cv2.setNumThreads(1)
+    source = json.loads(wings.with_name('street-cladding.json').read_text())
+    sequence = source['sequences'][str(row['sequence'])]
+    for face, edge, half in row['windowChecks']:
+        panel, = (o for o in row['faces'] if o['face'] == face)
+        wall, = (q for q in sequence['walls'] if q[0] == row['id'] and q[5] == edge)
+        assert wall[1] == row['stamp'] and set(wall[12]) <= set(row['frames'])
+        # Post centres continue to be measured from the same survey
+        # origin. For a broad divider check both edges in both views.
+        windows = [box + [half, []] for box in panel['windows']]
+        samples.verify_windows(wall, sequence, [photos], wall[12], windows, registered=True)
+        print(row['id'], 'verified windows', len(windows), 'frames', wall[12])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--photos', type=Path, help='Optional directory of processed street photographs')
@@ -159,6 +176,8 @@ def main():
             fronts = json.loads(args.wings.with_name('oblique-fronts.json').read_text())
             contours = {(v['id'],v['stamp']): v['walls'] for v in fronts}
         for row in rows:
+            if args.photos and row.get('windowChecks'):
+                check_windows(row, args.photos, args.wings)
             if args.photos and row.get('boardSamples'):
                 import cv2
                 cv2.setNumThreads(1)
