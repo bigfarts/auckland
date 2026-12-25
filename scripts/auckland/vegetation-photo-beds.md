@@ -26,3 +26,11 @@ inferred beds. The worker tests each clump against existing tree and paving
 clearances and follows the height of the ground beneath it.
 Run `node test/vegetation-photo-beds.mjs` to check the footprint guard,
 both walking tiers, root elevations, mesh clearance and tile ownership.
+
+The [registered Selwyn Road screens](yard-survey.md#selwyn-road) use the same
+station format. At 4075709 a total of eleven mounds approximate the outer
+border, with two taller groups on the inside. At 4075712 the plants are
+taller than the masonry. At 4075750 the arching leaves inside the wall are
+based on the visible shape of the foliage, with a separate taller tree
+from the canopy survey. The garden checks for these sites run with
+`node test/yard-howick.mjs` and `node test/yard-gates.mjs`.

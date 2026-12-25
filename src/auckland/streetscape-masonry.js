@@ -120,19 +120,21 @@ function ironwork(b,a,c,y,h,s){
 export function gardenWall(b,e,lo,hi,s,join,scoria){
   const {kind,h,col,key}=s
   const stone=kind==='basalt',brick=kind==='brick',block=kind==='block'
-  const rail=s.rail||0
+  const rail=s.rail||0,plain=s.boards?.plain
   const pier=stone?.293:brick?.23:block?.278:.273
   const id=stone?'aggregate':brick?'homeBrick':block?'archBlock':'plaster'
   const w=stone?.226:brick?.211:block?.191:.197
   const paint=stone?shade(col,.761):col
   const brickCap=brick&&key%4!==1
-  const cope=brickCap?.075:stone?.061:.053
+  const cope=plain?.026:brickCap?.075:stone?.061:.053
   const trim=brick||block?key%2?0xbdb3a4:0xd4c9b5:stone?shade(col,1.139):shade(col,.952)
   const ground=e.ground
   const span=hi-lo
   const L=ground(lo),R=ground(hi)
   const pitch=stone?1.941:rail?2.348:2.722
-  const n=Math.max(1,Math.min(Math.ceil(span/.843),
+  // A surveyed flush plaster panel has a continuous head up to
+  // the observed step, without intermediate piers or mouldings.
+  const n=plain?1:Math.max(1,Math.min(Math.ceil(span/.843),
     Math.ceil(Math.max(span/pitch,Math.abs(R-L)/.236))))
   // 76 mm stretchers plus 10 mm of mortar.
   const course=brick?.086:block?.2:.046
@@ -170,7 +172,7 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
       b.face(id,paint,[c,lower,-z],[a,lower,-z],[a,top,-z],[c,top,-z],[v,j,u,j,u,t,v,t],ao)
     }
     if(!b.level&&stone)scoria(b,a,c,lower,top,key+Math.floor(m*2))
-    if(stone&&!rail){
+    if((plain||stone)&&!rail){
       // Stone walls use only end piers. The short returns close the
       // risers where the level of the coping changes along a slope.
       b.face(id,col,[a,lower,-z],[a,lower,z],[a,top,z],[a,top,-z])
@@ -181,7 +183,7 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
     if(brickCap&&!b.level&&r-l>.092)headers(b,l-.012,r+.012,top,col,key)
     else b.box(m,top+cope*.476,0,len+.004,cope+.003,w+.043,
       brickCap?shade(col,.91):trim,stone?'rock':'aggregate',.779)
-    if(!stone&&!b.level){
+    if(!plain&&!stone&&!b.level){
       const d=shade(col,brick?.607:.735)
       b.box(m,top-.015,0,len,.024,w+.012,d,brick?'aggregate':'plaster')
       if(!block&&!brick){
@@ -193,7 +195,7 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
     if(rail)ironwork(b,l-.006,r+.006,shoulder,rail,s)
   }
   for(let i=0;i<=n;i++){
-    if(join&&!i||stone&&i>0&&i<n&&!rail)continue
+    if(plain||join&&!i||stone&&i>0&&i<n&&!rail)continue
     const {x,y,high}=posts[i]
     const top=high+(stone?.061:.073)
     const foot=Math.min(y-.194,top-.28)

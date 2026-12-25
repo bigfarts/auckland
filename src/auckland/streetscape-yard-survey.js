@@ -99,6 +99,41 @@ const surveys=new Map([
       [9.623,-7.73,9.55,-4.71,'timber',1.511,0x8e7964],
       [9.55,-4.71,10.427,-.107,'timber',1.602,0x8e7964]]
   }],
+  // Selwyn Road. Coordinates use the same outside wall as the measured
+  // weatherboards. See yard-survey.md for the screen, gate and path checks.
+  [4075709,{
+    sheet:[14,3],stamp:1275035434,road:28462419,gate:[8.18,-6.13],
+    base:[16848.5,4490.4,-.78823398,.61537565],
+    crossing:[15.913,5.49,15.36,-12.04,1.202,concrete],
+    walk:[[9.83,-.86,.554],[8.12,-2.27,.552],[8.188,-8.94,.554]],
+    swing:[0,1,{curve:-.134,rails:5,sill:.363,col:0xeeeae3}],
+    walls:[[-2.51,-5.89,7.52,-6.115,'timber',1.614,0xeae8df],
+      [8.84,-6.144,14.285,-6.263,'timber',1.629,0xeae8df]]
+  }],
+  [4075712,{
+    sheet:[14,3],stamp:3115999278,road:28462419,gate:[4.978,-5.123],
+    base:[16811.4,4515.5,-.83617677,.54846003],
+    // The front wall spans the whole corner. Vehicle access is from
+    // the adjoining road. Keep the pedestrian gate off the kerb cuts.
+    clearance:[4.978,-3.132,4.995,-12.1,.548],
+    walk:[[3.56,-1.19,.556],[4.978,-2.642,.556],[4.978,-6.32,.556]],
+    swing:[0,1,{curve:.091,rails:6,sill:.465,col:0xefe9d5}],
+    walls:[[-2.317,-5.1,4.243,-5.12,'wall',1.947,0xe7dec8],
+      [5.715,-5.125,14.113,-5.15,'wall',1.979,0xe7dec8]]
+  }],
+  [4075750,{
+    sheet:[14,3],stamp:917269335,road:28462419,gate:[11.956,-5.58],
+    base:[16883.5,4465.5,-.82676794,.56254313],
+    crossing:[14.074,6.61,13.875,-12.3,1.664,concrete],
+    // Continuous street screen, level change at U 6. Leave the lawn
+    // unpaved. Access via the side return is inferred.
+    walk:[[7.975,-1.274,.535],[10.61,-2.283,.543],[13.96,-2.274,.561]],
+    turf:true,swing:[2,3,{col:0x999796}],
+    walls:[[-4.627,-5.982,6.026,-5.724,'wall',1.46,0xa09d99,{plain:true}],
+      [6.026,-5.724,11.965,-5.58,'wall',1.555,0xa09d99,{plain:true}],
+      [11.965,-5.58,11.96,-3.021,'wall',1.457,0xa09d99,{plain:true}],
+      [11.95,-1.536,11.94,-.087,'wall',1.457,0xa09d99,{plain:true}]]
+  }],
   [3728310,{
     stamp:1314846987,road:35156381,gate:[-12.23,3.65],
     base:[-9067.65,-512.45,.9938876,-.1103965],
@@ -134,7 +169,9 @@ function meetStreet(world,drive){
 
 export function surveyedYard(world,m,f){
   const q=surveys.get(m.id)
-  if(!q||!f?.door||!f.front||m.r[6]!==1||m.s.i!==-8||m.s.j!==-1||structureStamp(m.r)!==q.stamp)return
+  if(!q||!f?.door||!f.front||m.r[6]!==1)return
+  const [i,j]=q.sheet??[-8,-1]
+  if(m.s.i!==i||m.s.j!==j||structureStamp(m.r)!==q.stamp)return
   const base=q.base??bandSurvey(m.r)?.sections?.base
   if(!base)return
   const [x,z,c,s]=base
@@ -172,6 +209,7 @@ export function surveyedYard(world,m,f){
     for(const [u,w,half] of q.walk){
       const [bx,bz]=xy(u,w)
       const path={ax,az,bx,bz,half,driveTone:concrete,observed:true,joined:true}
+      if(q.turf)path.maskOnly=true
       paths.push(path)
       foot??=path
       ax=bx;az=bz
@@ -186,7 +224,7 @@ export function surveyedYard(world,m,f){
   const walls=(q.walls||[]).map(([a,h,d,k,kind,height,col,boards])=>({...segment(a,h,d,k),kind,height,col,boards}))
   const box=q.box&&[...xy(q.box[0],q.box[1]),...q.box.slice(2)]
   return {m,f,drive:outer.drive?outer:null,foot,paths,road,x:X-nx*rim,z:Z-nz*rim,tx:-nz,tz:nx,nx,nz,
-    path:0,rim,depth,yard:{walls,box,swing:q.swing}}
+    path:0,rim,depth,yard:{walls,box,swing:q.swing,base}}
 }
 
 // Existing parcel centres are in 25 mm units. Recheck both endpoints,

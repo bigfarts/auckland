@@ -1,0 +1,122 @@
+// node test/yard-howick.mjs
+// Surveyed walls, low plant runs and access must agree even when the
+// kerb crossing or the gate moved from the previous generated entrance.
+import assert from 'node:assert/strict'
+import {district} from './district.mjs'
+import {District} from '../src/auckland/batch.js'
+import {homes} from '../src/auckland/homes.js'
+import {accessPaths,frontagePlan} from '../src/auckland/streetscape-access.js'
+import {surveyedYard} from '../src/auckland/streetscape-yard-survey.js'
+import {boundaries,boundaryRuns,frontageFences} from '../src/auckland/streetscape-fronts.js'
+import {survey} from '../src/auckland/streetscape-survey.js'
+import {sealDistance} from '../src/auckland/road-footprint.js'
+import {kerbOutline} from '../src/auckland/streetscape-curbs.js'
+import {roadLayers} from '../src/auckland/paving.js'
+import {treesIn} from '../src/auckland/forest.js'
+import {trunkInPath} from '../src/auckland/vegetation-measured.js'
+import {PlantingSite} from '../src/auckland/vegetation-sites.js'
+import {touchesLotFence} from '../src/auckland/vegetation-hedgerows.js'
+import {Stream} from '../src/auckland/stream.js'
+import {toVilla} from '../src/auckland/archive.js'
+import {GardenSteps} from '../src/auckland/streetscape-stair-index.js'
+
+const {world,area}=district()
+area(16840,4490,260)
+const b=new District(world,16770,4420,140,0,1)
+const walls=boundaryRuns(b),dry=frontageFences(b),paths=accessPaths(b)
+const {kerbs}=roadLayers(b,3)
+const camera={position:{}}
+const app=Object.assign(Object.create(Stream.prototype),{
+  world,marina:{},traffic:{used:false},trains:{},obstacles:new Map(),groups:new Map(),
+  gardenSteps:new GardenSteps(),view:{camera}
+})
+const match=(lines,p)=>lines.some(t=>Math.hypot(t.ax-p.ax,t.az-p.az,t.bx-p.bx,t.bz-p.bz)<.01)
+const routes=[],solids=[],stairs=[],stats={plants:0,walked:0,rise:0}
+const sites=[4075709,4075712,4075750]
+for(const id of sites){
+  const m=[...world.houses(b.cx,b.cz,80)].find(m=>m.id===id)
+  const q=frontagePlan(b,m)
+  assert(q.yard&&q.road.id===28462419)
+  const changed=structuredClone(m.r)
+  changed[1][0]++
+  assert(!surveyedYard(world,{...m,r:changed},q.f))
+  assert(!surveyedYard(world,{...m,s:{...m.s,i:m.s.i-1}},q.f))
+  const {swing,walls:runs}=q.yard
+  assert.equal(runs.length,id===4075750?4:2)
+  for(const w of runs)assert(match(walls,w)&&match(dry,w))
+  const a=runs[swing[0]],c=runs[swing[1]]
+  const gate={ax:a.bx,az:a.bz,bx:c.ax,bz:c.az}
+  assert(match(dry,gate)&&!match(walls,gate))
+  const [edge,...walk]=q.paths
+  for(const p of q.paths){
+    assert(paths.includes(p)&&p.observed)
+    assert(!trunkInPath(p.ax,p.az,p.bx,p.bz,p.half,world))
+  }
+  assert(sealDistance(world,edge.bx,edge.bz,2)<-.12)
+  if(id===4075712)assert(!q.drive&&!edge.drive&&edge.maskOnly,'False crossing through the masonry wall')
+  else{
+    assert(edge===q.drive&&kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+      kerbOutline(b,x,z,path,!!j,[edge],[]).events.some(v=>v.w>edge.half))))
+    routes.push([id,[[edge.bx,edge.bz],[edge.ax,edge.az]]])
+  }
+  for(const path of walk)assert.equal(!!path.maskOnly,id===4075750,'Grass or paving change')
+  const way=walk.map(p=>[p.bx,p.bz])
+  const step=walk[0],d=Math.hypot(step.bx-step.ax,step.bz-step.az)
+  way.unshift([step.ax+.37*(step.bx-step.ax)/d,step.az+.37*(step.bz-step.az)/d])
+  if(id!==4075709)way.push([edge.bx,edge.bz])
+  routes.push([id,way])
+  const body=new District(world,m.x-.01,m.z-.01,.02,0,1)
+  homes(body)
+  const built=body.finish()
+  stairs.push(built)
+  solids.push(...built.solids)
+  const [ox,oz,tx,tz]=q.yard.base
+  const keys=new Set()
+  for(const tier of [0,1]){
+    const block=new District(world,m.x-24,m.z-24,48,tier,1)
+    treesIn(block)
+    const site=new PlantingSite(block)
+    let count=0
+    for(const t of block.crowns){
+      const x=t.x+block.ox,z=t.z+block.oz
+      const u=tx*(x-ox)+tz*(z-oz),w=tz*(x-ox)-tx*(z-oz)
+      if(u<0||u>14||w> -3.5||w< -7.1||!t.form)continue
+      assert.equal(t.form,id===4075750?'lily':'shrub')
+      const r=t.rx*(t.form==='shrub'?1.27:1.11)
+      assert(site.clear(x,z,r,r+.073)&&!touchesLotFence(site,x,z,r))
+      assert(Math.abs(t.y-site.elevation(x,z))<.001)
+      if(!tier)keys.add(t.key)
+      else assert(keys.has(t.key))
+      count++
+    }
+    assert.equal(count,id===4075750?6:id===4075712?8:13)
+  }
+  stats.plants+=keys.size
+}
+boundaries(b,survey(b,32))
+const data=b.finish()
+app.gardenSteps.rebuild([data,...stairs])
+solids.push(...data.solids)
+const objects=solids.map(([x,z,w,d,a])=>({x,z,w,d,s:Math.sin(a),c:Math.cos(a)}))
+for(const [id,way] of routes)for(const path of [way,way.slice().reverse()]){
+  let prior=null
+  for(let k=1;k<path.length;k++){
+    const [ax,az]=path[k-1],[bx,bz]=path[k]
+    const n=Math.ceil(Math.hypot(ax-bx,az-bz)/.06)
+    for(let i=0;i<=n;i++){
+      const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n
+      const [a,c]=toVilla(x,z),y=app.floor(a,c,prior)
+      app.obstacles.set(Math.floor(x/12)*65536+Math.floor(z/12),objects)
+      if(prior!=null){
+        stats.rise=Math.max(stats.rise,Math.abs(y-prior))
+        assert(!app.blocked(a,c,prior),'Blocked '+[id,x,z])
+      }
+      camera.position.x=a
+      camera.position.z=c
+      prior=y
+      stats.walked++
+    }
+  }
+}
+console.log('Howick front screens',stats)
+assert(stats.walked>2100&&stats.rise<.211)

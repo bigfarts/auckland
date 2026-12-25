@@ -1,7 +1,7 @@
-# Yards and openings on Toru and Titoki
+# Yards and openings on Toru, Titoki and Selwyn
 
 [Walk to the side garage](https://bigfarts.github.io/auckland/?here=-9091,-526,-.3174,.1825)
-or inspect the [registered house frames](house-frontages.md). Controls for nine
+or inspect the [registered house frames](house-frontages.md). Controls for twelve
 yards are stored in `src/auckland/streetscape-yard-survey.js`. U runs along the
 first wall and W inward, both in metres. Relative heights use the same local
 grade as the ordinary fences. The raised verandah has a level top in NZVD2016.
@@ -67,14 +67,57 @@ tested window. Intensity comparisons are local to the selected driveways.
 Boards, finish, letterbox details and paving extents are estimates. The
 2019 and 2024 records can represent different conditions.
 
+## Selwyn Road
+
+[White palings and low shrubs](https://bigfarts.github.io/auckland/?here=16832.885,4483.561,-2.4877,.018),
+[a cream wall](https://bigfarts.github.io/auckland/?here=16799.159,4505.59,-2.5792,.035)
+and [a stepped screen](https://bigfarts.github.io/auckland/?here=16871.755,4455.349,-2.6348,.013)
+use the registered street wall as their origin. Frontage observations come
+from KartaView contributor 40982 and Grab, sequence 3644289, 23 May 2021
+([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
+The 2024 Auckland point cloud tiles BA32_4335 and BA32_4336 supply positions,
+ground levels and heights. Some fences are classified as medium vegetation.
+Multiple camera views separate clumps beside a wall from the wall itself.
+
+- At 4075709, [frames 114–116](https://kartaview.org/details/3644289/115)
+  identify a white fence, low planting outside it and a dipped gate between
+  two capped posts. Fitting the post heads against the laser line from three
+  frames gives U 7.62 and 8.81 m. The gate in the viewer is centred at 8.18 m.
+  The front line has 33 returns with a 6.7 cm median offset. Another 41 low
+  class 4 returns lie on its street side. The vehicle gates seen in 2021
+  are open in the model. The central 1.87 m across the crossing has no
+  elevated returns in the 2024 flight.
+- At 4075712, [frames 108–110](https://kartaview.org/details/3644289/109)
+  show a wall with piers, climbing plants and a pale arched pedestrian gate.
+  The wall line has 78 elevated returns with a 13.2 cm median offset including
+  the vegetation. Thirteen returns continue across the previously inferred
+  driveway. The model keeps this stretch closed. The shrubs behind the wall
+  approximate the high foliage. Individual climbing stems are unresolved.
+- At 4075750, [frames 120–122](https://kartaview.org/details/3644289/122)
+  show a flush grey screen with a step around U 6 m. The front has 61 returns
+  with a 7.6 cm median offset and the return along the side has 22 with a
+  7.9 cm median offset. The median ground intensity across the entrance
+  strip is 1449 against 3546 on the adjacent lawn. Preserve the broad
+  grass panel behind the wall. A passage from this lawn to the driveway
+  is inferred through the side screen. The images do not resolve this gate.
+
+The entrances inside these gardens still use estimated door positions.
+Their connections, the gate hardware and materials are approximations.
+The [plant stations](vegetation-photo-beds.md) share the active garden
+frame. Changing the footprint, development sheet or approach road disables
+both the layout and its associated planting.
+
 ## Replay
 
-Use the two classified LAZ tiles with laspy, lazrs, NumPy and SciPy to
+Use both classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
 repeat the support checks. The Node test needs only the local viewer assets.
 
 ```sh
 python3 scripts/auckland/yard-survey.py "$LAS/BA31_3631.laz" "$LAS/BA31_3632.laz"
+python3 scripts/auckland/yard-survey.py --selwyn "$LAS/BA32_4335.laz" "$LAS/BA32_4336.laz"
 node test/yard-survey.mjs
+node test/yard-howick.mjs
+node test/yard-gates.mjs
 ```
 
 The Node test checks the actual road polygon, kerb drops, ground finishes,

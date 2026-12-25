@@ -44,7 +44,8 @@ export function fitWalkGate(b,q,e,t,left,right,s){
   const at=.5*(L+R),x=e.x+e.tx*at,z=e.z+e.tz*at
   const profile=gardenTerrain(b)
   const ground=(u,v=0)=>groundAt(profile,x+u*e.tx-v*e.tz,z+u*e.tz+v*e.tx)+.132
-  const kind=styleOf(s),colour=finish(s,kind)
+  const panel=q.yard?.swing?.[2]
+  const kind=panel?'timber':styleOf(s),colour=panel?.col??finish(s,kind)
   const gradeA=ground(-half),gradeB=ground(half)
   const deviation=gradeB-gradeA
   if(Math.abs(deviation)>.225)return
@@ -57,7 +58,7 @@ export function fitWalkGate(b,q,e,t,left,right,s){
   }
   const height=clamp(s.h-(kind==='steel'?.056:.041),.774,kind==='steel'?1.358:1.927)
   const hinge=s.key%2?-1:1
-  return {at,x,z,half,slope,sill:sill+.052,colour,height,kind,hinge,
+  return {at,x,z,half,slope,sill:sill+.052,colour,height,kind,hinge,panel,
     l:left[1]+jamb-at,r:right[0]-jamb-at,ground}
 }
 
@@ -110,7 +111,10 @@ function panels(b,p,s,tie){
     }
     return
   }
-  const low=.142,high=h-.149
+  // Open head above a solid lower panel. The signed arch follows the
+  // photographed centre rise or dip. Keep every rail in the moving leaf.
+  const panel=p.panel,open=panel?.rails
+  const low=.142,high=h-(panel?.sill??.149)
   for(const y of [low,high])bar(-a0,a0,-k*a0,k*a0,y,-.036,shade(col,.92))
   const reach=(a-.06)*hinge
   bar(reach,-reach,low+.031+k*reach,high-.031-k*reach,0,-.035,shade(col,.952))
@@ -119,14 +123,24 @@ function panels(b,p,s,tie){
   for(let i=0;i<n;i++){
     const x=step*(i+.5)-a
     const rise=(picket&&s.key%4!==2?.089*Math.cos(Math.PI*x/(2*a)):0)
-    const height=h+rise,base=k*x
+    const height=open?high-.014:h+rise,base=k*x
     const colour=shade(col,.936+.117*noise(i,885,s.key))
-    if(wood)tie(b,x,base+height*.5,0,blade,height,.023,0,colour,s.key+i*113)
+    if(wood)tie(b,x,base+height*.5,0,blade,height,.023,0,colour,s.key+i*113,false,!!panel)
     else picketBoard(b,x,base,base+height,blade,colour,s.key,i)
     for(const y of [low,high])screw(b,x,y+base,.0124,.00489,picket?shade(col,.37):galv)
   }
-  if(wood)tie(b,0,h+.008,0,.028,2*a*Math.hypot(1,k)+.003,.064,
-    Math.atan(k)-Math.PI*.5,col,s.key+717)
+  if(open){
+    const at=x=>h-.043+k*x+panel.curve*Math.cos(Math.PI*x/(2*a0))
+    bar(-a0,a0,k*-a0,k*a0,high,0,col)
+    for(let j=0;j<=open;j++){
+      const x=a0*(2*j/(open+1)-1),v=a0*(2*(j+1)/(open+1)-1)
+      b.beam(x,at(x),v,at(v),0,.082,.059,col,'paint')
+      if(!j)continue
+      const bottom=high+k*x
+      b.box(x,(at(x)+bottom)*.5,0,.047,at(x)-bottom,.036,col,'paint')
+    }
+  }else if(wood)tie(b,0,h+.008,0,.028,2*a*Math.hypot(1,k)+.003,.064,
+    Math.atan(k)-Math.PI*.5,col,s.key+717,false,!!panel)
 }
 
 // A higher road on the uphill side of a fence can put the first

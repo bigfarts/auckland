@@ -13,14 +13,15 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
-def read(files):
+def read(files, bounds):
+    west, east, north, south = bounds
     records = []
     for path in files:
         with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as tile:
             for block in tile.chunk_iterator(190000):
                 x = np.asarray(block.x) - 1756000
                 z = 5919600 - np.asarray(block.y)
-                use = (x > -9254) & (x < -8940) & (z > -590) & (z < -465)
+                use = (x > west) & (x < east) & (z > north) & (z < south)
                 if use.any():
                     records.append(np.column_stack([
                         x[use], z[use], np.asarray(block.z)[use],
@@ -93,10 +94,41 @@ class Sample:
         assert medians[1] > max(medians[0], medians[2])*1.21
 
 
+def selwyn(data):
+    print('4075709')
+    p = Sample(data, (16848.5, 4490.4, -.78823398, .61537565))
+    p.section((-2.51, -5.89), (14.285, -6.263), .24, 1.06, 1.614, 1.85, 25)
+    p.section((14.55, -6.29), (16.42, -6.32), 1.42, .53, None, 2.24, 0)
+    outer = (p.u > -.35) & (p.u < 13.95) & (p.w < -6.38 - .022*p.u) & (p.w > -7.57)
+    leaves = outer & (p.category == 4) & (p.height > .27) & (p.height < 1.19)
+    print('  outside palings', int(leaves.sum()), 'low class 4 returns')
+    assert leaves.sum() >= 36
+    print('4075712')
+    p = Sample(data, (16811.4, 4515.5, -.83617677, .54846003))
+    p.section((-2.317, -5.1), (14.113, -5.15), .273, 1.61, 1.98, 2.45, 55)
+    p.section((11.43, -5.14), (13.86, -5.15), .31, 1.51, 2.02, 2.39, 6)
+    print('4075750')
+    p = Sample(data, (16883.5, 4465.5, -.82676794, .56254313))
+    p.section((-4.627, -5.982), (11.965, -5.58), .24, 1.12, 1.55, 1.73, 45)
+    p.section((11.965, -5.58), (11.94, -.087), .27, 1.01, 1.46, 1.78, 15)
+    p.section((12.59, -5.58), (15.51, -5.58), .88, .52, None, 2.72, 0)
+    areas = []
+    for lo, hi in [(12.46, 15.49), (6.3, 10.72)]:
+        values = p.intensity[p.ground & (p.u > lo) & (p.u < hi) & (p.w < -.67) & (p.w > -3.72)]
+        assert len(values) > 46
+        areas.append(round(float(np.median(values))))
+    print('  drive, lawn median intensities', areas)
+    assert areas[0] < .61*areas[1]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('las', type=Path, nargs=2)
-    data = read(parser.parse_args().las)
+    parser.add_argument('--selwyn', action='store_true', help='Use Howick tiles BA32_4335 and BA32_4336')
+    args = parser.parse_args()
+    if args.selwyn:
+        return selwyn(read(args.las, (16780, 16912, 4430, 4543)))
+    data = read(args.las, (-9254, -8940, -590, -465))
     controls = Path(__file__).with_name('house-frontages.json')
     registered = {r['id']: r['base'] for r in json.loads(controls.read_text())}
     positions = {k: registered[k] for k in (3728257, -156254765136, -156254832326, 3728274)}

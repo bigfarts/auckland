@@ -15,6 +15,9 @@ import {moveLeaf} from '../src/auckland/streetscape-gate-motion.js'
 import {picketBoard} from '../src/auckland/streetscape-pickets.js'
 const {world,area}=district()
 const examples=[
+  [16838.28,4490.602,'Selwyn Road palings',true],
+  [16804.427,4513.947,'Selwyn Road arch',true],
+  [16872.334,4470.341,'Selwyn Road return',true],
   [6692.865,1767.91,'Lucia Glade',false],
   [7169.644,2221.122,'Pyatt Crescent',false],
   [-1054.162,-1084.888,'John Street',true],
