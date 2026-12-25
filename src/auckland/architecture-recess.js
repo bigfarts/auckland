@@ -40,11 +40,12 @@ export function footing(b,grade,l,r,z=0,reach=.374,strength=.397){
     a=c;f=k
   }
 }
-export function shadeEave(b,p,edge,foot,bottom,high,siding,grade){
+export function shadeEave(b,p,edge,foot,bottom,high,siding,grade,continuous=false){
   if(b.level||edge.w<.39)return
   const w=edge.w,left=-w*.5,right=w*.5
   const bounds=p.receiver={left,right,base:foot,head:high,z:siding?.036:.005}
-  recess(b,bounds,0,high-.042,w,.083,p.shed?.319:.716,p.modern?.384:.529)
+  // No horizontal soffit shadow through continuous masonry.
+  if(!continuous)recess(b,bounds,0,high-.042,w,.083,p.shed?.319:.716,p.modern?.384:.529)
   recess(b,bounds,0,bottom+.038,w,.098,.231,.242)
   if(!p.brick){
     recess(b,bounds,left+.047,(bottom+high)*.5,.082,high-bottom,.114,.358)

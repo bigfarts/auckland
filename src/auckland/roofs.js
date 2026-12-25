@@ -10,7 +10,7 @@ import {tierRecord,tierHeight} from './architecture-tier-plan.js'
 import {clamp} from './world.js'
 import {fold,flashing,vergeCap} from './architecture-crimp.js'
 import {measuredHeight,measuredRoof,pitchedEave} from './architecture-ridges.js'
-import {gableLaps,rakeBoards} from './architecture-gables.js'
+import {gableLaps,gablePanel,rakeBoards} from './architecture-gables.js'
 import {rimPoint,lintelReturn} from './architecture-lintels.js'
 import {gutterRun,catchment} from './architecture-spouting.js'
 import {nativeProjection} from './architecture-native.js'
@@ -296,8 +296,10 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
     const d=at(i)
     if(a.y>y+.001||d.y>y+.001){
       const l=split[i-1]*w,r=split[i]*w
-      const physical=home&&lining==='siding'&&!b.level&&gableLaps(b,e,l,r,a.y,d.y,y,home,col)
-      if(!physical){
+      const physical=home&&lining==='siding'&&!b.level&&gableLaps(b,e,l,r,a.y,d.y,y,home,col,course)
+      if(course?.veneer||course?.width){
+        gablePanel(b,e,l,r,a,d,y,col,course,enable&&b.level<2,!header&&!heads?.length)
+      }else if(!physical){
         const scale=lining==='batten'||lining==='archBrick'?1:.5
         const first=course?.first??0,span=course?.span??3.4
         const uv=lining==='siding'?[first,l/2.4,first,r/2.4,first+(d.y-y)/span,r/2.4,first+(a.y-y)/span,l/2.4]:

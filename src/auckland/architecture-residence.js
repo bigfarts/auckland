@@ -34,7 +34,7 @@ import {coveredSills,clearOpening,wallBlocked} from './architecture-opening-clea
 import {cappedFitting} from './architecture-entry-fixtures.js'
 import {displayWall} from './architecture-display.js'
 import {windowRuns} from './architecture-openings.js'
-import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
+import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,boardOffset,battenWidth,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {measuredSides,sideFinish,setbackFinish,measuredWindows,windowBlocksEntry} from './architecture-street-cladding.js'
 import {composition,surround} from './architecture-arrangement.js'
@@ -52,7 +52,7 @@ import {recoverRoof} from './architecture-recovery.js'
 import {joinReturns} from './architecture-dripline.js'
 import {shelter,soffit,wallReturn} from './architecture-overhang.js'
 import {partyLevel,domesticFittings} from './architecture-household.js'
-import {coordinatedPaint} from './architecture-home-colour.js'
+import {coordinatedPaint,infillPaint} from './architecture-home-colour.js'
 import {placement,placementEdge,previousCentre} from './architecture-placement.js'
 import {facadeModel} from './architecture-primary.js'
 import {datedDetails} from './architecture-history.js'
@@ -195,7 +195,38 @@ function chimney(b,m,lines,skin,p){
   })
 }
 
-function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
+// Explicit gable readings and mapped surfaces win over period. In an
+// inferred brick scheme, distinguish a light framed end from a modern
+// continuous brick veneer. Neither choice changes a roof or opening.
+export function gableFinish(p,low,observed=false){
+  let {material,body}=p
+  let apron
+  // A mapped concrete or stone wall does not establish the material
+  // of its framed end. Retain the rendered panel in the wall colour.
+  if(!observed&&(material==='archBlock'||material==='rock'))material='plaster'
+  else if(!observed&&!p.mappedWall&&p.wallCourse==null&&
+      (p.shed||material==='archBrick'||material==='plaster'&&p.modern)){
+    const measured=appearanceFor(p.id)
+    if(!measured?.finish&&measured?.wall==null){
+      if(p.shed){material='plaster';body=offwhite}
+      else if(material==='archBrick'&&!p.modern&&p.eraStyle!=='recent'){
+        material=p.old||p.eraStyle==='colonial'||p.eraStyle==='country'?'siding':'batten'
+        body=infillPaint(p)
+        apron=p.trim
+      }else if(material==='plaster'&&p.modern){
+        material='batten'
+        body=p.accent
+      }
+    }
+  }
+  const course=material==='archBrick'?{veneer:p,low}:
+    material==='batten'?{width:battenWidth(p),apron}:material==='siding'?gableCourse(p):null
+  return {material,body,course}
+}
+
+const accentCourse={width:1}
+
+function wall(b,e,p,l,r,bottom,high,street,accent,cuts,raked=false){
   const w=r-l,h=high-bottom
   const material=accent?'batten':p.material
   const colour=accent?p.accent:p.body
@@ -203,13 +234,17 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
   if(p.claddingBands||cuts?.length||b.level===0&&material==='siding'&&street)
     boarded=cutWall(b,e,p,l,r,bottom,high,street&&!b.level,accent,cuts||[],!!b.level)
   else if(material==='archBrick'){
+    const head=raked?.733:.92
     b.face('homeBrick',colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],
-      veneerUV(p,l,r,bottom,high),[.701,.701,.92,.92])
+      veneerUV(p,l,r,bottom,high),[.701,.701,head,head])
   }else{
     const tile=material==='batten'||material==='archBlock'?1:2.1
     const first=material==='siding'?sidingOrigin(p):0
     const end=material==='siding'?first+sidingSpan(p,h):0
-    const uv=material==='siding'?[first,0,first,w/2.4,end,w/2.4,end,0]:[0,0,w/tile,0,w/tile,h/tile,0,h/tile]
+    const offset=material==='batten'?boardOffset(e):0
+    const width=material==='batten'?battenWidth(p):tile
+    const s=offset/width,t=(w+offset)/width
+    const uv=material==='siding'?[first,0,first,w/2.4,end,w/2.4,end,0]:[s,0,t,0,t,h/tile,s,h/tile]
     b.face(material,colour,[l,bottom,0],[r,bottom,0],[r,high,0],[l,high,0],uv,[.701,.701,.92,.92])
   }
   if(b.level===2||w<.48)return
@@ -232,7 +267,7 @@ function wall(b,e,p,l,r,bottom,high,street,accent,cuts){
     }
     skirt(begin,r+.031)
   }
-  if(b.level===0){
+  if(b.level===0&&!raked){
     trimBetween(cuts,l,r,high-.255,high,.116,(a,c)=>{
       if(material==='siding')frieze(b,a,c,high,colour,p.trim)
       else bead(b,a,c,high-.242,high-.086,0,.08,shade(colour,.761),.861)
@@ -791,7 +826,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const projection=surveyedProjection(r)??(p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392)
   if(insetWalls&&roofline.style)joinReturns(wallLines,p.pavilion?.576:projection)
   if(tiers)closeTier(b,roofline,low,p,roofline.style?projection:.088)
-  const course=full&&p.material==='siding'?gableCourse(p):null
+  const finish=gableFinish(p,low)
   const overhang=tiers||cap||folded?null:layout&&shelter(m,b.region,lines,layout)
   if(overhang)soffit(b,p,overhang,roofline.wall)
   let shortEaves
@@ -893,8 +928,14 @@ export function residence(b,m,outline,lines,low,under,roofColour){
         plan.originalDeckY=prior.level+(stack.plate-prior.level)/prior.rows
       }
       foundation(b,p,band,l,r,bottom,grade,plan,party==null&&under==null?height:null)
-      wall(b,e,p,l,r,bottom,height,street,accent,plan?.cuts)
-      if(!combined)shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade)
+      // A brick gable has no level soffit here. Omit the deep horizontal
+      // frieze, leaving room for a narrow drip at a change of material.
+      const raked=!b.level&&p.brick&&!accent&&!p.shed&&!local&&!inset&&!combined&&skin.style&&
+        (eaves?.cuts??pitchStations(rim,skin,header)).some(t=>
+          skin(rim.x+t*(rim.u-rim.x),rim.z+t*(rim.v-rim.z))>low+height+.246)
+      wall(b,e,p,l,r,bottom,height,street,accent,plan?.cuts,raked)
+      if(!combined)shadeEave(b,p,e,foot,bottom,height,p.material==='siding'&&street&&!accent,grade,
+        raked&&finish.material==='archBrick')
       if(!facade)return
       if(!local?.wall)composition(b,e,p,plan,level,height,rows,street)
       if(street)periodWindows(b,p,e,plan,level,height)
@@ -913,9 +954,11 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     }))
     if(layout?.shutters)continue
     const gable=local?.gable??p
-    const lining=local?gable.material:p.material==='siding'?'siding':p.modern?'batten':'plaster'
-    const tone=local?gable.body:p.material==='siding'?p.body:p.modern?p.accent:offwhite
-    const laps=local?(full&&lining==='siding'?gableCourse(gable):null):course
+    const face=local?gableFinish(gable,low,true):finish
+    const panel=accent&&!local&&face.material!=='siding'
+    const lining=panel?'batten':face.material
+    const tone=panel?p.accent:face.body
+    const laps=panel?accentCourse:face.course
     if(depth<over)(shortEaves??=new Set()).add(j)
     const first=water?.runs.length
     fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed,!skin.style,lining,depth,street?gable:null,header,laps,water,eaves)

@@ -103,6 +103,12 @@ export function streetPaint(city){
   }
 }
 
+// Painted infill above an older brick veneer commonly echoes the
+// joinery. Keep a light ground even where the frame is dark aluminium.
+export function infillPaint(p){
+  return blend(shell[p.salt>>>2&7],p.trim,.334)
+}
+
 export function coordinatedPaint(m,p){
   if(p.shed)return p
   const form=p.period==='villa'?11:p.brick?15:p.bungalow?13:12

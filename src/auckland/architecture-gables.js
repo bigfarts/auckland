@@ -3,12 +3,13 @@
 // taper to a point while the grain continues around the middle joint.
 import {shade} from '../mesh.js'
 import {clamp,noise} from './world.js'
-import {bead} from './architecture-panelling.js'
+import {bead,boardOffset,gableCourse} from './architecture-panelling.js'
+import {veneerUV} from './architecture-veneer.js'
 import {recess} from './architecture-recess.js'
 
-export function gableLaps(b,e,l,r,u,v,base,p,col){
-  const shingle=p.craft&&e.w>3.21&&p.salt%4!==0
-  const pitch=shingle?.189:p.old?.151:p.salt%4===0?.183:.159
+export function gableLaps(b,e,l,r,u,v,base,p,col,course){
+  const shingle=p.craft&&p.material==='siding'&&e.w>3.21&&p.salt%4!==0&&p.wallCourse==null&&!p.mappedWall
+  const pitch=shingle?.189:(course?.span??gableCourse(p).span)/21
   const offset=shingle?.026:p.old?.029:.022
   const A=u-base,C=v-base,high=Math.max(A,C)
   const rise=C-A,w=r-l
@@ -25,7 +26,7 @@ export function gableLaps(b,e,l,r,u,v,base,p,col){
     const tone=shade(col,shingle?.834+.157*seed:.943+.104*seed)
     const depth=t=>.004+offset*(1-(t-a)/pitch)
     // A new stagger each row, preserving grain across a change of slope.
-    const uv=(s,h)=>shingle?[s+(j%2)*.0675+j*.405,seed+h]:[(j+(h-a)/pitch)/21,seed+s/2.4]
+    const uv=(s,h)=>shingle?[s+(j%2)*.0675+j*.405,seed+h]:[(j+.199+.721*(h-a)/pitch)/21,seed+s/2.4]
     const strip=(m,n)=>{
       if(n-m<.0003)return
       const i=left(m),u=right(m),s=left(n),t=right(n)
@@ -42,6 +43,42 @@ export function gableLaps(b,e,l,r,u,v,base,p,col){
     else strip(a,c)
   }
   return true
+}
+
+// Clip the two bends of a small head flashing where the inclined
+// soffit meets the masonry. No plates across a doorway in the rake.
+function drip(b,e,l,r,a,d,y,tone){
+  const k=a.y-a.bottom-y-.026,h=d.y-d.bottom-y-.026
+  if(k<=0&&h<=0)return
+  const x=k>=0?l:l+(r-l)*k/(k-h)
+  const u=h>=0?r:l+(r-l)*k/(k-h)
+  if(u-x<.021)return
+  const pt=(s,v,t)=>[e.x+e.nz*s+e.nx*t,y+v,e.z-e.nx*s+e.nz*t]
+  const P=pt(x,0,.045),Q=pt(u,0,.045)
+  b.face('paint',tone,pt(x,-.038,.045),pt(u,-.038,.045),Q,P,null,[.463,.463,.764,.764])
+  b.face('paint',tone,P,Q,pt(u,.011,0),pt(x,.011,0))
+}
+
+// The running bond on the wall below is centred on e and measured
+// vertically from the house datum. Vertical boards have a world offset.
+// End the face precisely at the wall plate to avoid a coplanar stripe.
+export function gablePanel(b,e,l,r,a,d,y,col,course,detail,clear){
+  const {veneer,low,width,apron}=course
+  const u=a.y>y+.0001?a.y:y,v=d.y>y+.0001?d.y:y
+  let uv
+  if(veneer)uv=veneerUV(veneer,l-e.w*.5,r-e.w*.5,y-low,v-low,u-low)
+  else{
+    const offset=boardOffset(e),s=(l+offset)/width,t=(r+offset)/width
+    uv=[s,0,t,0,t,v-y,s,u-y]
+    if(apron!=null&&!b.level&&clear)drip(b,e,l,r,a,d,y,apron)
+  }
+  const P=[a.x,y,a.z],Q=[d.x,y,d.z],R=[d.x,v,d.z],S=[a.x,u,a.z]
+  const material=detail?veneer?'homeBrick':'batten':'far'
+  const base=veneer?.733:.932
+  if(v===y){
+    uv[4]=uv[6];uv[5]=uv[7]
+    b.face(material,col,P,Q,S,null,uv,[base,.693,.693])
+  }else b.face(material,col,P,Q,R,u===y?null:S,uv,[u===y?.693:base,base,.693,.693])
 }
 
 const ebony=0x363634

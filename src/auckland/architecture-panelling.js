@@ -66,6 +66,15 @@ export function gableCourse(p){
   return {first:sidingOrigin(p),span:21*boardCover(p)}
 }
 
+export function boardOffset(e){
+  const origin=e.x*e.nz-e.z*e.nx
+  return origin-12*Math.floor(origin/12)
+}
+
+export function battenWidth(p){
+  return p.material==='batten'&&p.wallCourse?p.wallCourse/.135:1
+}
+
 export function weatherSkin(b,p,l,r,bottom,high,colour,cuts,relief){
   const height=high-bottom
   const courses=boardCount(p,height)
@@ -153,11 +162,10 @@ export function cutWall(b,e,p,l,r,bottom,high,street,accent,cuts,folded=false){
   // window aperture cannot reset the texture phase on the far jamb.
   const tile=id==='archBrick'||id==='archBlock'||id==='batten'||id==='siding'?1:2.1
   // The vertical board texture has a nominal 135 mm repeat in U.
-  const width=id==='batten'&&p.material===id&&p.wallCourse?p.wallCourse/.135:tile
+  const width=id==='batten'?battenWidth(p):tile
   const spans=id==='siding'?sidingSpan(p,h)/h:0
   const first=id==='siding'?sidingOrigin(p):0
-  const origin=e.x*e.nz-e.z*e.nx
-  const offset=origin-12*Math.floor(origin/12)
+  const offset=boardOffset(e)
   const row=[bottom,high]
   // Aperture heads and sills already subdivide a folded street wall.
   if(h>1.54&&!folded)row.splice(1,0,bottom+.473,high-.492)
