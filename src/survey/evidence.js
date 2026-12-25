@@ -4,6 +4,7 @@ import {gunzipSync} from '../../vendor/three/fflate.module.js'
 import {corners} from '../auckland/architecture-rings.js'
 import {structureStamp} from '../auckland/architecture-plan-stamp.js'
 import {observedFaces} from '../auckland/architecture-band-plan.js'
+import {photoSegment} from '../auckland/architecture-street-cladding.js'
 import {bandPages} from '../auckland/architecture-band-index.js'
 import {photographs,additionalWalls} from './photos.js'
 const states=['sparse','low','mixed','volume','edges']
@@ -25,11 +26,12 @@ function elevation(record,x,z,u,v,slots,offset=0){
 
 const wallTable=new Map()
 for(const [id,stamp,,,,rows] of observedFaces){
-  const q={stamp,walls:rows.length,lines:[],glass:[]}
-  for(const [x,z,u,v,,s] of rows){
-    const slots=Array.isArray(s)?s:[...(s?.upper||[]),...(s?.ground||[])]
-    elevation(q,x*.1,z*.1,u*.1,v*.1,slots)
+  const q={stamp,walls:0,lines:[],glass:[]}
+  for(const row of rows){
+    const segment=photoSegment(row)
+    if(segment)elevation(q,...segment)
   }
+  q.walls=q.lines.length
   wallTable.set(id,q)
 }
 for(const [key,page] of Object.entries(bandPages))for(const plan of page.plans){

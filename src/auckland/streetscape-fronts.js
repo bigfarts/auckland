@@ -32,6 +32,7 @@ import {sealDistance} from './road-footprint.js'
 import {groundAt} from './streetscape-height.js'
 import {clinicX,clinicWalls} from './streetscape-eden.js'
 import {albanFront} from './streetscape-alban.js'
+import {displayLip} from './streetscape-display-court.js'
 import {shopCrossings} from './streetscape-shop-courts.js'
 import {shopGaps} from './streetscape-shop-gaps.js'
 import {localEdge,freeIntervals,lotLines} from './streetscape-lot-lines.js'
@@ -1514,6 +1515,7 @@ export function boundaries(b,all){
   if(b.level===2&&!b.batches.has('far')&&!b.batches.has('paint'))return
   clinic(b)
   albanFront(b)
+  displayLip(b)
   const paths=accessPaths(b,15)
   attachedSteps(b,paths)
   courtyards(b,paths)

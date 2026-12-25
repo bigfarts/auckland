@@ -458,6 +458,51 @@ def verify_entry(row, source, photos, frames, record):
     return result
 
 
+def verify_display(row, source, photos, frames, record):
+    """Check the observed glass, awning and entrance against the same wall."""
+    width = math.hypot(row[8]-row[6], row[9]-row[7])*.1
+    read = strip_reader(row, source, photos, frames)
+    plane_depth = row[11]
+    last = 0
+    for l, r, sill, head, left, right, step, rail, inset in record['run']:
+        if not (last <= l <= left < right <= r <= width and .7 <= right-left <= 1.5
+                and 0 < sill-step < .9 and 1.82 < rail-step < 2.5 and
+                .16 < head-rail < .75 and .02 <= inset <= .95):
+            raise ValueError('Invalid display opening')
+        last = r
+        # Compare above the step and below the transom. Also verify a
+        # sill, an upper light and the recess within a larger unit.
+        for u, direction in [(l, -1), (r, 1)]:
+            read(plane_depth, [u-.14, u+.14, sill+.42, rail-.34], direction, minimum=7)
+        if left > l+.5:
+            for u in (left, right):
+                read(plane_depth, [u-.14, u+.14, sill+.42, rail-.34], -1)
+        a, b = (l+.2, left-.2) if left > l+.8 else (right+.4, r-.2)
+        read(plane_depth, [a, b, sill-.14, sill+.14], 1, True, minimum=12)
+        read(plane_depth, [l+.17, right-.15, head-.14, head+.14], -1, True)
+    end = 0
+    for l, r, projection, cap, low, *ties in record['covers']:
+        if not (end <= l < r <= width and 0 < projection <= 3.6
+                and 2.45 <= low < cap and .12 <= cap-low <= .61):
+            raise ValueError('Invalid awning profile')
+        end = r
+        if ties:
+            high, supports = ties
+            if high < cap+.24 or any(x <= l or x >= r for x in supports):
+                raise ValueError('Invalid awning ties')
+        for y, sense in [(low, -1), (cap, -1)]:
+            read(plane_depth-projection, [l+.4, r-.4, y-.14, y+.14], sense, True)
+    end = 0
+    for u, top in record['profile']:
+        if not (end < u <= width+.02 and 2.5 <= top <= 6.5):
+            raise ValueError('Invalid parapet profile')
+        end = u
+    if abs(end-width) > .02:
+        raise ValueError('Incomplete display profile')
+    l, r, step = record['run'][record['primary']][4:7]
+    return {'u': round(50*(l+r)), 'sill': round(step*100), 'display': record}
+
+
 def verify_return(row, source, photos, frames, record):
     """A partly visible wall can retain its ordinary unseen openings."""
     left, right = record['extent']
@@ -567,6 +612,14 @@ def compile_walls(data, photos):
             raise ValueError('Duplicate side observation')
         entrances = source.get('entries', [])
         doors = {(fid, k): (frames, record) for fid, k, frames, record in entrances}
+        upper = source.get('setbackWindows', [])
+        setbacks = {(fid, k): (face, observations) for fid, k, face, observations in upper}
+        if len(setbacks) != len(upper):
+            raise ValueError('Duplicate setback controls')
+        displays = source.get('displays', [])
+        fronts = {(fid, k): (frames, record) for fid, k, frames, record in displays}
+        if len(fronts) != len(displays):
+            raise ValueError('Duplicate displays')
         if len(doors) != len(entrances):
             raise ValueError('Duplicate entries')
         if len(traced) != len(source.get('windows', [])) or len(ground) != len(measured):
@@ -611,8 +664,34 @@ def compile_walls(data, photos):
                     if 'repeat' in record:
                         slots['entry']['repeat'] = estimated_repeat(row, source, photos, frames,
                                                                     record['repeat'], slots)
+            setback = setbacks.pop((row[0], row[5]), None)
+            if setback:
+                if slots or not isinstance(row[11], (int, float)) or not .35 <= row[11] <= 5:
+                    raise ValueError('Invalid setback observation')
+                # A pole can obscure a different light in each frame.
+                # Require a pair of clear views of each complete sash.
+                face, observations = setback
+                points = np.array(face).reshape(2, 2)*.01
+                starts = np.array(row[6:10]).reshape(2, 2)*.1
+                along = (starts[1]-starts[0])/length
+                inward = [along[1], -along[0]]
+                if (np.max(abs((points-starts) @ inward-row[11])) > .34
+                        or (points[1]-points[0]) @ along < 2.):
+                    raise ValueError('Upper wall outside the calibrated plane')
+                units = []
+                for frames, box in observations:
+                    window, = verify_windows(row, source, photos, frames, [box])
+                    if units and units[-1][1]+28 > window[0]:
+                        raise ValueError('Overlapping setback apertures')
+                    units.append(window)
+                slots = {'upper': units, 'inset': row[11], 'returnCm': face}
+            display = fronts.pop((row[0], row[5]), None)
+            if display:
+                if slots or len(marks) != 1:
+                    raise ValueError('Conflicting display controls')
+                slots = {'entry': verify_display(row, source, photos, *display)}
             entries.setdefault(key, []).append((row[6:10], marks, slots))
-        if traced or ground or doors or colours or sides:
+        if traced or ground or doors or colours or sides or fronts or setbacks:
             raise ValueError('Opening without a measured wall')
     return entries
 

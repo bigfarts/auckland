@@ -39,20 +39,30 @@ function survey(raw){
   }
   const tone=(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue)
   return {x:x*.1,z:z*.1,u:u*.1,v:v*.1,tone,centre,bands,windows,ground,trim:lights?.trim,visible:lights?.visible,
-    entry:lights?.entry,gable:spans[0][1]==='g'}
+    entry:lights?.entry,inset:lights?.inset,returnCm:lights?.returnCm,gable:spans[0][1]==='g'}
 }
 
 for(const [id,stamp,i,j,salt,raw] of observedFaces){
   const walls=raw.map(survey)
-  byHouse.set(id,{stamp,walls})
+  const display=walls.find(q=>q.entry?.display)?.entry.display
+  byHouse.set(id,{stamp,walls,display})
   const key=i*65536+j
   if(!byCell.has(key))byCell.set(key,[])
   byCell.get(key).push({salt,walls,x:Math.floor(i/20)*1200+600,z:Math.floor(j/20)*1200+600})
 }
 
+// Keep a photographed display window, its doors and the court under
+// the same guard if an archived roof or a shop classification changes.
+export function displayFrontage(r){
+  const row=byHouse.get(r[0])
+  if(row?.display&&row.stamp===structureStamp(r)&&
+     row.display.source.every((value,i)=>r[i<2?i+3:i+4]===value)&&
+     !r[9]&&!r[10]?.length&&!r[11]?.length&&!r[13]?.length&&!r[14]?.length)return row.display
+}
+
 export function measuredSides(m){
   const row=byHouse.get(m.id)
-  if(row&&structureStamp(m.r)===row.stamp)return row.walls
+  if(row&&(row.display?displayFrontage(m.r):structureStamp(m.r)===row.stamp))return row.walls
 }
 
 function face(sides,x,z,u,v,tolerance){
@@ -66,7 +76,7 @@ function face(sides,x,z,u,v,tolerance){
 // gable-only reading cannot paint an obscured ground floor or garage.
 export function sideFinish(sides,e,base){
   const q=face(sides,e.x,e.z,e.u,e.v,.002)
-  if(!q)return
+  if(!q||q.inset)return
   const p={...base,...q.centre}
   if(q.gable)return {gable:p}
   if(q.windows||q.ground||q.entry?.repeat)p.observedWindows=q
@@ -77,7 +87,7 @@ export function sideFinish(sides,e,base){
     }))
     p.shellTone=q.tone
   }
-  return {wall:p,gable:p}
+  return {wall:p,gable:p,display:q.entry?.display}
 }
 
 // An observed entry is tied to the same pair of surveyed corners as
@@ -148,6 +158,55 @@ export function measuredWindows(p,e,floor,high,grade,detail,lower=false,entry=nu
   return result
 }
 
+// An upstairs photograph can be registered to the long outside wall
+// even when the actual sash plane is recessed. Match both ends of the
+// measured upper return. The 30 cm allowance is for camera depth only.
+function insetExtent(q,x,z,u,v,tolerance=.002){
+  if(!q.inset||!q.windows?.length||q.returnCm?.length!==4)return
+  if([x,z,u,v].some((t,i)=>Math.abs(q.returnCm[i]*.01-t)>tolerance))return
+  const w=Math.hypot(q.u-q.x,q.v-q.z),a=(q.u-q.x)/w,b=(q.v-q.z)/w
+  const start=(x-q.x)*a+(z-q.z)*b,end=(u-q.x)*a+(v-q.z)*b
+  const depth=(x,z)=>(x-q.x)*b-(z-q.z)*a
+  const span=Math.hypot(u-x,v-z)
+  if(start<-.024||end>w+.024||end-start<span*.999||span<1.2||
+    Math.max(Math.abs(depth(x,z)-q.inset),Math.abs(depth(u,v)-q.inset))>.3)return
+  if(q.windows.some(([l,r])=>l*.01<start+.17||r*.01>end-.17))return
+  return {start,scale:span/(end-start)}
+}
+
+export function setbackFinish(sides,e,base){
+  for(const q of sides){
+    const range=insetExtent(q,e.x,e.z,e.u,e.v)
+    if(!range)continue
+    const local=t=>(t-100*range.start)*range.scale
+    const windows=q.windows.map(([left,right,sill,head,posts,...rest])=>
+      [local(left),local(right),sill,head,posts.map(local),...rest])
+    const observedWindows={...q,x:e.x,z:e.z,u:e.u,v:e.v,windows}
+    return {...base,...q.centre,observedWindows}
+  }
+}
+
+// Only draw the portion of a measured surface which is visible in the
+// model. In particular the upstairs windows do not lie on the eave line
+// used to register the original photograph.
+export function photoSegment(raw){
+  const q=survey(raw)
+  if(q.inset){
+    const [x,z,u,v]=q.returnCm.map(t=>t*.01)
+    const upper=setbackFinish([q],{x,z,u,v})?.observedWindows
+    if(upper)return [x,z,u,v,upper.windows]
+    return
+  }
+  const slots=[...(q.windows||[]),...(q.ground||[])]
+  for(const [l,r,,,a,b] of q.entry?.display?.run||[]){
+    // Fixed display bays only. A short door return or transom is part
+    // of the entrance and not a second window on the primary wall.
+    for(const [left,right] of [[l,a],[b,r]])if(right-left>=.15)
+      slots.push([left*100,right*100])
+  }
+  return [q.x,q.z,q.u,q.v,slots]
+}
+
 // Legacy panoramas use absolute floats. AKV2 positions are signed 1/32 m
 // from the sheet centre. Verify the tenant in the owner cell and both end
 // points of a domestic quad before replacing its single distant tone.
@@ -160,8 +219,10 @@ export function measuredShell(city,k,salt){
   const packed=p instanceof Int16Array
   for(const row of rows){
     if(row.salt!==salt)continue
-    const q=packed?face(row.walls,row.x+p[t]/32,row.z+p[t+2]/32,row.x+p[t+3]/32,row.z+p[t+5]/32,.018):
-      face(row.walls,p[t],p[t+2],p[t+3],p[t+5],.002)
-    if(q&&!q.gable)return q.tone
+    const x=packed?row.x+p[t]/32:p[t],z=packed?row.z+p[t+2]/32:p[t+2]
+    const u=packed?row.x+p[t+3]/32:p[t+3],v=packed?row.z+p[t+5]/32:p[t+5]
+    const q=face(row.walls,x,z,u,v,packed?.018:.002)
+    if(q&&!q.gable&&!q.inset)return q.tone
+    for(const upper of row.walls)if(upper.inset&&insetExtent(upper,x,z,u,v,packed?.018:.002))return upper.tone
   }
 }

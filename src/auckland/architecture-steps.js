@@ -268,11 +268,43 @@ function plan(world,m,f){
 export function unitStairs(world,m,local){
   return eligible(m)&&!schoolBuilding(m,world)?plan(world,m,local):null
 }
+// The same outer wall can have more than one stepped threshold.
+// Fit the hidden rises to the actual street slope independently.
+function displayStairs(world,m,f,q){
+  const e=f.front,base=m.r[2]*.1
+  const grade=(x,d)=>world.terrain(e.cx+x*e.nz+d*e.nx,e.cz-x*e.nx+d*e.nz)-base
+  const clear=setback(world,f),steps=[]
+  for(const unit of q.run){
+    const [u,v,y]=unit.slice(4,7)
+    const x=(u+v-e.w)*.5,width=v-u+.344,depth=.36
+    const l=x-width*.5,r=x+width*.5
+    if(l<=-e.w*.5||r>=e.w*.5)return
+    const flight=stairRun(grade,x,y,width,depth,.99)
+    const length=depth+flight.run*flight.count
+    // Share any crossfall at the toe over all rises, so the downhill
+    // edge doesn't end in a large drop to the surrounding court.
+    const toe=Math.min(grade(l,length),grade(x,length),grade(r,length))
+    if(flight.count)flight.rise=(y-toe)/(flight.count+1)
+    if(length>Math.min(clear(l),clear(r))||flight.rise>.187||flight.narrow||
+       [l,x,r].some(t=>Math.abs(y-flight.count*flight.rise-grade(t,length))>.19||
+         world.blocked(e.cx+t*e.nz+length*e.nx,e.cz-t*e.nx+length*e.nz,.24,a=>a.id!==m.id)))return
+    steps.push({e,x,y,l,r,width,depth,base,canopy:false,room:f.door.head-y,
+      observed:f.door.observed,...flight})
+  }
+  return steps
+}
+
 export function stepPlan(world,m,layout){
   if(!eligible(m)||schoolBuilding(m,world))return null
   if(!plans.has(m)){
     const f=layout||frontage({region:world},m)
-    if(f?.units){
+    const display=f?.door?.observed?.display
+    const flights=display&&!f.units&&displayStairs(world,m,f,display)
+    if(flights){
+      const primary=flights[display.primary]
+      plans.set(m,{...primary,flights})
+      additionalPlans.set(m,flights.filter(q=>q!==primary))
+    }else if(f?.units){
       const primary=f.units.find(unit=>unit.door===f.door)
       plans.set(m,primary.steps)
       additionalPlans.set(m,f.units.filter(q=>q!==primary).map(q=>q.steps))

@@ -16,6 +16,7 @@ import {turningFront} from './streetscape-turns.js'
 export {vehicleAccess,usableRoad,vergeDepth,footwaySides,footwayOffset,vergeLanes} from './streetscape-verge.js'
 import {edenAccess,edenFronts} from './streetscape-eden.js'
 import {albanCourt} from './streetscape-alban.js'
+import {displayCourt} from './streetscape-display-court.js'
 import {lotFront} from './streetscape-lot-lines.js'
 import {trunkInPath} from './vegetation-measured.js'
 import {crossingObservation,reading} from './streetscape-vehicle-survey.js'
@@ -679,7 +680,7 @@ function plan(b,m){
   // Cathedral's west wing have dedicated courts, despite the house tag.
   if(dismantled.has(m.id)||m.id===3969914||m.id===4014975||m.id===4014979||m.id===-166256927287)return
   if(![1,2,9].includes(m.r[6])||publicShell(m.r)||commercialUse(m.r)||schoolBuilding(m,b.region))return
-  if(attachedCandidate(m.r)&&attachedPlan(b.region,m))return
+  if(displayCourt(m.r)||attachedCandidate(m.r)&&attachedPlan(b.region,m))return
   const f=frontage(b,m)
   const yard=surveyedYard(b.region,m,f)
   if(yard)return yard
@@ -1158,6 +1159,8 @@ function arcadeAprons(walk,points,pads){
 }
 function apronPlan(region,m){
   if(m.id===3967772)return albanCourt
+  const display=displayCourt(m.r)
+  if(display)return display
   // The historic Sonoma and University House on Princes have gated
   // garden frontages. Their office/retail tags do not imply a car park.
   if(m.id===3973006||m.id===3973002)return

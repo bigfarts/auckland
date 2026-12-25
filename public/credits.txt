@@ -165,6 +165,12 @@ https://kartaview.org/details/3587601/55
 https://kartaview.org/details/3315569/207
 https://kartaview.org/details/3595337/15
 https://kartaview.org/details/3592545/65
+
+Selwyn Road wall finishes, window and entrance layouts, awnings and stepped parapet. KartaView contributor 40982 and Grab, sequence 3644289, frames 82–131, 23 May 2021. The adapted measurements in scripts/auckland/street-cladding.json and src/auckland/architecture-street-cladding-data.js are available under CC BY-SA 4.0. No photographs or business names are included. Building outlines and elevation controls use the LINZ and Regional Software Holdings sources above.
+https://kartaview.org/details/3644289/114
+https://kartaview.org/details/3644289/125
+https://creativecommons.org/licenses/by-sa/4.0/
+
 Toru Street and Titoki Street roofs and façades. KartaView contributor 40982 and Grab, 17 November 2019, sequence 3592545 frames 49–80, 91–94 and 98–100. The adapted observations in scripts/auckland/house-frontages.json, src/auckland/architecture-frontage-data.js and src/auckland/streetscape-yard-survey.js are shared under CC BY-SA 4.0. No photographs are distributed. Ground, orientation, clearances and roof surfaces use Auckland 2024 LiDAR, Regional Software Holdings Limited, CC BY 4.0, tiles BA31_3631 and BA31_3632, the 2024–25 Auckland Council orthophoto, NZ Building Outlines and © OpenStreetMap contributors as above.
 
 Red Beach stepped roofs. Measurements from the 2024 Auckland Part 1 LiDAR, tiles AZ31_4941 and AZ31_4942, Regional Software Holdings Limited, CC BY 4.0, and Auckland Council 7.5 cm urban aerials, 2024–25. Original outlines from © OpenStreetMap contributors, ways 886342452, 1106729308 and 1106771052. The plan controls and their derived records in scripts/auckland/roof-sections.json and src/auckland/architecture-section-data.js are available under ODbL 1.0. See scripts/auckland/roof-sections.md for methods and assumptions.

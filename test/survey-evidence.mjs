@@ -19,7 +19,7 @@ const all=process.argv.includes('--all')
 const stats=JSON.parse(readFileSync(new URL('survey-data/coverage.json',root)))
 const group=key=>key.split('_').map(q=>Math.floor(+q/5)).join('_')
 const selection=all?readdirSync(archive('sheets/')).filter(n=>n.endsWith('.js')).map(n=>n.slice(0,-3)):
-  ['0_0','3_-3','-8_-1','-7_-7','-12_-1','11_11','12_11','-1_-5','-4_-24','-1_0','-1_2','-1_3']
+  ['0_0','3_-3','-8_-1','-7_-7','-12_-1','11_11','12_11','-1_-5','-4_-24','-1_0','-1_2','-1_3','14_3']
 const totals={sheets:0,plans:0,interior:0,pairs:0,walls:0,windows:0}
 const classes={source:{},outline:{},laser:{},roofs:{}}
 function count(category,label){
@@ -27,7 +27,7 @@ function count(category,label){
   group[label]=(group[label]||0)+1
 }
 let packet,cache
-const observed=new Map([[3728302,1],[-156254832326,9],[-156254765136,6],[-886342452,6],[3977988,4],[3967222,6],[4032728,2]])
+const observed=new Map([[3728302,1],[-156254832326,9],[-156254765136,6],[-886342452,6],[3977988,4],[3967222,6],[4032728,2],[4075709,3],[4075724,6]])
 const references=new Set(photographs.map(q=>q[0]))
 assert.equal(references.size,photographs.length)
 for(const {id,pages} of additionalWalls)if(pages)references.add(id)
@@ -64,6 +64,17 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
     if(q.walls){
       const f={id:q.id,stamp:q.stamp,evidence:q}
       const record=recordedWalls(f)
+      if(q.id===4075709){
+        assert.deepEqual(record.lines,[[16847.63,4492.83,16838.88,4499.67]])
+        for(const [x,z,u,v] of record.glass){
+          assert(Math.abs((x-16847.63)*6.84+(z-4492.83)*8.75)<.001)
+          assert(Math.hypot(x-u,z-v)>.65&&Math.hypot(x-u,z-v)<.73)
+        }
+      }
+      if(q.id===4075724){
+        const widths=record.glass.slice(-3).map(([x,z,u,v])=>Math.round(100*Math.hypot(x-u,z-v)))
+        assert.deepEqual(widths,[152,153,287])
+      }
       assert.equal(record.lines.length,q.walls)
       assert.equal(record.glass.length,q.windows)
       if(record.pages){

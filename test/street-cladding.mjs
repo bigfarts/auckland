@@ -157,11 +157,12 @@ for(const [id,,i,j] of streetCladding){
       const slots=p.observedWindows.ground
       records.push([e,slots])
       total.ground+=slots.length
-      const verify=(line=e,grade=0)=>measuredWindows(p,line,.3,2.82,()=>grade,true,true)
+      const high=Math.max(2.82,...slots.map(unit=>unit[3]*.01+.19))
+      const verify=(line=e,grade=0)=>measuredWindows(p,line,.3,high,()=>grade,true,true)
       assert.equal(verify()?.length,slots.length)
       assert.equal(verify({...e,x:e.x+.1}),undefined)
       assert.equal(verify(e,1.5),undefined)
-      assert.equal(measuredWindows(p,e,slots[0][2]*.01-.04,2.82,()=>0,true,true),undefined)
+      assert.equal(measuredWindows(p,e,slots[0][2]*.01-.04,high,()=>0,true,true),undefined)
       const centre=(slots[0][0]+slots[0][1])*.005-e.w*.5
       assert(windowBlocksEntry(walls,e,centre,1.1))
       assert(!windowBlocksEntry(walls,{...e,x:e.x+.1},centre,1.1))
@@ -247,9 +248,13 @@ for(const [id,,i,j] of streetCladding){
     }
   }
   assert.deepEqual(base,before)
-  assert.equal(faces,walls.length,id)
+  // An upper setback belongs to the separately fitted roof ring.
+  // It must never replace the finish on the lower front wall.
+  const setbacks=walls.filter(q=>q.inset)
+  for(const q of setbacks)assert.equal(sideFinish(walls,q,base),undefined)
+  assert.equal(faces+setbacks.length,walls.length,id)
   total.homes++
-  total.faces+=faces
+  total.faces+=faces+setbacks.length
   total.gables+=gables
   for(const level of [0,1,2]){
     const batch=new District(world,m.x-30,m.z-30,60,level,1)

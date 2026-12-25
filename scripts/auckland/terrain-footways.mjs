@@ -14,6 +14,28 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {district} from '../../test/district.mjs'
 import {unpackSheet} from '../../src/auckland/archive.js'
 import {fitSide} from './terrain-crossfall.mjs'
+import {laneStamp} from '../../src/auckland/architecture-plan-stamp.js'
+import {footwayOffset} from '../../src/auckland/streetscape-verge.js'
+import {datum,edge} from '../../src/auckland/contours.js'
+
+// Six measured grid posts at the Selwyn Road return. The path moved
+// towards its kerb. Keep the road grade and both packet edges intact.
+// Source and blended target in 1/64 m NZVD2016. See display-court.md.
+function kerbReturn(s,changes){
+  if(s.i!==14||s.j!==3)return
+  const r=s.r.find(q=>q[0]===28462419)
+  if(!r||laneStamp(r)!==1674093210||footwayOffset(r,-1)!==1.02)return
+  const updates=[]
+  for(const [x,z,source,target] of [
+    [16908,4420,924,925],[16909,4419,932,926],[16910,4418,935,929],
+    [16910,4419,923,915],[16911,4418,919,913],[16911,4419,913,907]
+  ]){
+    const k=x-s.x+(z-s.z)*edge
+    if(s.mesh[k]+datum*64!==source||changes.some(([i])=>i===k))return
+    updates.push([k,target-source])
+  }
+  changes.push(...updates)
+}
 
 const option=flag=>process.argv.find(a=>a.startsWith(flag+'='))?.slice(flag.length+1)
 const out=option('--out'),selection=option('--keys')
@@ -62,6 +84,7 @@ for(const key of targets.sort()){
   world.tiles.set(key,s)
   const count={}
   const changes=fitSide(world,s,count)
+  kerbReturn(s,changes)
   totals.stations+=count.tested
   if(!changes.length)continue
   const packed=[]

@@ -32,10 +32,11 @@ import {upperFloors} from './architecture-towerlines.js'
 import {windowFrame,entrance,roller,projectingBay,doorOpening,garageOpening,garageApron} from './architecture-joinery.js'
 import {coveredSills,clearOpening,wallBlocked} from './architecture-opening-clearance.js'
 import {cappedFitting} from './architecture-entry-fixtures.js'
+import {displayWall} from './architecture-display.js'
 import {windowRuns} from './architecture-openings.js'
 import {bead,boardCount,cutWall,frieze,trimBetween,gableCourse,sidingSpan,sidingOrigin} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
-import {measuredSides,sideFinish,measuredWindows,windowBlocksEntry} from './architecture-street-cladding.js'
+import {measuredSides,sideFinish,setbackFinish,measuredWindows,windowBlocksEntry} from './architecture-street-cladding.js'
 import {composition} from './architecture-arrangement.js'
 import {joineryPalette,periodWindows} from './architecture-suburbs.js'
 import {barge,rafters} from './architecture-gables.js'
@@ -781,6 +782,10 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     const {foot}=band
     const {rows,level}=main?stack:wingStoreys(stack,height,band)
     const facade=full&&(b.level===0||street)
+    if(local?.display&&!inset&&!combined&&!upper&&(!full||main&&steps?.flights)){
+      b.at(e.x,low,e.z,e.yaw,()=>displayWall(b,e,p,local.display,steps?.flights,grade,foot,height))
+      continue
+    }
     let service,visible=!!street
     const header=main&&!inset&&skin.style&&gableEntry&&layout.door&&steps.room<2.461?
       {x:layout.door.t,top:low+steps.y+Math.min(2.211,steps.room-.017),
@@ -897,6 +902,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
 function upperReturn(b,m,p,front,low,nominal,lower=null){
   const cap=lower?.setback
   if(!cap&&!m.r[10]?.length)return
+  const observed=cap&&measuredSides(m)
   const levels=cap?[{walls:cap.walls,rows:1}]:upperFloors(m.s,{residential:true},nominal,m.r[10])
   for(const level of levels){
     const {ring,walls,rows}=level
@@ -907,18 +913,21 @@ function upperReturn(b,m,p,front,low,nominal,lower=null){
       const quiet=()=>start-.201
       const {w,cx,cz}=e
       const street=front&&e.nx*front.nx+e.nz*front.nz>.62
-      const accent=!p.mappedWall&&p.modern&&noise(cx,cz,p.id+391)<.453
-      const q={...p,receiver:null}
+      const face=observed&&setbackFinish(observed,e,p)
+      const accent=!face&&!p.mappedWall&&p.modern&&noise(cx,cz,p.id+391)<.453
+      const q={...(face??p),receiver:null}
       const l=-w*.5,r=w*.5,a=foot??start-.039
       b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{
         if(b.level===2||w<1.212||h-start<1.611){
           if(h-start>=1.817&&w>1.212){
             if(cap&&a<start-.04)b.face('far',p.body,[l,a,0],[r,a,0],[r,start-.04,0],[l,start-.04,0])
-            reducedWall(b,p,l,r,cap?start-.04:a,h,rows,accent)
+            reducedWall(b,q,l,r,cap?start-.04:a,h,rows,accent)
           }else b.face('paint',p.body,[l,a,0],[r,a,0],[r,h,0],[l,h,0])
           return
         }
-        const plan=openingPlan(b,e,q,null,quiet,start,h,rows,false,street,null)
+        const windows=face&&measuredWindows(q,e,start,h,quiet,!b.level)
+        const plan=windows?{windows,cuts:windows.map(win=>win.fold??win),decks:[]}:
+          openingPlan(b,e,q,null,quiet,start,h,rows,false,street,null)
         wall(b,e,q,l,r,a,h,street,accent,plan.cuts)
         q.receiver={left:l,right:r,base:a,head:h,z:q.material==='siding'&&street?.037:.006}
         recess(b,q.receiver,0,h-.051,w,.132,.426,.443)
