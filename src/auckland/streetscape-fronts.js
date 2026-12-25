@@ -684,6 +684,25 @@ function gardenShed(b,q,out){
   if(!out)b.hit(...at((l+r)*.5,(a+d)*.5),r-l-2*inset,d-a-2*inset,Math.atan2(-s,c))
 }
 
+// The outer screen and its two returns close against a house corner.
+// Keep the raised platform level behind the slats as the garden falls.
+function enclosedFloor(b,{base:[x,z,c,s],floor:{trace,y,colour}}){
+  const point=([u,w])=>[x+c*u+s*w,y,z+s*u-c*w]
+  const [a,l,r,d,e]=trace.map(point),corner=point([trace[4][0],trace[0][1]])
+  b.face('paint',colour,a,l,r,corner)
+  b.face('paint',colour,corner,r,d,e)
+  for(const [p,q] of [[a,l],[l,r],[r,d],[d,e]])
+    b.line(p[0],y-.071,p[2],q[0],y-.071,q[2],.133,.049,shade(colour,.846))
+  if(b.level)return
+  // Follow the tapered ends. Close the short return at the same
+  // interval as the long boards wrapping the corner of the house.
+  const cross=(p,q,w)=>point([mix(p[0],q[0],(w-p[1])/(q[1]-p[1])),w])
+  for(let w=trace[0][1]-.13;w>trace[1][1];w-=.13)
+    b.line(...cross(trace[0],trace[1],w),...cross(trace[2],trace[3],w),.004,.007,shade(colour,.54))
+  for(let w=trace[0][1];w<trace[4][1];w+=.13)
+    b.line(...point([trace[4][0],w]),...cross(trace[2],trace[3],w),.004,.007,shade(colour,.54))
+}
+
 function settledGarden(b,q,out,fixtures,physical){
   const {walls,box,swing}=q.yard
   if(fixtures){
@@ -691,16 +710,21 @@ function settledGarden(b,q,out,fixtures,physical){
     return
   }
   if(q.yard.shed)gardenShed(b,q,out)
+  if(q.yard.floor&&!out)enclosedFloor(b,q.yard)
   for(const {ax,az,bx,bz,kind,height,col,boards,crest} of walls){
     const length=Math.hypot(bx-ax,bz-az)
     const x=(ax+bx)*.5,z=(az+bz)*.5
     const top=kind==='skirt'?height:crest
     const h=top==null?height:top-b.ground(x,z)-.132
     if(out){
-      out.push({ax,az,bx,bz,x,z,length,kind:kind==='skirt'?'slat':kind,height:h})
+      // A screen built on a level frame can extend below the bank.
+      // Contact shading must see just the exposed part of the boards.
+      const exposed=boards?.datum==null?h:Math.max(.01,boards.datum+h-b.ground(x,z)-.132)
+      out.push({ax,az,bx,bz,x,z,length,kind:kind==='skirt'?'slat':kind,height:exposed})
       continue
     }
     const e=localEdge(b,ax,az,(bx-ax)/length,(bz-az)/length)
+    if(boards?.datum!=null)e.ground=()=>boards.datum
     const key=hash(ax,az,q.m.id)
     b.at(ax,0,az,e.yaw,()=>{
       if(kind==='skirt')verandahRail(b,e,length,height,col,key)

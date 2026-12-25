@@ -10,6 +10,7 @@ import {renewOutlook,passageOutlook,rebuiltOutlook} from './architecture-renewed
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
 import {loaderSite} from './architecture-loader-plan.js'
 import {annexSite} from './architecture-annex-plan.js'
+import {eastportSky} from './architecture-eastport-plan.js'
 import {inferenceRanges} from './architecture-inferred-data.js'
 import {ridgeSpans} from './architecture-ridge-plan.js'
 import {inferredGroups} from './architecture-inferred-groups-data.js'
@@ -86,6 +87,7 @@ export function surveyBuildings(i,j,rows){
   applyIdentities(i,j,rows,true)
   lowerWings(i,j,rows,true)
   siloDirect(i,j,rows)
+  if(i===1&&j===-2)eastportSky(rows)
   if(i===1&&j===-7){
     sentinel.replaceSky(rows)
     spencer.replaceSky(rows)

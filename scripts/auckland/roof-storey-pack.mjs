@@ -17,6 +17,7 @@ import {pitchStamp} from '../../src/auckland/architecture-hips.js'
 import {nativeRoofs} from '../../src/auckland/architecture-native.js'
 import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
 import {wingRoof,sectionPeak} from '../../src/auckland/architecture-wing-roof.js'
+import {dualSteps} from '../../src/auckland/architecture-dual-steps.js'
 import {gradedPages} from '../../src/auckland/architecture-graded-data.js'
 import {asymmetricPages} from '../../src/auckland/architecture-asymmetric-data.js'
 import {offsetPage} from '../../src/auckland/architecture-infill.js'
@@ -28,10 +29,12 @@ import {shapeHash} from '../../src/auckland/architecture-clearance.js'
 import {previous} from './roof-spans.mjs'
 import {observations,roofComparison} from './roof-compound-surface.mjs'
 
-const graded=process.argv.includes('--graded')
+const changes=process.argv.includes('--changes')
+const graded=changes||process.argv.includes('--graded')
 const asymmetric=graded||process.argv.includes('--asymmetric')
 const supplement=asymmetric||process.argv.includes('--supplement')
-for(const key of Object.keys(gradedPages))delete gradedPages[key]
+for(const key of Object.keys(dualSteps))delete dualSteps[key]
+if(!changes)for(const key of Object.keys(gradedPages))delete gradedPages[key]
 if(!graded)for(const key of Object.keys(asymmetricPages))delete asymmetricPages[key]
 if(!asymmetric)for(const key of Object.keys(elevatedPages))delete elevatedPages[key]
 if(!supplement)for(const key of Object.keys(steppedPages))delete steppedPages[key]
@@ -44,7 +47,9 @@ for(const line of readFileSync(fits,'utf8').trim().split('\n')){
   page.get(key).push(offer)
 }
 const {world,area,get}=district()
-const data=graded?
+const data=changes?
+  ['// Two-date checks of Auckland roof levels. See scripts/auckland/roof-dual-steps.md.',
+    'export const dualSteps={']:graded?
   ['// Sloping sites from 2024 Auckland LiDAR. See scripts/auckland/roof-storey.md.',
     'export const gradedPages={']:asymmetric?
   ['// Independent eave fits. Auckland 2024 LiDAR. See scripts/auckland/roof-storey.md.',

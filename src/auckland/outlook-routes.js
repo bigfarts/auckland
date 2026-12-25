@@ -1,3 +1,4 @@
+import {teamPaving} from './streetscape-team-areas.js'
 import {domainPaint} from './streetscape-domain-apron.js'
 import {spencer} from './architecture-spencer-plan.js'
 import {sentinel} from './architecture-takapuna-plan.js'
@@ -113,6 +114,7 @@ export function roadPage(raw,n,integrated=false){
     bayDividers(g,bays,'#ffed00',.128)
   }
   if(s.i===21&&s.j===-6)domainPaint(g,{roadWhite:'#ffed00',tar:'#d70000'},null,0,s)
+  if(s.i===11&&s.j===4)teamPaving(g,{old:'#00ba00',concrete:'#00cf00'},null,0,s)
   courtPaint(g,s,true)
   ridgePaving(g,s,true)
   const roads=[],pavedPaths=[]

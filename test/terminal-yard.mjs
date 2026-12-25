@@ -80,7 +80,7 @@ const s=get('1_-2'),changed={...s,b:s.b.filter(r=>r[0]!==3920717)}
 const b=new District(world,x-82,z-82,164,0,2)
 const lines=survey(b,19).lines.filter(q=>q.k===4&&fenceKind(q.k,q.spec,q.record)==='net')
 const profiles=lines.map(q=>q.record&31).sort()
-assert.deepEqual(profiles,[18,18,21,22,22,23])
+assert.deepEqual(profiles,[16,16,16,18,18,21,22,22,23])
 for(const [k,h,spec,p] of s.l){
   if(k!==4||h||spec||!loadingFence(s,p))continue
   const other=p.slice()

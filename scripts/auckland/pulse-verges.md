@@ -30,6 +30,9 @@ intermediate file is only for offline checks.
 WORK=screens/check-verges
 mkdir -p "$WORK"
 python3 scripts/auckland/pulse-verges.py "$WORK/peaks.json" \
+  "$WORK/AZ31_4936.laz" \
+  "$WORK/AZ31_4941.laz" \
+  "$WORK/AZ31_5033.laz" \
   "$WORK/BA31_2734.laz" \
   "$WORK/BA31_2735.laz" \
   "$WORK/BA31_2832.laz" \
@@ -37,19 +40,25 @@ python3 scripts/auckland/pulse-verges.py "$WORK/peaks.json" \
   "$WORK/BA31_3533.laz" \
   "$WORK/BA31_3631.laz" \
   "$WORK/BA31_3632.laz" \
+  "$WORK/BA31_3649.laz" \
+  "$WORK/BA31_3750.laz" \
   "$WORK/BA31_3921.laz" \
   "$WORK/BA31_4237.laz" \
   "$WORK/BA31_4238.laz" \
   "$WORK/BA31_4536.laz" \
   "$WORK/BA32_2202.laz" \
+  "$WORK/BA32_4218.laz" \
   "$WORK/BA32_4335.laz" \
   "$WORK/BA32_4336.laz" \
+  "$WORK/BA32_4706.laz" \
   "$WORK/BB32_0531.laz" \
   "$WORK/BB32_0630.laz" \
   "$WORK/BB32_0631.laz" \
   "$WORK/BB32_0632.laz" \
   "$WORK/BB32_0633.laz" \
-  "$WORK/BB32_0829.laz"
+  "$WORK/BB32_0829.laz" \
+  "$WORK/BB32_1527.laz" \
+  "$WORK/BB32_2231.laz"
 node scripts/auckland/pulse-verges.mjs "$WORK/peaks.json" "$WORK/plants.js"
 cmp "$WORK/plants.js" src/auckland/vegetation-verge-pulses.js
 node test/pulse-verges.mjs --walk
@@ -86,17 +95,20 @@ Trees remain subject to the ordinary size and distance cutoffs.
 
 The number of accepted trees follows each source tile in parentheses.
 
-BA31_2734 (6), BA31_2735 (4), BA31_2832 (0), BA31_3232 (0),
-BA31_3533 (2), BA31_3631 (0), BA31_3632 (0), BA31_3921 (0),
-BA31_4237 (2), BA31_4238 (1), BA31_4536 (7), BA32_2202 (0),
-BA32_4335 (0), BA32_4336 (0), BB32_0531 (12), BB32_0630 (35),
-BB32_0631 (32), BB32_0632 (9), BB32_0633 (4), BB32_0829 (0).
+AZ31_4936 (16), AZ31_4941 (5), AZ31_5033 (14), BA31_2734 (6),
+BA31_2735 (4), BA31_2832 (0), BA31_3232 (0), BA31_3533 (2),
+BA31_3631 (0), BA31_3632 (0), BA31_3649 (3), BA31_3750 (8),
+BA31_3921 (0), BA31_4237 (2), BA31_4238 (1), BA31_4536 (7),
+BA32_2202 (0), BA32_4218 (24), BA32_4335 (0), BA32_4336 (0),
+BA32_4706 (10), BB32_0531 (12), BB32_0630 (35), BB32_0631 (32),
+BB32_0632 (9), BB32_0633 (4), BB32_0829 (0), BB32_1527 (1),
+BB32_2231 (4).
 
-Of 761 isolated laser and aerial candidates, 264 fall within
-the roadside test strip. 111 coincide with previously resolved trees.
-The final set adds 114 trees on 58 road segments. Their high cores
-contain 7,946 classified first returns in total. The walk check samples
-6,612 positions, with a maximum rise of 0.0094 m. These tests cover
+Of 1,384 isolated laser and aerial candidates, 515 fall within
+the roadside test strip. 236 coincide with previously resolved trees.
+The final set adds 199 trees on 113 road segments. Their high cores
+contain 13,520 classified first returns in total. The walk check samples
+11,542 positions, with a maximum rise of 0.014 m. These tests cover
 the footpath around each accepted tree. They do not establish an exact
 stem diameter or eliminate uncertainty in the public right of way.
 

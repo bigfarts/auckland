@@ -26,8 +26,10 @@ const stations=hockeyFrames.map(([way,sign,bar,depth])=>{
   return [x+c*u,z+s*u,c*sign,s*sign,bar,depth]
 })
 
-export function hockeyGoals(b){
-  for(const [x,z,c,s,bar,depth] of stations){
+export function hockeyGoals(b){placeHockeyGoals(b,stations)}
+
+export function placeHockeyGoals(b,rows){
+  for(const [x,z,c,s,bar,depth] of rows){
     if(!b.covers(x,z))continue
     let floor=Infinity
     for(const d of [0,depth])for(const v of [-half,0,half]){

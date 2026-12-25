@@ -8,6 +8,16 @@ The local axes in linked-steps.json use the same convention as house-frontages.p
 
 The plane estimates came from repeated three-point fits over coherent patches of class 6 roof hits. A robust least-squares refinement skips one in five spatial blocks about 71 cm across. Continuous planes share coefficients, including along the long return and the rear lean-to. The clipped envelopes use the same stepped-roof renderer for the walker, the approach planner and the skyline. A shallow fascia strip at the front carries the outside edge of the archived wall to the observed eave and keeps the casings clear. The connector roof changes the placement of the estimated entrance along the same wall. Its new route clears the generated steps, garden, parked cars and obstacles in both directions. The doorway location remains inferred.
 
+## Separate detail checks
+
+KartaView sequence 3592545 frames 118–120 show a red masonry shaft with a short metal cowl and a thin television aerial behind it. At that roof corner 17 first returns in the lower cluster centre at U 3.194, W −14.712 m and reach 6.120 m above the building datum. Ten in the upper cluster centre at U 2.850, W −14.293 m and reach 6.924 m. The shaft and cap remain on the skyline. The cap profile, flashing, number of aerial rods and shaft colour are estimates.
+
+The shallow wing reads markedly paler than the hips in Auckland Council’s 2024–25 urban aerial BA31_1000_3632. Three patches from one 15 cm overview block give median RGB 241/247/250 on the wing, 189/192/198 on the adjacent hip and 90/103/120 across its ridge. Use those values for relative brightness only. Slope, illumination and exposure differ. The material tint is an approximation.
+
+The timber screen in frames 117–121 extends farther left than the one in the later surface and aerial observations. Use the later perimeter. In 33 cm search bands the four runs encounter 18, 119, 62 and 12 returns with median lateral errors of 13, 9, 8 and 14 cm. Corner samples can occur in more than one run. The short closing piece is the least certain. The platform median is 1.591 m above datum over 302 returns. The colour, slat spacing, post divisions and board depth are estimates. The mesh fence further from the building has no reliable later trace. The smaller sash below the pale roof and the glazing behind the screen lack confirmed sills and remain outside the measured opening set.
+
+These are checks against the controls used for placement. They are separate from the roof holdout. Walking surface comparisons below test only the roof sheets and tiles. The skyline surface also includes the chimney cap. The spot checks test the cap and deck in their respective meshes.
+
 ## Surface check
 
 The test casts vertical rays against the rendered geometry. The comparison uses 2,670 withheld interior building first returns from the same acquisition. The outlines and selection of plane groups came from that site, so this measures internal agreement only. Some large residuals persist around the rear steps, roof edges and chimney. The old roof was rebuilt from the unbound archive row.
@@ -16,8 +26,8 @@ The test casts vertical rays against the rendered geometry. The comparison uses 
 | --- | ---: | ---: | ---: | ---: |
 | Earlier walking roof | 33.7 cm | 82.8 cm | 135.9 cm | 660 |
 | Revised walking roof, all three levels | 3.3 cm | 7.3 cm | 124.5 cm | 2,473 |
-| Direct skyline | 3.4 cm | 7.3 cm | 124.5 cm | 2,473 |
-| Packed skyline | 3.4 cm | 7.3 cm | 124.4 cm | 2,464 |
+| Direct skyline | 3.3 cm | 7.2 cm | 116.4 cm | 2,479 |
+| Packed skyline | 3.4 cm | 7.3 cm | 117.3 cm | 2,470 |
 
 ## Reproduction
 
@@ -29,6 +39,10 @@ From the project root, use the same local point and processed street-frame direc
 work=$(mktemp -d)
 python3 -B scripts/auckland/house-frontages.py --wings scripts/auckland/linked-steps.json \
   "$work" "$LAS/BA31_3632.laz"
+python3 -B scripts/auckland/linked-details.py "$LAS/BA31_3632.laz"
+# Optional check using the local 512 px JPEG block at byte offset 5370496
+python3 -B scripts/auckland/linked-details.py "$LAS/BA31_3632.laz" \
+  --ortho "$ORTHO/BA31_1000_3632-5370496.bin"
 node scripts/auckland/linked-steps.mjs "$work/frontages.json" "$work/linked.js"
 cmp "$work/linked.js" src/auckland/architecture-linked-steps.js
 node test/linked-steps.mjs "$work/frontage-checks.json"

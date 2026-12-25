@@ -10,7 +10,7 @@ const polar=(a,h,r)=>[Math.cos(a)*r,h,-Math.sin(a)*r]
 
 // Use smooth horizontal normals right up to the seams. The cone and
 // shallow bottom hopper have separate hard lips and actual tapered faces.
-function vessel(b,p,twin=false){
+export function vessel(b,p,twin=false){
   const {x,z,r,lip,peak,neck,start,end}=p
   const f=frame(b,[x,z,0],0)
   const port=p.port

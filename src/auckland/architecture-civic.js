@@ -1,3 +1,4 @@
+import {dugout} from './architecture-dugout.js'
 import {ostendClub} from './architecture-ostend.js'
 import {parkStage} from './architecture-bandstands.js'
 import {northcoteID} from './monument-sites.js'
@@ -40,7 +41,7 @@ export function civic(b,m,outline,lines,base){
   if(savageMemorial(b,m.id)||fickling(b,m.id))return true
   if(stationRoof(m.id))return true
   if(winterGarden(b,m))return true
-  if(ostendClub(b,m.r))return true
+  if(ostendClub(b,m.r)||m.r[6]===11&&dugout(b,m.r))return true
   if(parkStage(b,m.r))return true
   if(m.id===rotundaID){bandstand(b);return true}
   if(newLynn(b,m))return true

@@ -60,6 +60,7 @@ import {rooftop} from './architecture-rooftop.js'
 import {portStructure} from './architecture-port.js'
 import {railFronts} from './architecture-porters.js'
 import {distantGarden} from './vegetation-glasshouse-distance.js'
+import {dugout} from './architecture-dugout.js'
 import {ostendClub} from './architecture-ostend.js'
 import {oldStages,oldTram,stageShell} from './architecture-bandstands-shell.js'
 import {bandSite} from './architecture-bandstands-plan.js'
@@ -269,7 +270,7 @@ function building(b,s,r){
   const tint=appearanceFor(id)?.roof??surveyTone(r,s,true)??swatch
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
-  if(ostendClub(b,r))return
+  if(ostendClub(b,r)||r[6]===11&&dugout(b,r))return
   const platform=bandSite(r)
   if(platform)return stageShell(b,platform)
   if(stMatthew(b,r))return

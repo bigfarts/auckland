@@ -55,6 +55,16 @@ def solve(site, poly, cells, dem, dsm, bucket, basis):
     points = np.asarray(poly.exterior.coords[:-1])
     uv = (points - site["origin"]) @ basis
     assert sh.hausdorff_distance(sh.union_all(parts), sh.Polygon(uv)) < .09
+    # A covered bay can have first returns all the way down to grade
+    # well behind the drip. Keep the measured sheets separate from the
+    # footprint that actually blocks a walker.
+    drips = plan.get("drips")
+    if drips:
+        assert len(drips) == len(groups[0]) + len(groups[1])
+        for box, drip in zip(groups[0] + groups[1], drips):
+            assert sh.box(*drip).covers(sh.box(*box))
+            assert np.max(abs(np.subtract(box, drip))) < 2.7
+        high_edge = sh.union_all([sh.box(*r) for r in drips[:len(groups[0])]])
     assert np.all(dsm - dem >= 1.75)
     base = round(float(np.median(dem)) * 10)
     local = (cells - site["origin"]) @ basis
@@ -62,6 +72,10 @@ def solve(site, poly, cells, dem, dsm, bucket, basis):
     checks, roofs, fits = [], [], []
     for index, boxes in enumerate(groups):
         inner = sh.contains_xy(parts[index].buffer(-.57), *local.T)
+        if drips and index:
+            # Exclude full 1 m cells touching the upper cover. Even a
+            # corner crossing that drip can mix both tiers in the DSM.
+            inner &= ~sh.contains_xy(high_edge.buffer(.71), *local.T)
         train, test = inner & (bucket < 4), inner & (bucket == 4)
         assert train.sum() >= 15 and test.sum() >= 4
         h = dsm - base * .1
@@ -77,6 +91,9 @@ def solve(site, poly, cells, dem, dsm, bucket, basis):
             # Extend the sheet to the drip, retaining the wall contact
             # at its unextended station on every height discontinuity.
             span = np.array([a-.29, c+.29, -d-.29, -b+.29]).round(3)
+            if drips:
+                l, z, r, v = drips[len(roofs)]
+                span = np.array([l, r, -v, -z])
             roofs.append([span.tolist(), planes.tolist()])
 
     high, low = parts
@@ -85,6 +102,15 @@ def solve(site, poly, cells, dem, dsm, bucket, basis):
     for a, b in zip(uv, np.roll(uv, -1, axis=0)):
         closest = [box.distance(sh.Point((a+b)*.5)) for box in choices]
         assert min(closest) < .09
+        if drips:
+            # A continuous shutter may sit below two independent storeys.
+            # Preserve the opening, split the wall only above the lintel.
+            spine = sh.LineString([a, b])
+            crossing = [k for k, part in enumerate(choices)
+                        if spine.intersection(part.buffer(.09)).length > .28]
+            if any(k < len(groups[0]) for k in crossing) and any(k >= len(groups[0]) for k in crossing):
+                edge.append(crossing)
+                continue
         edge.append(int(np.argmin(closest)))
     joints = list(contacts(*groups))
     assert joints

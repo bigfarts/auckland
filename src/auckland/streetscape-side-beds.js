@@ -8,6 +8,8 @@ import {bandSurvey} from './architecture-band-plan.js'
 // 22 August 2020. CC BY-SA 4.0. Laser controls in berm-profiles.md.
 const bronze=[1.098,.338,.827]
 const strips=new Map([
+  // 3592545 frames 117–121 and the 2024 screen trace in linked-steps.md.
+  [3703824,{sheet:[-8,-1],stamp:3779850655,way:472597425,lane:2542916460,screen:true}],
   [3743973,{sheet:[-7,-2],stamp:2054509639,way:88605589,lane:3414556168,
     garden:[[-6.57,-2.067,-1.41,-2.798,1.564,.991,bronze],
       [-1.41,-2.798,4.406,-2.873,1.573,1.101,bronze],
@@ -41,6 +43,18 @@ export function sideBed(m){
     ax:x+c*a+s*h,az:z+s*a-c*h,bx:x+c*d+s*k,bz:z+s*d-c*k,kind,height,col,boards
   }))
   const record={base,walls,garden:q.garden,stone:q.stone}
+  if(q.screen){
+    const deck=p.sections.screenDeck
+    if(!deck)return
+    const {trace,low,top,bays,colour,floor}=deck,y=m.r[2]*.1
+    for(let i=0;i<bays.length;i++){
+      const [a,h]=trace[i],[d,k]=trace[i+1]
+      walls.push({ax:x+c*a+s*h,az:z+s*a-c*h,bx:x+c*d+s*k,bz:z+s*d-c*k,
+        kind:'slat',height:top-low,col:colour,
+        boards:{pitch:.106,open:.103,flush:true,bays:bays[i],datum:y+low}})
+    }
+    record.floor={trace,y:y+floor,colour}
+  }
   registrations.set(m,record)
   return record
 }

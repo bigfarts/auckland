@@ -36,7 +36,7 @@ function distance(r,x,z){
   return Math.sqrt(min)
 }
 
-function record(s,r,local,pulseHips){
+function record(s,r,local,pulseHips,lowerWing){
   const id=r[0],m={...pathBounds(r[1],.1,s.x,s.z),id,s,r}
   assert(dwelling(r)&&[6,11,16,21].includes(r[12]?.length)&&!r[10]?.length&&!r[11]?.length)
   let palette
@@ -57,7 +57,7 @@ function record(s,r,local,pulseHips){
       assert(!sections.joints.length)
       assert(edge.every(q=>Array.isArray(q)?q.length>1&&q.every(valid):valid(q)))
     }else{
-      assert(edge.every(valid))
+      assert(edge.every(q=>valid(q)||lowerWing?.drips&&Array.isArray(q)&&q.length>=2&&q.every(valid)))
       assert(sections.joints.length&&sections.levels===2)
     }
     plan.push({id,stamp:pitchStamp(r),edge,sections})
@@ -75,7 +75,7 @@ for(const key of new Set(sources.map(q=>q.sheet))){
   const crc=positionCRC(raw.subarray(base+8,base+8+n*6))
   const page=[n,length]
   const occupied=new Set(),plans=s.b.slice()
-  for(const {sheet,id,guard,period,lean,projection,pulseHips} of sources){
+  for(const {sheet,id,guard,period,lean,projection,pulseHips,lowerWing} of sources){
     if(sheet!==key)continue
     const [r]=fit[id]
     assert.equal(r[0],id)
@@ -83,7 +83,7 @@ for(const key of new Set(sources.map(q=>q.sheet))){
     assert(!ids.has(id)&&Number.isSafeInteger(id)&&id< -1e11)
     ids.add(id)
     const local=period==='local'
-    const q=record(s,r,local,pulseHips)
+    const q=record(s,r,local,pulseHips,lowerWing)
     const stamp=vicinityStamp(s,[q],3)
     assert.equal(stamp,vicinityStamp(bare,[q],3))
     const address=s.d.filter(([x,z])=>distance(q,x,z)<.5)

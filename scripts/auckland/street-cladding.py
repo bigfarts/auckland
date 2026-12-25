@@ -324,6 +324,25 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
 
 
 def ground_windows(row, source, photos, frames, line, boxes, edge_views=None):
+    # An archive segment can join two slightly offset weatherboard
+    # planes. Register each sash against its own camera set, keeping
+    # all existing edge checks and checking spacing on the final wall.
+    if isinstance(line, dict):
+        runs = line['runs']
+        if (edge_views is not None or not 2 <= len(runs) == len(boxes)
+                or sorted(set().union(*(v for v, d, m in runs))) != sorted(frames)
+                or not set.intersection(*(set(v) for v, d, m in runs))
+                or not all(len(set(v)) == len(v) >= 3 and isinstance(d, (int, float))
+                           and abs(d) <= .9 for v, d, m in runs)
+                or np.ptp([d for v, d, m in runs]) > .35):
+            raise ValueError('Incomplete views of adjoining panels')
+        result = []
+        for (views, inset, mask), box in zip(runs, boxes):
+            slot, = ground_windows(row, source, photos, views, inset, [box], mask)
+            if result and slot[0]-result[-1][1] < 28:
+                raise ValueError('Overlapping ground windows on adjoining panels')
+            result.append(slot)
+        return result
     # The wall inferred under a roof overhang can have a different
     # origin and bearing to the archived outline. Project in metres,
     # retaining the opening width even when the archive includes a wing.

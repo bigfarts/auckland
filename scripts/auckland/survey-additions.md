@@ -413,6 +413,76 @@ including both sides of the flare, the stair return and the terrace.
 The largest rise recorded on these two approaches is 0.132 m. The
 52-home set in `test/connected-aprons.mjs` covers 20,074 positions.
 
+### Covered return at the Repehina bend
+
+At plan `-709709521766`, the BB32_0630 class 6 returns and 75 mm
+photograph show a second continuous roof beside and behind the upper
+hip. The exposed concrete and low returns continue under the front
+edge. Trace each roof independently of the enclosed space beneath it.
+
+Use a 59.5° frame around (14051.2, 13765.8). `lowerWing.upper` and
+`low` give occupied rectangles in metres. `drips` gives a separate
+cover rectangle in the same order for each. The upper pair covers
+163.54 m², the low pair 86.82 m², with 19.55 m² of overlap, giving
+230.80 m² overhead. A separate outside trace `outline` of the same
+survey spans 231.80 m². Intersection over union is 0.973. The roof
+profiles simplify the short returns at the front. The model uses the
+same inferred wall finish class as before. Exact colours, the upper
+wall setback, any support posts and the form of the porch are unknown.
+
+Of 240 class 2 returns below that roof projection, 164 are first
+returns. The former enclosed footprint covered 64 of those. Keep all
+of them clear. The stepped footprint retains 107.50 m² of the old
+141.64 m² plan. It leaves 34.14 m² of that open at grade and adds
+56.74 m² beneath the low return containing 454 building first returns.
+There are no ground returns inside the revised 164.24 m² plan. The
+footprint is an estimate based on access, wall evidence and clear
+ground. It is possible that further covered areas remain open.
+
+All 164 surface cells over the revised occupied plan are at least
+2.84 m above terrain. Fit both tiers using the previous 57 cm inward
+margin. For the low roof, omit any centre within 71 cm of the upper
+roof to avoid mixing planes within a 1 m cell. The upper fit uses 63
+cells and the remaining 15 average 6.3 cm absolute error. The low fit
+uses 20 cells and the remaining four average 4.4 cm. The 1,062
+building first returns at least 65 cm inside the new plan average
+9.6 cm absolute error against the realised upper envelope. Keep the
+previous (+0.23, +0.02) m/m image displacement. At the traced upper
+drip, the three-plan fit gives the same optimum when omitting this
+house. The contrast score on its 70 stations improves by 435% over
+the initial prior in both cases. These checks share survey inputs.
+
+The first wall has a continuous shutter below two eave heights. Align
+it with the roughly 5.3 m wide pad and the 3.56 m throat widening to
+6.06 m at the kerb. Continue the shorter extension under the entry.
+The 4.51 m shutter and door centre are estimates. Clear the previous
+balcony exclusion because its wall moved. The revised span falls
+inside the roof projection and has insufficient clear returns to
+exclude it. No balcony observation is claimed.
+
+Check the slant of the rays before interpreting points under this
+eave. Of the first echoes in the 45–137 cm band, omitting 18 cm at
+each end of the 5.29 m width, 38 reach the roof and 13 reach ground.
+All 13 ground shots use strip 2195. For each, match the ten closest
+pulses in GPS time on the same strip within 38 m on each axis. Use
+pairs of first and last returns with more than 2 m vertical separation
+whose first echo is within 12 m of the landing. The median outward
+shift towards the scanner is about 36 cm per metre of height. At the
+planned landing height of 39.72 m NZVD2016 the nearest traced shot
+passes about 1.68 m from the wall, beyond the proposed 1.164 m deck.
+Two returns about 2.13 m out and 33–45 cm above that level have
+second returns on the same pulses at grade about 0.83–0.88 m out.
+The projection remains an estimate.
+
+Continue the fascia on the low wing through the 52 cm overlap beneath
+the taller eave and turn it back to the wall. The 1.08 m return closes
+the end of the lower sheet. Leave the shared joint free of trim.
+
+The replay checks 21 open stations beneath the traced cover in the
+skyline and all three walking meshes. The approach adds 648 walk
+positions with maximum rise 0.147 m. The full 53-home crossing test
+checks 106 shutter meshes and 20,722 positions.
+
 ## 65 Heybridge Street, Manurewa
 
 The building beside garage 4235585 is present in the photography but

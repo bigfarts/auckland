@@ -131,14 +131,15 @@ function passages(tile,rows){
   return list
 }
 
-function ordinary(b,p){
-  const {x,z,tx,tz,run,half,n,low,rise}=p
+export function publicFlight(b,p){
+  const {x,z,tx,tz,run,half,n,low,rise,trim=0}=p
   if(!b.covers(x,z))return
-  const pitch=run/n,steps=[],colour=shade(0xdcddda,1.28)
+  // Existing sloping pavement can cover part of the first tread.
+  const pitch=(run+trim)/n,steps=[],colour=shade(0xdcddda,1.28)
   b.at(x,0,z,Math.atan2(tx,tz),()=>{
     for(let i=0;i<n;i++){
-      const y=low+i*rise,end=(i+1)*pitch
-      tread(b,-half,half,i*pitch,end,y,y-.38,colour)
+      const y=low+i*rise,end=(i+1)*pitch-trim
+      tread(b,-half,half,i?i*pitch-trim:0,end,y,y-.38,colour)
       steps.push(end,y)
     }
     register(b,-half,half,steps)
@@ -154,5 +155,5 @@ export function publicSteps(b){
   courtSteps(b)
   const tile=b.region.at(b.cx,b.cz)
   const rows=tile&&profiles[tile.i+'_'+tile.j]
-  if(rows)for(const p of passages(tile,rows))ordinary(b,p)
+  if(rows)for(const p of passages(tile,rows))publicFlight(b,p)
 }

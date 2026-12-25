@@ -187,6 +187,14 @@ for(const [id,,i,j,,raw] of streetCladding){
       const slots=p.observedWindows.ground
       records.push([e,slots])
       total.ground+=slots.length
+      if(id===4072972){
+        assert.deepEqual(slots.map(w=>w.slice(0,6)),[
+          [64,157,318,375,[],[]],[322,470,275,366,[369,425],[]]])
+        // The two apertures rule out the old inferred garage and
+        // door. Leave the route centred on the projecting porch.
+        assert(!layout.garage&&layout.door&&!layout.door.observed)
+        assert(Math.hypot(layout.door.x-16675,layout.door.z-4482.15)<.08)
+      }
       const high=Math.max(2.82,...slots.map(unit=>unit[3]*.01+.19))
       const verify=(line=e,grade=0)=>measuredWindows(p,line,.3,high,()=>grade,true,true)
       assert.equal(verify()?.length,slots.length)
@@ -386,7 +394,7 @@ for(const page of pages){
   total.packed+=shell(outlook(raw).city)
 }
 console.log(total)
-assert(total.ground>=14)
+assert(total.ground>=16)
 assert(total.estimated>=16)
 assert(total.mixed&&total.split&&total.measured&&total.windows&&total.mullions&&total.rails)
 assert.equal(total.direct,total.faces-total.gables)

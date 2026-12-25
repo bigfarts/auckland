@@ -5,6 +5,7 @@ import {depotSite} from './architecture-depot-plan.js'
 import {loaderSite} from './architecture-loader-plan.js'
 import {laneStamp} from './architecture-plan-stamp.js'
 import {plateStamp} from './architecture-plate-plan.js'
+import {eastportRows,join} from './architecture-eastport-plan.js'
 
 const west=-165253605588,east=-165253725987
 const old=[
@@ -25,8 +26,8 @@ export const annexSite=depotSite({
   i:1,j:-2,axis,counts:[6956,9468],
   former:[[west,,,[6486,22,3532392482]],[east,,,[6508,48,1915289829]]],
   units:[
-    {id:west,base:3.3,eave:10.03,peak:10.56,levels:1,tone:0x7c898f,
-      trace:[[-66.935,-25.099],[-44.431,-24.67],[-44.05,-16.86],[-66.69,-16.86]],yards:[]},
+    {id:west,base:3.3,eave:10.03,peak:10.56,levels:1,tone:0x7c898f,through:true,
+      trace:[...join,[-42.89,-16.86],[-66.76,-16.86]],yards:[]},
     {id:east,base:3.3,eave:7.84,peak:13.55,levels:1,tone:0xe3e4df,barrel:true,
       trace:[rim(17.33,-10.09),rim(34.61,-10.09),rim(34.61,10.09),rim(17.33,10.09),
         rim(17.33,9.89),rim(19.6,9.89),rim(19.6,-9.89),rim(17.33,-9.89)],yards:[]}
@@ -53,6 +54,7 @@ export function correctAnnex({b,r}){
     const q=b[j],source=k&&q.length>9?detail:old[k]
     if(JSON.stringify(q)!==JSON.stringify(source))return
   }
+  if(!eastportRows(b,r))return
   for(const [k,j] of slots.entries())b[j]=JSON.parse(annexSite.units[k].record)
   road[7].splice(6,8,22750,21980,22738,22104,22728,22218,22761,22389,22798,22546,22837,22691,22843,22809,22815,22958)
 }

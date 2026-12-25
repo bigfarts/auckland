@@ -151,11 +151,34 @@ fn vehicleShadow(beam: f32, pos: vec3f, N: vec3f) -> f32 {
 }
 `
 
+// Centre the blend on the moving eye. The cached light camera can lag
+// the eye by 5.75 m, with another centimetre for texel snapping. Stop
+// inside 24.8 m on either light axis of the 31 m half-width map. On a
+// view along the sun, the same map resolves much more of the street.
+export const sunRange=`
+fn sunRange(offset: vec3f, light: vec3f) -> f32 {
+    let r2 = dot(offset, offset);
+    let h = cross(vec3f(0f, 0f, -1f), light);
+    let hh = dot(h, h);
+    let dx = dot(offset, h);
+    let along = dot(offset, light);
+    let plane2 = max(0f, r2 - along*along);
+    let across2 = dx*dx / max(hh, 1e-7f);
+    let edge2 = select(plane2, max(across2, plane2 - across2), hh > 1e-7f);
+    return max(smoothstep(21.4f*21.4f, 24.8f*24.8f, edge2), smoothstep(28f*28f, 36f*36f, r2));
+}
+`
+
 export const staticBeam=`
+${sunRange}
 fn staticBeam(nearShadow: f32, N: vec3f) -> f32 {
-    let distanceM = length(fragmentIn.vViewPosition);
-    if (distanceM < 17f) {
-        return nearShadow;
+    let view = fragmentIn.vViewPosition;
+    let radius2 = dot(view, view);
+    if (radius2 <= 21.4f*21.4f) { return nearShadow; }
+    var outer = 1f;
+    if (radius2 < 36f*36f) {
+        outer = sunRange(viewToWorldRotation() * view, scene.solarAxis);
+        if (outer <= 0f) { return nearShadow; }
     }
     let n = viewToWorldRotation() * N;
     let ns = dot(n, scene.solarAxis);
@@ -196,7 +219,7 @@ fn staticBeam(nearShadow: f32, N: vec3f) -> f32 {
         textureSampleCompareLevel(worldSunMap, worldSunSampler, hiValue2.xy, hiValue2.z), w.x);
     var shaded = mix(lower, upper, w.y);
     shaded = mix(shaded, 1f, smoothstep(0.467f, 0.498f, bound));
-    return mix(nearShadow, shaded, smoothstep(17f, 23.87f, distanceM));
+    return mix(nearShadow, shaded, outer);
 }
 `
 
@@ -243,7 +266,7 @@ export const filteredSun=`
 fn filteredSun(size: vec2f, strength: f32, bias: f32, proj: vec4f) -> f32 {
     // Orthographic shadow projection. Take derivatives before the early exits.
     let receiver = cross(dpdx(proj.xyz), dpdy(proj.xyz));
-    if (dot(fragmentIn.vViewPosition, fragmentIn.vViewPosition) > 576f) {
+    if (dot(fragmentIn.vViewPosition, fragmentIn.vViewPosition) >= 36f*36f) {
         return 1f;
     }
     var q = proj.xyz / vec3(proj.w);
@@ -272,7 +295,10 @@ fn filteredSun(size: vec2f, strength: f32, bias: f32, proj: vec4f) -> f32 {
     let lo = (centre - left / (vec2(1f) - w)) / size;
     let hi = (centre + vec2(1f) + right / w) / size;
     let visible = contactSun(lo, hi, w, q.z);
-    if (fast) { return mix(1f, visible, strength); }
+    // Outside the original close field reuse four bilinear comparisons.
+    // Fade the disc integration out while the penumbra is subpixel.
+    let linear = smoothstep(20.75f*20.75f, 24f*24f, dot(fragmentIn.vViewPosition, fragmentIn.vViewPosition));
+    if (fast || linear >= 1f) { return mix(1f, visible, strength); }
 
     // Read the actual distance to the occluder along the light ray.
     // Near and high-rise projections have different depth ranges. The
@@ -323,7 +349,7 @@ fn filteredSun(size: vec2f, strength: f32, bias: f32, proj: vec4f) -> f32 {
     }
     let soft = open * light * (1f / 7f);
     let resolved = mix(visible, soft, smoothstep(1.55f, 4.2f, metres));
-    return mix(1f, resolved, strength);
+    return mix(1f, mix(resolved, visible, linear), strength);
 }
 `
 
@@ -747,10 +773,15 @@ fn gatherBox(grid: vec4f, p: vec3f, normal: vec3f, cells: vec3f, base: f32, amou
 `
 
 export const staticBeamTreeBush=`
+${sunRange}
 fn staticBeam(nearShadow: f32, N: vec3f) -> f32 {
-    let distanceM = length(fragmentIn.vViewPosition);
-    if (distanceM < 17f) {
-        return nearShadow;
+    let view = fragmentIn.vViewPosition;
+    let radius2 = dot(view, view);
+    if (radius2 <= 21.4f*21.4f) { return nearShadow; }
+    var outer = 1f;
+    if (radius2 < 36f*36f) {
+        outer = sunRange(viewToWorldRotation() * view, scene.solarAxis);
+        if (outer <= 0f) { return nearShadow; }
     }
     let n = viewToWorldRotation() * N;
     let ns = dot(n, scene.solarAxis);
@@ -773,7 +804,7 @@ fn staticBeam(nearShadow: f32, N: vec3f) -> f32 {
         + textureSampleCompareLevel(worldSunMap, worldSunSampler, pValue3.xy, pValue3.z)
         + textureSampleCompareLevel(worldSunMap, worldSunSampler, pValue4.xy, pValue4.z));
     shaded = mix(shaded, 1f, smoothstep(0.467f, 0.498f, bound));
-    return mix(nearShadow, shaded, smoothstep(17f, 23.87f, distanceM));
+    return mix(nearShadow, shaded, outer);
 }
 `
 
@@ -788,7 +819,7 @@ fn districtBeam(nearShadow: f32, N: vec3f) -> f32 {
 
 export const filteredSunTreeBush=`
 fn filteredSun(size: vec2f, strength: f32, bias: f32, proj: vec4f) -> f32 {
-    if (dot(fragmentIn.vViewPosition, fragmentIn.vViewPosition) > 576f) {
+    if (dot(fragmentIn.vViewPosition, fragmentIn.vViewPosition) >= 36f*36f) {
         return 1f;
     }
     var q = proj.xyz / vec3(proj.w);

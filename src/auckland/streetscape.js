@@ -1,3 +1,4 @@
+import {teamBank} from './streetscape-team-bank.js'
 import {publicSteps} from './streetscape-public-steps.js'
 import {survey,junctions} from './streetscape-survey.js'
 import {signposts} from './streetscape-signs.js'
@@ -44,6 +45,7 @@ export function streetscape(b){
   fieldEquipment(b)
   ballStops(b)
   hockeyGoals(b)
+  teamBank(b)
   riverheadPlay(b)
   princesDetail(b)
   barrackWall(b)

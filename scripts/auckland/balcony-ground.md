@@ -186,6 +186,17 @@ high echoes. Of 45 proposals on the latest detached rows in Flat Bush,
 654 excluded spans were checked at all three walking levels. The mesh
 tests retain 375 unrelated projections.
 
+### Repehina corner recheck
+
+The [covered return](survey-additions.md#covered-return-at-the-repehina-bend)
+moved one of those walls. Retire its old profile, which contributed 15
+low and 47 high echoes. The revised span has no decisive ground test.
+Two first echoes are 33 and 45 cm above the proposed floor at 2.13 m
+outward, beyond the narrow slab test. Leave the unresolved projection
+in place. The point records now cover 273 spans on 237 houses.
+Across grid and point records the full mesh test checks 653 exclusions
+on 607 houses and retains 375 unrelated spans.
+
 ### Reproduce the point check
 
 The list below identifies the original 1:1000 tiles. Store them in a

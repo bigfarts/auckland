@@ -20,6 +20,8 @@ import {millEnvelope} from './architecture-support.js'
 import {closedHeight,siloSurvey} from './architecture-silo-plan.js'
 import {loaderSite,terminalTop} from './architecture-loader-plan.js'
 import {annexSite,annexTop} from './architecture-annex-plan.js'
+import {portBin,binHeight,binRoom} from './architecture-terminal-bin-plan.js'
+import {eastportHost,eastportPass,eastportTop} from './architecture-eastport-plan.js'
 import {campusVolumes,campusShelters} from './university-volumes.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {profile} from './architecture-elevation.js'
@@ -163,13 +165,20 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
     const bin=kind===6&&siloSurvey(r)
     const terminal=(fid===3920715||fid===3920717)&&loaderSite.unit(r)
     const annex=(fid===-165253605588||fid===-165253725987)&&annexSite.unit(r)
-    if(bin?.grounded||terminal||annex){
+    const centre=fid===3920719&&eastportHost(r)
+    if(bin?.grounded||terminal||annex||centre){
       const floor=terminal?.open?id(terminal.eave-.46):low
       polygon(s.x,s.z,.1,[path],index=>{
         const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
-        const high=id(annex?annexTop(annex,x,z):terminal?terminalTop(terminal,x,z):closedHeight(bin,x,z))
-        const a=Math.max(levels[index]+1,floor),last=Math.min(h-1,high)
+        const high=id(centre?eastportTop(x,z):annex?annexTop(annex,x,z):terminal?terminalTop(terminal,x,z):closedHeight(bin,x,z))
+        const open=(centre||annex?.through)&&eastportPass(x,z)
+        const a=Math.max(levels[index]+1,open?id(8.54):floor),last=Math.min(h-1,high)
         for(let k=a;k<=last;k++)grid[index+k*N]=k===high?finish:building
+      })
+      if(annex?.barrel&&binRoom(region))polygon(0,0,1,[portBin.path],index=>{
+        const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+        const [lo,hi]=binHeight(x,z)
+        block(id(lo),id(hi))(index)
       })
       continue
     }

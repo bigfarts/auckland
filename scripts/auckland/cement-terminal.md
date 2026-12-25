@@ -140,9 +140,9 @@ foreground markings. The coarser masks retain just the seal.
 Keep every existing mapped fence and gate opening. The north barriers
 throw very thin shadows in the imagery, with sparse vertical returns
 near the gates. Higher west runs have returns near elevations 5.4 to
-5.6 m. Only the five matching paths with no existing material, height
+5.6 m. Only the six matching paths with no existing material, height
 or fence profile are drawn as industrial mesh. The fabric, posts and
-heights of 1.8–2.3 m are estimates. The actual access rules, vehicle
+heights of 1.6–2.3 m are estimates. The actual access rules, vehicle
 movements and barrier specifications are unknown.
 
 Run `node test/terminal-yard.mjs` for both survey reload modes, three
@@ -181,7 +181,8 @@ warehouse spans. The inspector records both profiles as fitted.
   extends to the southern eave. The lower portion has its own shallow
   pitch. A plane over 1,014 returns falls 56 mm per metre to the south.
   There are 93 low returns under its eave. Set the wall 1.24 m back.
-  The ground outline shares two exact vertices with 3920719.
+  The ground outline shares two exact vertices with 3920719. See
+  the Eastport section below for the three covered lanes.
 * −165253725987 adjoins [Shed 1](https://www.openstreetmap.org/way/23907249).
   A horizontal cylinder fits 2,757 returns with radius 11.88 m. Its
   centreline drifts 11 mm south to north per metre towards Shed 1.
@@ -194,8 +195,8 @@ warehouse spans. The inspector records both profiles as fitted.
   Move four vertices to eight points on the observed bend, preserving
   the gate, far side, lane width, direction and access attributes.
   Keep the short unmeasured boundary by Eastport as a mesh return in
-  place of a timber panel. The rail finish, joinery, shutter size and
-  number, membrane details, exact wall offsets, paint and traffic
+  place of a timber panel. The rail finish, joinery, membrane details,
+  exact wall offsets, paint and traffic
   alignment within the aisle are estimates. No business signs or
   additional rights of access are inferred.
 
@@ -205,7 +206,7 @@ Median / P95 residuals on those cells are 14 / 50 mm vertically and
 on the west roof and 535 on the arch, excluding its steepest edge.
 The source skyline covered only 191 and 410 respectively, with median
 errors of 101 and 179 mm on those hits. Every new tier covers all 728.
-The revised skyline medians are 13 and 27 mm. The walking medians
+The revised skyline medians are 14 and 27 mm. The walking medians
 are 14 and 23 mm. These are checks within one laser campaign. The
 tests also cover 2,915 aisle samples, both clear recesses, stale rows,
 the effect of either loader or annex span changing, both roof survey
@@ -217,6 +218,132 @@ node test/terminal-annex.mjs "$WORK/sheds.json"
 node test/cement-loader.mjs
 node test/terminal-yard.mjs
 ```
+
+## Raised vessel beside Shed 1
+
+The urban aerial shows a pale disk and exposed steelwork between
+the barrel roof and Shed 1, in BA32_1000_3505 column 11 and rows
+15–16. The [March 2023 port minutes, page 4](https://www.poal.co.nz/sites/default/files/2024-09/CRG%20Minutes%20March%202023.pdf#page=4)
+describe nearby works. They do not identify this individual vessel
+or its contents. Keep it unbranded, without a building ID or ground
+outline. Its centre lies 30.607 m along and −33.829 m across the
+terminal axes. Both views attach to the checked barrel shed, with an
+additional wall and road clearance check in the streamed district.
+
+```sh
+python3 scripts/auckland/terminal-bin.py "$LAZ" "$WORK/vessel.json"
+node test/terminal-bin.mjs "$WORK/vessel.json"
+```
+
+* The radius fit uses 105 returns from the shell at elevations
+  14.11–20.21 m. The robust circular fit gives 3.364 m, rounded to
+  3.365 m for the model. The median radial residual is 23 mm. Repeat
+  the fit without every fifth 333 mm elevation band. The 19 omitted
+  points have a median absolute residual of 32 mm. This checks
+  stability within the same survey.
+* Three circular steelwork bands have 20, 28 and 48 points near
+  elevations 5.17, 9.06 and 12.14 m. Approximate the bottom rail
+  at 5.32 m to preserve headroom over the smoothed terrain. Infer
+  the eight support positions, diagonals, tapered underside, pipe
+  runs and hatch from the visible frame and related vessels.
+  Twelve upper returns support a separate off-centre fitting at
+  about 22.12 m. The fitting profile remains approximate.
+* Compare all four mesh tiers to 217 lid returns outside the
+  fittings. Median vertical error stays below 18 mm and P95 below
+  55 mm. Validate an open underside over 61 ground returns, 630
+  walk positions through the legs, and 106 daylight columns.
+  Only the eight footing plates block walking. The vessel adds
+  2,912 triangles nearby and 176 in the skyline. Access to the
+  real yard remains restricted.
+
+## Golden Bay Cement, Eastport Service Centre
+
+This separate business immediately west of the Holcim terminal
+comprises 3920719 and the lower exit wing −165253605588. Keep
+the mapped title. The [2010 engineering account](https://demm.co.nz/node/391)
+describes a nominal 24 × 34 × 24 m enclosure. The
+[silo fabricator](https://www.pfsengineering.co.nz/our-work/golden-bay-cement-silos/)
+lists six large and four smaller steel vessels. The
+[2012 equipment account, p. 18](https://bulk-distributor.com/wp-content/uploads/2012/04/Bulk-Distributor-February-Low-Res.pdf#page=18)
+confirms three lanes for loading tankers and a blending plant. The
+larger bulk storage building across the yard is a separate structure.
+The engineering dimensions give a scale check independent of the laser.
+
+* The roof and side walls span about 23.9 × 35.0 m including the
+  canopies, reaching elevation 26.1 m at the boxes, about 22.9 m above
+  the stored ground reference. The difference from the published
+  nominal height remains unresolved. Keep the 2024 measured profile.
+  The east wall extends about 1 m past the old plan. A repeat fit gives
+  median offsets of 36 mm over 139 lower east wall returns and 22 mm
+  over 341 upper north wall returns. The north wall has returns at
+  every metre of elevation from 13 to 24 m. Six full height fins
+  project past the southern wall. These observations support a
+  continuous industrial enclosure.
+* Native BA32_1000_3505 columns 8 and 9, rows 15 and 16, show the
+  recessed entry above the three lanes and eight upper and three
+  lower roof housings. Check the housings individually in the point
+  cloud. They are external fittings. The roof shape and housing count
+  do not describe the arrangement of the internal cement vessels.
+  The old single roof cabinet centre was within 0.6 m of the raised
+  north-east fitting. Use the new height instead of the lower shelf.
+* [Lane 1](https://www.openstreetmap.org/way/1153134849),
+  [lane 2](https://www.openstreetmap.org/way/1153134850) and
+  [lane 3](https://www.openstreetmap.org/way/1153134851) carry the
+  OpenStreetMap `tunnel=building_passage` tag. The original converter
+  excluded these covered aisles. Restore all three precisely between
+  their 5 cm approach and exit points with the same private, one-way
+  classification and width. Match all six external ways, both ground
+  plans, the annex and exact original records first. Direct skyline
+  registration checks the old upper contour and cabinet independently.
+* The front fascia has 48 returns between 9.64 and 11.87 m, with a
+  median setback of 0.462 m from the lower wall. The two cheek plates
+  reach forward toward the lip, with 18 and 24 returns. The low folding
+  edge wraps the lip. The five pale tips beyond it in the aerial match
+  five separate raised islands. At each end, compare the five island
+  heights with the four intervening wheel strips using the same sampling
+  depth and height limits. Even the lowest median island elevation
+  exceeds the highest strip by at least 0.20 m. At the three near
+  tiers, all ten island tops agree with the observed medians within
+  75 mm. Approximate their curvature and taper the walking contacts.
+* OpenStreetMap nodes 10725097545–547 identify the three loading
+  dock numbers. Plate style, position, cladding joints and trim
+  are estimates. The fourth lowered strip has no mapped through
+  route or corresponding lift gate in this extract. Keep it closed,
+  with an inferred metal infill panel.
+* The west side also has a narrow mapped
+  [fence](https://www.openstreetmap.org/way/1153134745).
+  The cropped point cloud contains 187 returns along its inner run.
+  Only eight exceed 3.8 m in elevation, with a maximum of 4.483 m
+  against a median of 2.908 m. Estimate a 1.6 m industrial mesh
+  here. The precise material is unresolved. Require an exact path
+  match, preserve every opening and leave any tagged material or
+  height alone.
+* The wall colours, interior partitions, retractable loading spouts,
+  lights and gate arms are estimates. The raised position
+  follows the three lift-gate nodes 10725097562–564 with approximate
+  lateral support offsets. The walkable simulation conveys no permission
+  to enter and the clearance checks are for the rendered mesh only.
+
+Run the two checks below in the same setup as for the dome.
+
+```sh
+python3 scripts/auckland/eastport.py "$LAZ" "$WORK/eastport.json"
+node test/eastport.mjs "$WORK/eastport.json"
+```
+
+Withhold the same 2 m cells and repeat the fits to the shallow canopy,
+shoulder and gable. Check 50, 169 and 567 vertical observations and 11
+housing positions. The prior skyline covered 761 of 786 field samples
+with a median absolute error of 0.841 m and P95 of 2.893 m. The four
+revised tiers cover all samples with median 0.015 m and P95 at most
+0.053 m. The tests exercise the full walker, including street furniture
+and gates, in both directions. They cover 6,102 positions across the
+three lanes and 634 light columns. The largest height change over a
+12 cm step is 0.014 m and the minimum measured model clearance is
+4.67 m. The tests cover the centre and both edges of every 2.87 m
+mapped aisle and verify that all ten island contacts block the walker.
+The two parts use 6,056 triangles together at walking distance
+and 448 for the skyline before packing.
 
 NZ Building Outlines © Toitū Te Whenua LINZ, Auckland Council photography
 by Aerial Surveys, and the Auckland laser survey by Woolpert supplied

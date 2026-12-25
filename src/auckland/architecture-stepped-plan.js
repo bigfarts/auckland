@@ -3,6 +3,7 @@
 // depends on the other having finished or even been requested.
 import {partyGables} from './architecture-party-gables.js'
 import {linkedSteps} from './architecture-linked-steps.js'
+import {dualSteps} from './architecture-dual-steps.js'
 import {gradedPages} from './architecture-graded-data.js'
 import {asymmetricPages} from './architecture-asymmetric-data.js'
 import {elevatedPages} from './architecture-upper-data.js'
@@ -31,8 +32,10 @@ export function steppedRows(i,j,source){
   const primary=source??steppedPages[key],extra=source==null&&elevatedPages[key]
   const other=source==null&&asymmetricPages[key]
   const grade=source==null&&gradedPages[key]
-  if(!primary&&!extra&&!other&&!grade)return
-  const data=(primary?atob(primary):'')+(extra?atob(extra):'')+(other?atob(other):'')+(grade?atob(grade):'')
+  const dual=source==null&&dualSteps[key]
+  if(!primary&&!extra&&!other&&!grade&&!dual)return
+  const data=(primary?atob(primary):'')+(extra?atob(extra):'')+(other?atob(other):'')+
+    (grade?atob(grade):'')+(dual?atob(dual):'')
   let at=0
   const byte=()=>data.charCodeAt(at++)
   const short=()=>(byte()|byte()<<8)<<16>>16

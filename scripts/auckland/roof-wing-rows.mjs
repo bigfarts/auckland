@@ -35,6 +35,7 @@ import {nativeRoofs} from '../../src/auckland/architecture-native.js'
 import {hasEntry} from '../../src/auckland/architecture-entrances.js'
 import {compoundPages} from '../../src/auckland/architecture-compound-data.js'
 
+import {dualSteps} from '../../src/auckland/architecture-dual-steps.js'
 import {gradedPages} from '../../src/auckland/architecture-graded-data.js'
 import {asymmetricPages} from '../../src/auckland/architecture-asymmetric-data.js'
 import {offsetPage} from '../../src/auckland/architecture-infill.js'
@@ -57,8 +58,10 @@ import {facetPages} from '../../src/auckland/architecture-facet-data.js'
 import {extraFaces} from '../../src/auckland/architecture-extra-facets.js'
 import {cellFaces} from '../../src/auckland/architecture-cell-facets-data.js'
 import {pairedFaces} from '../../src/auckland/architecture-paired-data.js'
-const paired=process.argv.includes('--paired')
-for(const key of Object.keys(pairedFaces))delete pairedFaces[key]
+const changes=process.argv.includes('--changes')
+const paired=changes||process.argv.includes('--paired')
+for(const key of Object.keys(dualSteps))delete dualSteps[key]
+if(!changes)for(const key of Object.keys(pairedFaces))delete pairedFaces[key]
 if(!paired){
   for(const key of Object.keys(extraFaces))delete extraFaces[key]
   for(const key of Object.keys(cellFaces))delete cellFaces[key]
@@ -129,9 +132,10 @@ for(const key of keys){
     const [id,path,base,wall,peak,,kind,levels,form]=r
     // Legacy ridge solvers accept quarter-degree bearings only.
     if(r[12]?.[0]===-32768||remaining&&bandSurvey(r))continue
-    // The two-date check fits only clear four-sided houses. Suppress
-    // neither fixtures nor prior high-confidence pitch registrations.
-    if(paired&&(path.length!==8||r[12]?.length||r[13]?.length))continue
+    // The step survey can follow a more complex wall. A straight gable
+    // fit still requires a clear rectangle with no existing pitch.
+    if(changes&&(levels>2||peak<40||peak>109||wall>85||path.length>48))continue
+    if(!changes&&paired&&(path.length!==8||r[12]?.length||r[13]?.length))continue
     const row=!paired&&connected&&attachedCandidate(r)
     if(connected&&(!paired&&(wall<23*levels||peak-wall<6)||crossPitches[id]||stackRecords(s)?.has(id)))continue
     if(stepped&&!connected&&(peak<48||wall<21||path.length>40))continue

@@ -177,7 +177,7 @@ for(const [id,p] of aprons){
   assert(!replay({...m,r:[id,ring,...m.r.slice(2)]}))
   assert(!replay(m,{near:{road:{...f.near.road,id:-1}}}))
 }
-assert.equal(aprons.length,52)
-assert.equal(flares,8)
+assert.equal(aprons.length,53)
+assert.equal(flares,9)
 assert.equal(tapers,1)
 console.log({homes:aprons.length,panels,arms,flares,tapers,sampled,maxRise})

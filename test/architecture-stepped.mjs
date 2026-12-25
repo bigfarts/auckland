@@ -8,6 +8,8 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {pathBounds,hash,nearSegment} from '../src/auckland/world.js'
 import {corners,edges,edgeLevel} from '../src/auckland/roofs.js'
+import {checkFlashing} from './roof-flashing.mjs'
+import {dualSteps} from '../src/auckland/architecture-dual-steps.js'
 import {gradedPages} from '../src/auckland/architecture-graded-data.js'
 import {asymmetricPages} from '../src/auckland/architecture-asymmetric-data.js'
 import {offsetPage} from '../src/auckland/architecture-infill.js'
@@ -187,23 +189,6 @@ function upperRooms(b,walls,id){
   return [...rooms].sort()
 }
 
-// Verify the shaft and the central point of the folded flashing on
-// the actual roof plane, including when the shaft sits on a lower part.
-function inspectStack(m,b,parts,roof){
-  const [,i,j,,,height]=m.r[13]
-  const x=m.s.x+i*.1,z=m.s.z+j*.1,y=roof(x,z)
-  let cap=false,boot=false
-  for(const {p} of parts)for(let k=0;k<p.length;k+=3){
-    const dx=p[k]+b.ox-x,dz=p[k+2]+b.oz-z
-    if(Math.abs(dx)>.56||Math.abs(dz)>.56)continue
-    const h=p[k+1]-y
-    if(Math.abs(h-height*.1)<.023)cap=true
-    if(Math.hypot(dx,dz)<.001&&Math.abs(h-.027)<.001)boot=true
-  }
-  assert(cap,'missing stack '+[m.id,b.level])
-  if(b.level<2)assert(boot,'missing flashing '+[m.id,b.level])
-}
-
 function geometry(m,shape,{surfaces,walls,roof,fronts}){
   let rooms,lights
   const {r,x,z,id}=m
@@ -243,7 +228,7 @@ function geometry(m,shape,{surfaces,walls,roof,fronts}){
     }
     let metal=0,tile=0
     const {parts}=b.finish()
-    if(r[13]?.length)inspectStack(m,b,parts,roof)
+    if(r[13]?.length)checkFlashing(m,b,parts,roof)
     for(const part of parts){
       for(const a of [part.p,part.n,part.u,part.c])assert(a.every(Number.isFinite),'nonfinite '+id)
       assert(part.i.every(k=>k*3<part.p.length))
@@ -284,12 +269,12 @@ function skyline(s,span,city,n,used){
   assert(!used.subarray(span.first,span.end).includes(1),'obsolete triangles '+span.r[0])
 }
 
-for(const [idx,key] of Object.keys({...steppedPages,...elevatedPages,...asymmetricPages,...gradedPages}).entries()){
+for(const [idx,key] of Object.keys({...steppedPages,...elevatedPages,...asymmetricPages,...gradedPages,...dualSteps}).entries()){
   if(!all&&idx%23)continue
   const s=live.get(key),{i,j}=s
   const table=steppedRows(i,j),rows=new Map(s.b.map(q=>[q[0],q]))
   const count=page=>page?steppedRows(i,j,page).size:0
-  assert.equal(table.size,count(steppedPages[key])+count(elevatedPages[key])+count(asymmetricPages[key])+count(gradedPages[key]))
+  assert.equal(table.size,count(steppedPages[key])+count(elevatedPages[key])+count(asymmetricPages[key])+count(gradedPages[key])+count(dualSteps[key]))
   const source=raw(key),offset=16+14*source.readUInt32LE(8)
   const n=source.readUInt32LE(offset),p=source.subarray(offset+8)
   const spans=new Map(oldEnvelopes(i,j,p,n).map(q=>[q.r[0],q]))

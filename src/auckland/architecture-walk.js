@@ -29,6 +29,8 @@ import {yardClearance} from './architecture-orams.js'
 import {underPrinces} from './architecture-princes.js'
 import {siloSurvey} from './architecture-silo-plan.js'
 import {loaderSite} from './architecture-loader-plan.js'
+import {annexSite} from './architecture-annex-plan.js'
+import {eastportHost,eastportPass} from './architecture-eastport-plan.js'
 import {underCloud} from './architecture-cloud.js'
 import {ferryAccess} from './architecture-berths.js'
 import {kioskWall,kiosks} from './quay-plaza.js'
@@ -191,6 +193,8 @@ export function retailWalk(m,world){
 }
 export function insideArcade(m,x,z,r,world){
   if(m.id===3920717&&loaderSite.unit(m.r)?.open)return true
+  if(m.id===3920719&&eastportHost(m.r)||m.id===-165253605588&&annexSite.unit(m.r)?.through)
+    return eastportPass(x,z,r)
   if(m.id===3788511&&byronEntry(m,x,z,r))return true
   if(m.r[6]===7&&(kowhaiOpen(m,x,z,r)||villageAccess(m,x,z,r)||clubOpening(m.r,x,z,r)))return true
   if(m.r[6]===6&&betweenTanks(m.r,x,z,r))return true

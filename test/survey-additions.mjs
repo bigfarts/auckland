@@ -65,6 +65,30 @@ function coverProbes(m,source){
   return probes
 }
 
+// Follow the two exposed sides of the lower rake below a higher
+// overhang. Its trim must close at the wall, never through the joint.
+function checkLip(b,survey){
+  const {roofs,joints,base:[ox,oz,c,s]}=survey.sections
+  const [upper,lower,,,stop,v]=joints[0]
+  const left=roofs[lower][0][0],drip=roofs[upper][0][3]
+  assert(drip>v+.45&&stop>left+1)
+  const station=(x,z)=>[c*(x-ox)+s*(z-oz),s*(x-ox)-c*(z-oz)]
+  const run=[],line=b.line.bind(b)
+  b.line=(x,y,z,u,h,w,t,d,...rest)=>{
+    if(t===.045&&d===.029&&Math.max(y,h)<survey.r[2]*.1+4.3)
+      run.push([...station(x,z),...station(u,w)])
+    line(x,y,z,u,h,w,t,d,...rest)
+  }
+  return ()=>{
+    const count=(x,z)=>run.filter(q=>nearSegment(x,z,...q)<1e-6).length
+    for(let t=.05;t<1;t+=.1){
+      assert.equal(count(left,v+t*(drip-v)),1,'lower rake')
+      assert.equal(count(left+t*(stop-left),v),1,'open turn')
+    }
+    assert.equal(count(stop+.30,v),0,'wall intersection')
+  }
+}
+
 for(const [key,page] of Object.entries(surveyAdditions)){
   const [i,j]=key.split('_').map(Number)
   const sheet=raw('sheets',key),roof=raw('roofs',key)
@@ -147,7 +171,18 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       if(control.lowerWing)assert(samples.some(q=>q[2]-r[2]*.1>5.12)&&samples.some(q=>q[2]-r[2]*.1<4.54))
     }
     const surface=openingHeight(m,edges(corners(ring,s)))
-    const drip=control.pulseHips?coverProbes(m,control.pulseHips):[]
+    const traced=control.pulseHips??(control.lowerWing?.drips&&control.lowerWing)
+    const drip=traced?coverProbes(m,traced):[]
+    if(control.lowerWing?.drips){
+      const survey=storeySurvey(r)
+      const {upper,drips}=control.lowerWing
+      const split=survey.edge.find(Array.isArray)
+      assert(split&&split.some(i=>i<upper.length)&&split.some(i=>i>=upper.length))
+      for(const [index,[l,z,r,v]] of drips.entries()){
+        assert.deepEqual(survey.sections.roofs[index][0],[l,r,-v,-z])
+      }
+      assert(drip.some(([,,h])=>h-r[2]*.1<4)&&drip.some(([,,h])=>h-r[2]*.1>5))
+    }
     if(control.pulseHips){
       const errors=samples.map(([u,v,h])=>Math.abs(h-r[2]*.1-surface(s.x+u,s.z+v)))
       assert(errors.reduce((t,v)=>t+v,0)/samples.length<.12)
@@ -201,7 +236,9 @@ for(const [key,page] of Object.entries(surveyAdditions)){
     compare(far,3)
     for(const level of [0,1,2]){
       const b=new District(world,x-.01,z-.01,.02,level,1)
+      const lip=control.lowerWing?.drips&&level<2?checkLip(b,storeySurvey(r)):null
       homes(b)
+      lip?.()
       compare(districtHeights([b]),level)
       if(level)continue
       const f=frontage(b,m)
@@ -218,6 +255,13 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       assert(!world.blocked(px,pz,.48),'Blocked spawn '+id)
       const edge=frontagePlan(b,m)
       assert(edge?.paths?.length)
+      if(control.lowerWing?.drips){
+        assert.deepEqual([f.number,f.street],['4','Repehina Road'])
+        assert(f.wing?.garage&&f.slab&&edge.drive?.observed&&edge.foot?.observed)
+        const i=edges(corners(ring,s)).findIndex(e=>e.x===f.wing.front.x&&e.z===f.wing.front.z)
+        assert(Array.isArray(storeySurvey(r).edge[i]))
+        assert(!f.garage)
+      }
       if(control.flights){
         // A second, transverse hip can vanish if the five-value step
         // record and longer ridge profiles are decoded interchangeably.

@@ -9,7 +9,9 @@ import {District} from '../src/auckland/batch.js'
 import {pathBounds,hash} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
 import {unpackSheet} from '../src/auckland/archive.js'
-import {stackCover} from '../src/auckland/architecture-stack-covers.js'
+import closedDrives from '../src/auckland/architecture-closed-drives.js'
+import laneEntries from '../src/auckland/architecture-lane-entry-data.js'
+import {checkFlashing} from './roof-flashing.mjs'
 import {dripMask} from '../src/auckland/architecture-dripline.js'
 import {cellPages} from '../src/auckland/architecture-cell-data.js'
 import {opposedPages} from '../src/auckland/architecture-opposed-data.js'
@@ -137,8 +139,21 @@ function surface(r,s,previous,record,city,n,used){
     return [entry(f.door),entry(f.garage||f.wing?.garage),...(compound||connected?[f.period]:[]),
             stair&&[stair.count,stair.run,stair.rise,stair.turn,stair.depth,stair.y,...(connected?[stair.width,stair.l,stair.r,stair.canopy]:[])]]
   }
-  assert.deepEqual(access(m),access({...m,r:previous}),'access '+m.id)
+  // Later driveway surveys bind revised entries and excluded garages
+  // to the released roof heights. Compare without these overlays, then
+  // check headroom and all three meshes with both surveys restored.
+  const lane=laneEntries.get(m.id),closed=closedDrives.get(m.id)
+  if(lane)laneEntries.delete(m.id)
+  if(closed)closedDrives.delete(m.id)
+  try{
+    assert.deepEqual(access(m),access({...m,r:previous}),'access '+m.id)
+  }finally{
+    if(lane)laneEntries.set(m.id,lane)
+    if(closed)closedDrives.set(m.id,closed)
+  }
   const f=!workshop&&frontage({region:world},m)
+  if(closed)assert(!f.garage,'garage across measured boundary '+m.id)
+  if(lane)assert(f.laneWalk,'missing shared-drive entrance '+m.id)
   if(f)for(const q of [f.door,f.garage||f.wing?.garage])if(q){
     for(const t of [-.5,0,.5]){
       const h=level(q.x+q.w*t*q.nz,q.z-q.w*t*q.nx)-q.y
@@ -153,33 +168,7 @@ function surface(r,s,previous,record,city,n,used){
     let count=0
     const missing=new Set(mono?shape:[])
     const {parts}=b.finish()
-    if(connected&&r[13]?.length){
-      const [,i,j,,,rise]=r[13]
-      const x=s.x+.1*i,z=s.z+.1*j,y=r[2]*.1+level(x,z)
-      const kind=stackCover(m,x,z)?.kind
-      let cap=false
-      const apron=new Set(),knee=new Set()
-      for(const {p}of parts)for(let k=0;k<p.length;k+=3){
-        const dx=p[k]+b.ox-x,dz=p[k+2]+b.oz-z
-        const radius=Math.hypot(dx,dz)
-        if(radius>.77)continue
-        const h=p[k+1]-y
-        if(radius<.56&&Math.abs(h-rise*.1)<.023)cap=true
-        // The folded apron has an open centre occupied by the shaft.
-        // Both rectangular rings follow the local pitch at each corner.
-        if(detail===2)continue
-        const off=p[k+1]-r[2]*.1-level(x+dx,z+dz)
-        const key=Math.round(dx*1000)+','+Math.round(dz*1000)
-        const ring=(u,v)=>Math.abs(radius-Math.hypot(u,v))<.001
-        if(Math.abs(off-.008)<.001&&(ring(.583,.476)||ring(.261,.261)))apron.add(key)
-        if(Math.abs(off-.024)<.001&&(ring(.4535,.3575)||ring(.149,.149)))knee.add(key)
-      }
-      if(kind!=='clear')assert(cap,'missing measured shaft '+[r[0],detail])
-      if(detail<2&&!['clear','pin','aerial'].includes(kind)){
-        assert.equal(apron.size,4,'flashing apron '+[r[0],detail])
-        assert.equal(knee.size,4,'flashing knee '+[r[0],detail])
-      }
-    }
+    if(connected&&r[13]?.length)checkFlashing(m,b,parts,(x,z)=>r[2]*.1+level(x,z))
     for(const block of parts){
       for(const attrs of [block.p,block.n,block.u,block.c])assert(attrs.every(Number.isFinite))
       assert(block.i.every(k=>k<block.p.length/3))

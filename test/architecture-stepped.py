@@ -26,7 +26,7 @@ def check(raw, limit, improvement):
     assert max(b, d) < limit * n
 
 
-def examine(path, result):
+def examine(path, result, counts=None):
     offers = {row[0]: row for key, row in map(json.loads, path.open())}
     data = json.loads(result.read_text())
     accepted = {r["id"]: r for r in data["accepted"]}
@@ -46,7 +46,10 @@ def examine(path, result):
         assert r["prior"] == proposal[3][4]
         n, a, b = r["scores"][2]
         assert b < a - 0.067 and b <= 0.337
-        assert r["result"][0] == n
+        # Two-date plans keep unstable interior samples in the final
+        # mesh evaluation and record the full count separately.
+        assert r["result"][0] == (counts[fid] if counts is not None else n)
+        assert r["result"][0] >= n
         check(r["result"], 0.358, 0.075)
         assert r.get("cloud") == laser.get(fid)
         for control in r.get("cloud", []):

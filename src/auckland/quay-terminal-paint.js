@@ -5,6 +5,7 @@ import {laneStamp} from './architecture-plan-stamp.js'
 import {loaderSite} from './architecture-loader-plan.js'
 import {annexSite} from './architecture-annex-plan.js'
 import {terminalAccess,entryPaint} from './quay-terminal-entry.js'
+import {eastportHost} from './architecture-eastport-plan.js'
 import {siloSurvey} from './architecture-silo-plan.js'
 
 export function sealedCircuit(s,r){
@@ -61,8 +62,20 @@ export function cementCircuit(g,b,tile){
   g.fill()
   const annex=s.b.some(q=>q[0]===-165253725987&&annexSite.unit(q))
   if(annex)g.fillRect(5.14,-59.83,29.59,53.22)
+  const centre=s.b.some(eastportHost)
+  if(centre&&!tile){
+    // One concrete apron across the three lanes. Stop short of
+    // the existing parking stripes beside the south exit.
+    g.fillStyle=deck.concrete
+    g.fillRect(-66.8,-65.71,23.56,49.95)
+    g.fillRect(-66.8,-15.76,16.94,14.02)
+  }
   if(tile||b.level===2){g.restore();return}
   const amber=deck.roadAmber,white=deck.roadWhite
+  if(centre){
+    mark([-49.98,-50.38,-49.98,-54.71],.11,white)
+    mark([-47.39,-50.43,-47.39,-55.34],.119,white)
+  }
   for(const edge of [annex?outer.slice(0,-6):outer,inner]){
     mark(edge.slice(0,4),.135,amber)
     mark(edge.slice(4),.122,amber)

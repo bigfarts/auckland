@@ -846,6 +846,15 @@ https://www.openstreetmap.org/way/817442014
 The service shed and open loading structure, NZ Building Outlines 3920715 and 3920717, use the same 2024 laser and aerial surveys. OpenStreetMap ways 809867663 and 884266729 establish the two truck routes. Secondary steelwork, pipework, finishes and access equipment are estimates. Derived records in src/auckland/architecture-loader-plan.js are offered under ODbL 1.0.
 The two adjoining warehouse roofs and the east turning aisle use the same Auckland surveys. OpenStreetMap ways 531457272 and 23907249 identify the neighbouring warehouses. The offset wall positions and shutter details are estimates. Profiles in src/auckland/architecture-annex-plan.js are offered under ODbL 1.0.
 The retracted east gate, walkway markings and loading bay traces are based on OpenStreetMap contributors' nodes 7571805986 and 10725097126 and those same photos and laser profiles. The mast height, cabinet and fixture details are estimated.
+The freestanding vessel next to Shed 1 uses Auckland 2024 LiDAR BA32_3505 and the same urban aerial survey, CC BY 4.0. Its support spacing, hopper, pipes and equipment finish are estimates. The port minutes provide adjacent site context only.
+https://www.poal.co.nz/sites/default/files/2024-09/CRG%20Minutes%20March%202023.pdf#page=4
+
+Golden Bay Cement, Eastport Service Centre
+The 2024 Auckland laser and aerial surveys cited above provide the roof, wall and housing measurements. OpenStreetMap contributors' ways 531457272 and 1153134849–51 identify the warehouse and its three private loading passages. Derived records in src/auckland/architecture-eastport-plan.js are offered under ODbL 1.0. The following engineering accounts inform the enclosure and equipment types. The interior finishes, lighting and stowed equipment are approximate.
+OpenStreetMap loading dock nodes 10725097545–547 supply the three lane numbers. The raised island and fascia profiles use the same laser survey. Plate styling, joints and the finish of the closed fourth bay are estimates.
+https://demm.co.nz/node/391
+https://www.pfsengineering.co.nz/our-work/golden-bay-cement-silos/
+https://bulk-distributor.com/wp-content/uploads/2012/04/Bulk-Distributor-February-Low-Res.pdf#page=18
 
 MainFeeds grain bins and mill transfer gallery
 Six closed bins and the recessed mill wall use the Auckland 2024 Woolpert laser survey, tile BB32 1221, NZ Building Outlines and Auckland Council's 2024–25 urban aerial photography via LINZ, CC BY 4.0. The industrial use and six individual grain silo polygons come from OpenStreetMap contributors. Derived records in src/auckland/architecture-grain-data.js are offered under ODbL 1.0. Steel details and finishes are estimates. See scripts/auckland/grain-bins.md for methods, tests and limitations.

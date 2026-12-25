@@ -146,6 +146,30 @@ def selwyn_walk(data):
 
 def selwyn(data):
     selwyn_walk(data)
+    print('4072972')
+    p = Sample(data, (16666.8, 4480.8, .9994964753, .0317300468))
+    # The crossing and the garden walk have separate grass shoulders.
+    # Test the parking pad too. This distinguishes hard ground from
+    # turf without assigning the material from intensity alone.
+    for a, b, c, d, n, lawn in (
+        (-7.75, -4.57, -8.5, -6.9, 82, False),
+        (-4.26, -.82, -3.39, -1.1, 100, False),
+        (7.47, 8.47, -5.72, -4.57, 16, False),
+        (1, 3, -8.6, -7.4, 40, True),
+        (10, 12, -5.9, -5.1, 22, True)
+    ):
+        sample = p.intensity[p.ground & (p.u > a) & (p.u < b) & (p.w > c) & (p.w < d)]
+        assert sample.size >= n
+        value = np.median(sample)
+        print('  lawn' if lawn else '  paving', sample.size, 'median intensity', value)
+        assert value > 3400 if lawn else value < 2400
+    for a, b, c, d in ((-.45, 1.89, -3.8, -1.13), (3.5, 7.42, -4.84, -2.24)):
+        inside = (p.u > a) & (p.u < b) & (p.w > c) & (p.w < d)
+        upper = p.height[inside & (p.y > 24.6) & (p.y < 26.54)]
+        assert upper.size > 98
+        peak = np.quantile(upper, .95)
+        print('  shrub', upper.size, '95th percentile', round(peak, 3))
+        assert 2.1 < peak < 2.65
     print('4075709')
     p = Sample(data, (16848.5, 4490.4, -.78823398, .61537565))
     p.section((-2.51, -5.89), (14.285, -6.263), .24, 1.06, 1.614, 1.85, 25)
@@ -683,7 +707,7 @@ def main():
     if args.paired:
         return paired(read(args.las, (14388, 14425, 13242, 13310)))
     if args.selwyn:
-        return selwyn(read(args.las, (16780, 16930, 4410, 4543)))
+        return selwyn(read(args.las, (16645, 16930, 4410, 4543)))
     data = read(args.las, (-9254, -8940, -590, -465))
     controls = Path(__file__).with_name('house-frontages.json')
     registered = {r['id']: r['base'] for r in json.loads(controls.read_text())}

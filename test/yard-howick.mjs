@@ -178,6 +178,55 @@ for(const id of sites){
     routes.push([id,[xy(15.58+2*d,3.76),xy(15.79+2*d,-2.53),xy(16.34+2*d,-8.41)]])
   }
 }
+// The caravan is on a side pad, independent of the porch. Verify both
+// approaches, including where the old slat screen crossed the parking.
+{
+  area(16673,4481,211)
+  const id=4072972,tile=new District(world,16645,4460,55,0,1)
+  const m=[...world.houses(16673,4481,58)].find(m=>m.id===id)
+  const plan=frontagePlan(tile,m)
+  assert(plan.yard&&!plan.f.garage&&plan.road.id===28462659)
+  const {drive,foot,yard}=plan,[edge,pad,walk]=plan.paths
+  assert(drive===edge&&foot===walk&&walk.observed&&pad.deck&&pad.observed)
+  assert(!surveyedYard(world,m,{...plan.f,door:{...plan.f.door,x:plan.f.door.x+.1}}))
+  assert(!surveyedYard(world,{...m,s:{...m.s,r:[]}},plan.f))
+  const frontage=boundaryRuns(tile),dry=frontageFences(tile)
+  const [left,right]=yard.walls
+  for(const wall of yard.walls)assert(wall.kind==='picket'&&match(frontage,wall)&&match(dry,wall))
+  const gate={ax:left.bx,az:left.bz,bx:right.ax,bz:right.az}
+  assert(match(dry,gate)&&!match(frontage,gate))
+  const paths=accessPaths(tile)
+  const publicWalk=[...world.segments(16673,4485,54)].filter(r=>r.id===plan.road.id).flatMap(r=>vergeLanes(r))
+  assert(publicWalk.some(p=>gap(walk.bx,walk.bz,p)<.04))
+  const {kerbs}=roadLayers(tile,3)
+  assert(kerbs.some(({x,z,rings})=>rings.some((p,j)=>
+    kerbOutline(tile,x,z,p,!!j,[drive],[]).events.some(v=>v.w>drive.half))))
+  for(const p of plan.paths)assert(paths.includes(p)&&!trunkInPath(p.ax,p.az,p.bx,p.bz,p.half,world))
+  for(const tier of [0,1]){
+    const block=new District(world,m.x-24,m.z-24,48,tier,1)
+    treesIn(block)
+    for(const [x,z,h] of [[16667.5183,4482.9139,2.315],[16672.1771,4483.7191,2.387]]){
+      const t=block.crowns.find(t=>Math.hypot(t.x+block.ox-x,t.z+block.oz-z)<.004)
+      assert(t?.form==='shrub'&&Math.abs(t.h-h)<.005)
+      if(!tier){
+        clearance(t,x,z,{yard,paths:[...plan.paths,...publicWalk]})
+        stats.plants++
+      }
+    }
+  }
+  homes(tile)
+  boundaries(tile,survey(tile,32))
+  const built=tile.finish()
+  stairs.push(built)
+  solids.push(...built.solids)
+  const [x,z,c,s]=yard.base
+  const xy=(u,w)=>[x+c*u+s*w,z+s*u-c*w]
+  for(const d of [-.22,0,.22]){
+    routes.push([id,[xy(8.24+d,-1.48),xy(8.16+d,-7.52)]])
+    routes.push([id,[xy(-6.17+d,-9.19),xy(-6.1+d,-2.21),xy(-1.02,-2.21+d)]])
+  }
+}
+
 boundaries(b,survey(b,32))
 const data=b.finish()
 app.gardenSteps.rebuild([data,...stairs])

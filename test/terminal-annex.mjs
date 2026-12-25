@@ -12,7 +12,9 @@ import {survey} from '../src/auckland/streetscape-survey.js'
 import {propertySpans,boundaryRuns} from '../src/auckland/streetscape-fronts.js'
 import {accessPaths} from '../src/auckland/streetscape-access.js'
 import {annexSite,annexTop,correctAnnex} from '../src/auckland/architecture-annex-plan.js'
+import {portBin} from '../src/auckland/architecture-terminal-bin-plan.js'
 import {loaderSite,correctLoader} from '../src/auckland/architecture-loader-plan.js'
+import {eastportPass} from '../src/auckland/architecture-eastport-plan.js'
 import {sealedCircuit} from '../src/auckland/quay-terminal-paint.js'
 import {previous} from '../scripts/auckland/roof-spans.mjs'
 import {rays} from '../scripts/auckland/roof-compound-surface.mjs'
@@ -136,7 +138,17 @@ for(const [k,id] of ids.entries()){
     function cast(p,i,x,z,scale=1){
       test.mesh(p,i,x,z,scale)
       road.mesh(p,i,x,z,scale)
-      open.mesh(p.map((y,j)=>j%3===1?-y:y),i,x,z,scale)
+      // At the west wing test the complete soffit above the ten
+      // low island contacts. Through lanes still test every triangle.
+      let soffit=i
+      if(unit.through&&level!==3){
+        soffit=[]
+        for(let j=0;j<i.length;j+=3){
+          const a=i[j],b=i[j+1],c=i[j+2]
+          if(Math.max(p[3*a+1],p[3*b+1],p[3*c+1])>3.71)soffit.push(a,b,c)
+        }
+      }
+      open.mesh(p.map((y,j)=>j%3===1?-y:y),soffit,x,z,scale)
       total+=i.length/3
     }
     if(level===3)cast(current.position,now,1800,-1800,1/32)
@@ -144,7 +156,14 @@ for(const [k,id] of ids.entries()){
       const b=new District(world,m.x-.022,m.z-.022,.044,level,2)
       homes(b)
       const {parts,solids}=b.finish()
-      assert.equal(solids.length,0)
+      assert.equal(solids.length,unit.barrel?8:10)
+      for(const [x,z,w,d] of solids){
+        if(unit.barrel){
+          assert(Math.abs(Math.hypot(x-portBin.x,z-portBin.z)-3.2)<.001)
+          assert(w===.245&&d===.245)
+        }
+        assert(probes.every(([u,v])=>Math.hypot(x-u,z-v)>1.37))
+      }
       for(const g of parts){
         assert(g.p.every(Number.isFinite)&&g.n.every(Number.isFinite)&&g.u.every(Number.isFinite))
         assert(g.id!=='urbanGlass'&&g.id!=='housePane')
@@ -156,7 +175,8 @@ for(const [k,id] of ids.entries()){
     const [count,med,p95]=report(test.error())
     console.log(id,level,total,'triangles, hits, median and P95',count,med.toFixed(3),p95.toFixed(3))
     assert.equal(count,controls[k].length)
-    assert(total<[1450,400,400,210][level]&&med<.065&&p95<.15)
+    const equipment=unit.barrel?[2920,1440,840,180][level]:[520,165,165,0][level]
+    assert(total<[1450,400,400,210][level]+equipment&&med<.065&&p95<.15)
   }
   for(const quality of [0,1]){
     const n=54,h=46,N=n*n,g=new Uint32Array(N*h)
@@ -167,7 +187,8 @@ for(const [k,id] of ids.entries()){
       const x=x0+(j%n+.5)*step,z=z0+(Math.floor(j/n)+.5)*step
       if(Math.hypot(x-m.x,z-m.z)>3.34)continue
       const peak=annexTop(unit,x,z)
-      assert(col(j,peak)&&!col(j,peak+step)&&col(j,6.7))
+      assert(col(j,peak)&&!col(j,peak+step))
+      assert.equal(col(j,6.7),!(unit.through&&eastportPass(x,z)))
       columns++
     }
   }

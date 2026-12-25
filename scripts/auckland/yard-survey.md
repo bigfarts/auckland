@@ -79,6 +79,23 @@ The 2024 Auckland point cloud tiles BA32_4335 and BA32_4336 supply positions,
 ground levels and heights. Some fences are classified as medium vegetation.
 Multiple camera views separate clumps beside a wall from the wall itself.
 
+- At 4072972, frames 88–92 show a pale pointed picket front, its return
+  beside the parked caravan, a separate pedestrian gate and two clipped
+  shrubs. The reference frame is the start of edge 7, looking from
+  Selwyn Road. The low side light and the three-light window use the
+  observations in street-cladding.md. Frame colour comes from two separate
+  uprights in 88 and 89.
+  The 2024 ground samples confirm separate paving for the crossing, side
+  pad and walk, with median intensities 1,828, 1,732 and 1,962 compared
+  with 4,133 and 3,814 on the adjacent grass. Keep the crossing on the
+  wide apron beside the house. It does not lead to a front garage.
+  The gate is centred near the narrow strip at U 8.19. Its width and the
+  panel heights are estimates from the earlier photographs. The later
+  laser data do not resolve the individual pickets. Both shrubs use the
+  later crown measurements, with their roots set slightly in from the
+  clipped outside edges to keep low branches off the fence. The species,
+  concealed portions of the drive, porch joinery and exact shutter or
+  door positions remain uncertain.
 - At 4075709, [frames 114–116](https://kartaview.org/details/3644289/115)
   identify a white fence, low planting outside it and a dipped gate between
   two capped posts. Fitting the post heads against the laser line from three

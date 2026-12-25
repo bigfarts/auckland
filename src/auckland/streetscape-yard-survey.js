@@ -527,6 +527,19 @@ const surveys=new Map([
   }],
   // Selwyn Road. Coordinates use the same outside wall as the measured
   // weatherboards. See yard-survey.md for the screen, gate and path checks.
+  [4072972,{
+    sheet:[13,3],stamp:2661033340,road:28462659,links:[[28462659,260978]],
+    threshold:[8.24,-1.089],gate:[8.19,-4.363],
+    base:[16666.8,4480.8,.9994964753,.0317300468],
+    // The vehicle crossing opens onto a side pad. The door has its
+    // own straight walk to the footpath, inside the white gate.
+    crossing:[-6.103,-1.05,-6.17,-8.71,1.837,concrete],
+    drives:[[-2.46,-.98,-2.46,-3.53,1.87,concrete]],
+    walk:[[8.16,-7.52,.564]],swing:[0,1],
+    walls:[[-.402,-3.093,7.392,-4.254,'picket',.906,0xe7e5db,pales],
+      [8.987,-4.492,14.432,-5.301,'picket',.924,0xe7e5db,pales],
+      [-.073,-.014,-.402,-3.093,'picket',.875,0xe7e5db,pales]]
+  }],
   [4075709,{
     sheet:[14,3],stamp:1275035434,road:28462419,gate:[8.18,-6.13],
     base:[16848.5,4490.4,-.78823398,.61537565],

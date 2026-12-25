@@ -36,6 +36,50 @@ function parapet(b,A,B,datum,lo,hi,depth,col,finish){
   })
 }
 
+// The coordinates and absolute levels share the roof survey. Only the
+// brick shaft and coping are large enough for the packed distant mesh.
+function wingStack(b,control,point,roof,datum){
+  const [u,w,width,depth,top,cowl,col,antenna]=control
+  const corners=pad=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,d])=>[
+    u+a*(width*.5+pad),w+d*(depth*.5+pad)])
+  const level=p=>{
+    const [x,,z]=point(p,0)
+    return roof(x,z)-datum
+  }
+  const sides=corners(0),apron=corners(.105)
+  const foot=Math.min(...sides.map(level))-.09
+  const cap=top-.082
+  const ring=(rim,a,h,brick)=>{
+    const A=rim.map(p=>point(p,a)),B=rim.map(p=>point(p,h))
+    for(let i=0,l=0;i<4;i++){
+      const j=(i+1)%4,r=l+(i%2?depth:width)
+      if(brick&&b.level<2)b.face('homeBrick',col,A[i],A[j],B[j],B[i],veneerUV({salt:7},l,r,a,h))
+      else b.face('paint',brick?col:shade(col,.84),A[i],A[j],B[j],B[i])
+      l=r
+    }
+    if(!brick)b.face('paint',col,...B)
+  }
+  ring(sides,foot,cap,true)
+  ring(corners(.027),cap,top,false)
+  if(b.level>1||!b.pipe)return
+  const boot=sides.map(p=>point(p,level(p)+.104))
+  const flashing=apron.map(p=>point(p,level(p)+.017))
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4
+    b.face('metal',0x747974,flashing[i],flashing[j],boot[j],boot[i])
+  }
+  const axis=[u,w],tube=(a,h,r,t,col)=>b.pipe(point(axis,a),point(axis,h),r,col,'metal',t,10)
+  tube(top,cowl-.046,.089,.081,0x484a49)
+  tube(top+.04,top+.063,.157,.142,0x585b58)
+  tube(cowl-.07,cowl,.166,.095,0x727574)
+  if(!antenna||b.level)return
+  const [x,z,y,tip]=antenna
+  const rod=(a,d,r)=>b.pipe(point(a,a[2]),point(d,d[2]),r,0x898a85,'metal',r,5)
+  rod([x,z,level([x,z])-.046],[x,z,tip],.016)
+  rod([x-.52,z,y],[x+.45,z,y],.014)
+  for(const t of [-.42,0,.31])rod([x+t,z-.28,y],[x+t,z+.28,y],.009)
+}
+
 export function wingRoof(b,group,lines,colour,material='archIron'){
   const {sections,edge}=group
   const {base:[ox,oz,c,s],roofs,joints,portico}=sections
@@ -80,9 +124,18 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
       bends:e=>knots(planes,local(e.x,e.z),local(e.u,e.v))})
   })
 
-  const returns=sections.underlap?[...joints,...sections.underlap].map(([upper,lower,x,z,u,w])=>({
-    upper,lower,inside:([a,d])=>(d-z)*(u-x)-(a-x)*(w-z)
+  const returns=sections.underlap?[...joints,...sections.underlap].map(([upper,lower,x,z,u,w],i)=>({
+    upper,lower,joint:i<joints.length,A:[x,z],B:[u,w],inside:([a,d])=>(d-z)*(u-x)-(a-x)*(w-z)
   })):null
+  const rimEdge=(A,B,span,drip)=>{
+    const lower=([x,y,z])=>[x,y-thickness,z]
+    b.face('paint',rim,lower(A),lower(B),B,A,null,[.76,.76,1,1])
+    b.line(...A,...B,.045,.029,shade(rim,.86),'paint')
+    if(drip&&Math.abs(A[1]-B[1])<.022*span){
+      const gutter=([x,y,z])=>[x,y-.097,z]
+      b.line(...gutter(A),...gutter(B),.105,.086,rim,'paint')
+    }
+  }
   facets(roofs,(P,f,index,split)=>{
     const [box,planes,ring,exterior]=roofs[index]
     const [l,r,a,d]=box??[]
@@ -104,7 +157,7 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
       const j=k%row.length,T=[origin,row[k-1],row[j]]
       const [p,q,t]=T
       if(Math.abs((p[0]-q[0])*(t[2]-q[2])-(p[2]-q[2])*(t[0]-q[0]))<eps)continue
-      b.face(cover,colour,...T,null,[...coords(o),...uv[k-1],...uv[j]])
+      b.face(cover,sections.roofTints?.[index]??colour,...T,null,[...coords(o),...uv[k-1],...uv[j]])
       if(near)b.face('paint',soffit,...T.reverse().map(([x,y,z])=>[x,y-thickness,z]))
     }
     if(!near)return
@@ -116,24 +169,36 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
         nearSegment((p[0]+q[0])*.5,(p[1]+q[1])*.5,...a,...b)<eps*eps):
         Math.abs(u)<eps&&(Math.abs(p[0]-l)<eps||Math.abs(p[0]-r)<eps)||
         Math.abs(w)<eps&&(Math.abs(p[1]-a)<eps||Math.abs(p[1]-d)<eps)
-      if(ext){
-        // Do not hang a gutter into a wall or across a continuous hip.
-        const U=(p[0]+q[0])*.5+.005*w/span,W=(p[1]+q[1])*.5-.005*u/span
-        if(!ring&&roofs.some(([[l,r,a,d],g],k)=>index!==k&&l<U&&U<r&&a<W&&W<d&&
-            level(g,U,W)>plane(f,U,W)-thickness))continue
-        const lower=([x,y,z])=>[x,y-thickness,z]
-        b.face('paint',rim,lower(A),lower(B),B,A,null,[.76,.76,1,1])
-        b.line(...A,...B,.045,.029,shade(rim,.86),'paint')
-        if(Math.abs(A[1]-B[1])<.022*span){
-          const gutter=([x,y,z])=>[x,y-.097,z]
-          b.line(...gutter(A),...gutter(B),.105,.086,rim,'paint')
+      // A drip can continue under the upper eave up to a recessed
+      // wall. At the open end, wrap its fascia only as far as the
+      // actual joint. A neighbouring low sheet still blocks the rim.
+      const turn=!ring&&returns?.find(e=>e.joint&&e.lower===index&&
+        Math.abs(e.inside(p))<eps&&Math.abs(e.inside(q))<eps)
+      if(ext||turn){
+        const trim=(a,d)=>{
+          const length=(d-a)*span
+          if(length<.008)return
+          const [x,z]=at(p,q,(a+d)*.5)
+          const U=x+.005*w/span,W=z-.005*u/span
+          if(!ring&&roofs.some(([[l,r,a,d],g],k)=>index!==k&&l<U&&U<r&&a<W&&W<d&&
+              level(g,U,W)>plane(f,U,W)-thickness&&
+              !returns?.some(e=>e.upper===k&&e.lower===index&&(e===turn||e.inside([U,W])<0))))return
+          const end=t=>t===0?A:t===1?B:point(at(p,q,t),A[1]-datum+t*(B[1]-A[1]))
+          rimEdge(end(a),end(d),length,!turn)
         }
+        if(turn){
+          const t=([x,z])=>((x-p[0])*u+(z-p[1])*w)/(span*span)
+          const l=t(turn.A),r=t(turn.B)
+          trim(0,Math.min(1,l,r))
+          trim(Math.max(0,l,r),1)
+        }else trim(0,1)
       }else if((u>eps||Math.abs(u)<eps&&w>0)&&planes.some(g=>g!==f&&
         Math.abs(plane(g,...p)-plane(f,...p))<eps&&Math.abs(plane(g,...q)-plane(f,...q))<eps)){
         b.line(...A,...B,.145,.054,shade(colour,1.065),'paint')
       }
     }
   },returns)
+  if(sections.brickFlue)wingStack(b,sections.brickFlue,point,roof,datum)
 
   if(sections.lightRoof)patioScreen(b,sections.lightRoof,point,datum)
   const sides=group.volumes?[]:lines.slice()
