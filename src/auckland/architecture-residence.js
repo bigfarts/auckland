@@ -719,6 +719,16 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
   }
 }
 
+// Use the same inferred sheet finish as on low setback roofs, including
+// over the eaves and the laps at a ridge. A pitch is not a material
+// observation. Preserve recorded finishes and every mixed-pitch roof.
+export function pitchCover(r,skin){
+  const q=r[12]
+  if(skin!=='panTiles'||!r[8]||!q||q.length<6||r[11]?.length||r[4]-r[3]<2)return skin
+  for(let k=1;k<q.length;k+=5)if(Math.abs(q[k])>=17)return skin
+  return nativeRoofs[r[0]]||appearanceFor(r[0],0)?.cover?skin:'roof'
+}
+
 export function residence(b,m,outline,lines,low,under,roofColour){
   const s=m.s,r=surveyedEaves(s,recoverRoof(m.r))
   const full=b.level<2
@@ -749,7 +759,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const roofline=folded?drawFold(b,m,outline,lines,folded,p.roof):
     cap?setbackRoof(b,cap,outline,lines,low,r[8],p.roof,p.skin):
     tiers?tierRoof(b,tiers,outline,low,r[8],p.roof,p.skin):
-    roof(b,rimPlan,voids,wallLines,low+wallLevel,low+rise,r[8],p.roof,full,p.skin,r[12],
+    roof(b,rimPlan,voids,wallLines,low+wallLevel,low+rise,r[8],p.roof,full,pitchCover(r,p.skin),r[12],
       outline,drop,nativeRoofs[m.id],insetWalls?lines:null)
   if(roofline.eaveCover&&!tiers&&!cap&&!folded){
     roofline.eaveCover.owner=m.id
