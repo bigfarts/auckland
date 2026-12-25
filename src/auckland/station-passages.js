@@ -3,12 +3,14 @@ import {castStep,centreGrip,pourFloor,entranceInlay} from './station-footing.js'
 import {homai,albertEdges} from './station-railings.js'
 import {approachWarning} from './station-warning.js'
 import {nearConnections,tread} from './station-routes.js'
-import {stationInterior} from './station-chambers.js'
+import {exitSign} from './station-entrance-details.js'
+import {chambers,stationInterior} from './station-chambers.js'
 import {undergroundRooms} from './station-city-access.js'
 import {groundPoint} from './station-index.js'
 import {railGuide} from './night-lamps-station.js'
 
 const steel=0x6e747a,silver=0xb7bdbe,dark=0x292b30,black=0x1b1d22
+const passageHeight=3.534,wallOffset=.104
 const stripe=0xf2cf2e,tile=0xc2c1b8
 export function guard(b,a,c,y,h,z,glass=true,escalator=0,post=true){
   const length=Math.hypot(c-a,h-y)
@@ -112,6 +114,16 @@ function curvedSegment(b,q,l,r){
   }
 }
 
+// One stone grid in the station frame across the landing and all
+// lateral exits. Offset by 40 complete rows to stay clear of the
+// boarding strip in stationDeck. Exit segments turn through ±90°.
+function landingTiles(b,l,r,a,v,y,q){
+  const dir=q?Math.sign(q.to[1]-q.from[1]):0
+  const uv=(x,z)=>dir?[q.from[0]-z*dir,24.52+q.from[1]+x*dir]:[x,24.52+z]
+  b.face('stationDeck',tile,[l,y,a],[l,y,v],[r,y,v],[r,y,a],
+    [...uv(l,a),...uv(l,v),...uv(r,v),...uv(r,a)])
+}
+
 function accessSegment(b,q,l,r){
   if(q.inlay)return entranceInlay(b,q,q.span*l,q.span*r)
   if(q.miter)return curvedSegment(b,q,l,r)
@@ -145,6 +157,8 @@ function accessSegment(b,q,l,r){
       b.box(a,y+.437,d*(half-.058),.386,.761,.109,steel,'metal',.513)
       b.box(a-.199,y+.54,d*(half-.058),.023,.138,.107,0x259e64,'stationLight')
     }
+  }else if(q.balconyExit){
+    landingTiles(b,Math.max(a,q.overlap),c,-half,half,y+.005,q)
   }else{
     const uv=[a/2.4,0,a/2.4,w/2.4,c/2.4,w/2.4,c/2.4,0]
     const blue=q.s.name==='Glen Innes'&&q.subway
@@ -195,11 +209,11 @@ function passageFinish(b,q,a,c,y,h){
     if(r<=l)return
     a=l;c=r;y=q.y+a*q.rise/q.span;h=q.y+c*q.rise/q.span
   }
-  const top=q.subway?2.731:q.terminal?4.261:3.534
+  const top=q.subway?2.731:q.terminal?4.261:passageHeight
   const cut=(q.surface?q.cut:1)*q.span
   const cover=Math.min(c,cut)
   const H=y+(cover-a)*q.rise/q.span
-  const k=q.half+.104
+  const k=q.half+wallOffset
   if(cover>a){
     b.line(a,y+top,0,cover,H+top,0,.179,k*2+.38,0xa9a599)
     for(const side of [-1,1]){
@@ -210,6 +224,15 @@ function passageFinish(b,q,a,c,y,h){
   }
   for(const side of [-1,1]){
     const v=side*k
+    if(q.balconyExit||q.threshold){
+      // The lining lies beyond the slab edge. Seat its base on a
+      // raised skirting, continuing round the small change of width.
+      b.line(a,y,v-side*.046,c,h,v-side*.046,q.count?.46:.223,.167,steel,'metal')
+      if(q.flight&&c===q.span){
+        const delta=q.flight.half-q.half
+        b.box(c,h+top*.5-.1,v+side*delta*.5,.193,top+.25,Math.abs(delta)+.104,steel,'metal')
+      }
+    }
     const end=q.turn?.side===side?Math.min(q.turn.after,cover):cover
     const level=y+(end-a)*q.rise/q.span
     if(end>a){
@@ -251,6 +274,59 @@ function coveredSpan(b,q,a,c,y,h){
   b.line(a+.702,y+top-.193,0,c-.702,h+top-.193,0,.08,.138,0xffeed0,'stationLight')
 }
 
+// A balcony overlooks the tracks only within the chamber. Outside it
+// the same slab becomes the landing between the street entries.
+function landingWall(b,l,r,v,dir,h,q){
+  const panel=(a,c)=>{
+    if(c<=a)return
+    const x=(a+c)*.5,w=c-a
+    b.box(x,h*.5-.032,v+dir*.072,w,h+.095,.162,0xd2cbbf,'pierFace',.671)
+    b.box(x,1.838,v,w,.411,.099,0x254254)
+    b.box(x,.113,v,w,.235,.074,steel,'metal')
+    b.box(x,h-.191,v-dir*.077,w,.21,.232,dark,'metal')
+    b.box(x,h-.303,v-dir*.122,w,.018,.091,0xffecd6,'stationLight')
+    if(!b.level){
+      const n=Math.round(w/1.175)
+      for(let j=1;j<n;j++)b.box(a+w*j/n,h*.5,v,.032,h,.046,steel,'metal')
+    }
+  }
+  if(!q)return panel(l,r)
+  const x=q.from[0],k=q.half+wallOffset
+  panel(l,x-k)
+  panel(x+k,r)
+  // Landing and passage ceilings have different heights. Return the
+  // wall above the opening and into the reveals on both sides.
+  const low=Math.min(h,passageHeight)-.236,high=Math.max(h,passageHeight)+.09
+  b.box(x,(low+high)*.5,v,2*k+.122,high-low,.215,dark,'metal')
+  for(const u of [x-k,x+k])b.box(u,low*.5,v,.118,low+.058,.235,steel,'metal')
+}
+
+function balcony(b,o){
+  const {s,l,r,a,b:v,h,balcony:stair,exits}=o
+  const c=chambers.find(c=>c.s===s)
+  const dir=l<c.l?-1:1
+  const [inner,outer]=dir<0?[r,l]:[l,r]
+  landingTiles(b,l,r,a,v,.005)
+  for(const side of [a,v])guard(b,Math.max(l,c.l),Math.min(r,c.r),0,0,side)
+  b.at(inner,0,0,-Math.PI/2,()=>{
+    guard(b,a,stair.to[1]-stair.half-.04,0,0,0)
+    guard(b,stair.to[1]+stair.half+.04,v,0,0,0)
+  })
+  const [start,end]=dir<0?[l,c.l]:[c.r,r]
+  landingWall(b,start,end,a,-1,h,exits.a)
+  landingWall(b,start,end,v,1,h,exits.b)
+  b.at(outer,0,0,-dir*Math.PI/2,()=>{
+    landingWall(b,dir<0?-v-.148:a-.148,dir<0?-a+.148:v+.148,0,-1,h)
+    for(const axis of ['a','b']){
+      const q=exits[axis]
+      if(!q)continue
+      const turn=axis==='a'?-dir:dir
+      const x=dir*(a+v)*.5+(exits.b?turn*1.47:0)
+      exitSign(b,q.balconyExit,x,1.838,.099,0,turn,2.742)
+    }
+  })
+}
+
 function roomMesh(b,o){
   const {s,l,r,a,b:v,y,h}=o
   const x=(l+r)*.5,z=(a+v)*.5,w=r-l,d=v-a
@@ -258,18 +334,7 @@ function roomMesh(b,o){
   const hall=stationInterior(b)
   hall.at(s.x,y,s.z,s.yaw,()=>{
     hall.box(x,-.157,z,w,.314,d,o.open?0xcac6bc:tile,'paint')
-    if(o.balcony){
-      for(let side of [a,v])guard(hall,l,r,0,0,side,true)
-      for(const side of [-1,1]){
-        const u=side<0?l:r
-        if(Math.abs(u)<90){
-          hall.at(u,0,0,-Math.PI/2,()=>{
-            guard(hall,a,-2.067,0,0,0,true)
-            guard(hall,1.224,v,0,0,0,true)
-          })
-        }
-      }
-    }
+    if(o.balcony)balcony(hall,o)
     if(o.open&&!o.balcony)return
     hall.box(x,h,z,w+.153,.192,d+.196,0x9f9b8d,'paint')
     hall.box(x,h-.113,z,w,.033,.237,0xf3eadc,'stationLight')

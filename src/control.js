@@ -45,15 +45,21 @@ export function controls(view,quality,initial){
     navigation.update(x,z,yaw,name)
   }
   let field=44.85
-  const locationURL=()=>regionalURL(...toRegion(p.x,p.z,yaw,pitch),ferryRide?.aboard?'':title.textContent,travel.flying?[p.y+origin.alt,field]:[])
+  function locationURL(){
+    const url=regionalURL(...toRegion(p.x,p.z,yaw,pitch),ferryRide?.aboard?'':title.textContent,travel.flying?[p.y+origin.alt,field]:[])
+    if(!travel.flying&&Math.abs(grade(p.x,p.z)-elevation)>.3)
+      url.searchParams.set('deck',(elevation+origin.alt).toFixed(3))
+    return url
+  }
   const currentURL=()=>view.climate.url(locationURL())
   function setLocation(){
     try{history.replaceState(null,'',currentURL())}catch{/* Local file access can be read-only. */}
   }
-  async function visit({pose,sub,arrival,companion}){
+  async function visit({pose,sub,arrival,companion,deck}){
     if(exporting||travelling)return
     const dest=pose
     const local=[...toVilla(...dest),...dest.slice(4)]
+    if(local.length===4&&Number.isFinite(deck))local.push(undefined,undefined,deck)
     resetRide()
     travelling=true
     reset()
@@ -230,7 +236,7 @@ export function controls(view,quality,initial){
     camera.fov=clamp(field+Math.max(0,1.5-camera.aspect)*34,field,81)/zoom
     camera.updateProjectionMatrix()
   }
-  function arrive(x,z,a,h=0,altitude,angle){
+  function arrive(x,z,a,h=0,altitude,angle,deck){
     if(exporting)return
     resetRide()
     view.meter.cut()
@@ -245,7 +251,11 @@ export function controls(view,quality,initial){
       const requested=altitude-origin.alt-1.67
       flightFloor=Math.max(-origin.alt,flightGrade(x,z,requested))
       elevation=clamp(requested,flightFloor,980)
-    }else elevation=grade(x,z)
+    }else{
+      const prior=deck-origin.alt
+      const saved=Number.isFinite(prior)?grade(x,z,prior):NaN
+      elevation=Math.abs(saved-prior)<.24?saved:grade(x,z)
+    }
     p.set(x,elevation+1.67,z)
     eye=p.y
     camera.rotation.set(h,a,0,'YXZ')

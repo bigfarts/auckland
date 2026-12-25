@@ -1,6 +1,7 @@
 import {groundPoint,localPoint,section,sideV} from './station-index.js'
 import {chambers,stationInterior} from './station-chambers.js'
 import {sign} from './station-furniture.js'
+import {undergroundRooms} from './station-city-access.js'
 import {crossLinks} from './station-routes.js'
 
 const silver=0x989b9b,night=0x23282d,stone=0xb1afa6,ivory=0xe9e8df
@@ -35,7 +36,24 @@ export function gallery(c,u){
     rails:[left?a-1.52:b+1.52]}
 }
 
+function balconyAt(s,u){
+  return undergroundRooms.find(o=>o.s===s&&o.balcony&&o.l<u&&u<o.r)
+}
+
 function headwall(b,p,c){
+  const landing=balconyAt(c.s,p.u)
+  const top=landing?landing.y-.148:p.y+p.h+.43
+  if(landing){
+    // Close the end of the cavern above both rail bores. Leave only
+    // the clear opening between the landing floor and its lower soffit.
+    const {a,b:v,y,h}=landing,roof=p.y+p.h+.09
+    const panel=(l,r,low)=>b.box(p.u,(low+roof)*.5,(l+r)*.5,.26,roof-low,r-l,0x969189,'pierFace',.65)
+    panel(p.a-.027,a,top)
+    panel(v,p.b+.027,top)
+    panel(a,v,y+h-.095)
+    for(const z of [a,v])b.box(p.u,y+h*.5,z,.357,h,.123,bronze,'metal')
+    b.box(p.u,y+h-.154,(a+v)*.5,.39,.147,v-a+.122,night)
+  }
   const panels=[]
   let edge=p.a
   for(const rail of p.rails){
@@ -47,7 +65,6 @@ function headwall(b,p,c){
   if(edge<p.b)panels.push([edge,p.b,-1.428])
   for(const [l,r,h] of panels){
     const y=p.y+h
-    const top=c.s.name==='Te Waihorotiu'?(p.u<0?15.952:16.66):p.y+p.h+.43
     const H=top-y
     const panel=(a,c)=>{if(c>a)b.box(p.u,y+H*.5,(a+c)*.5,.26,H,c-a,steel,'pierFace',.386)}
     if(c.s.name==='Waitemata'&&p.u<0&&l<0&&r>20){
@@ -183,7 +200,13 @@ function teWaihorotiu(b,c){
       if(j%3===1)wallName(b,s,u,(p.y+q.y)*.5+1.871,(a+v)*.5-side*.094,-side)
       if(!b.level)for(let k=1;k<15;k++){
         const x=mix(p.u,q.u,k/15)
-        b.box(x,mix(p.y,q.y,k/15)+6.775,side*3.142,.062,2.219,.131,0xae855a)
+        // Set the timber blades on the ledge and outside the glass.
+        // The landing is wider on one side of the island than the other.
+        const o=balconyAt(s,x)
+        const edge=o?(side<0?o.a:o.b)+side*.142:side*3.142
+        const base=mix(p.y,q.y,k/15)+5.551
+        const top=o?o.y+1.089:base+2.333
+        b.box(x,(top+base)*.5,edge,.062,top-base,.131,0xae855a)
       }
     }
     if(u< -57.06||u>50.638)return

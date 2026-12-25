@@ -79,5 +79,10 @@ export async function connect(view,catalogue,quality,archive,progress,opts,meshe
   view.info.stream=stream.stats
   view.region=stream
   stream.locality=here?opts.get('locality')||'':''
-  return [...toVilla(...where),...where.slice(4)]
+  const camera=[...toVilla(...where),...where.slice(4)]
+  // A walking link can identify a surveyed lower deck. It never sets
+  // eye height directly and cannot change an address jump or flight.
+  const deck=opts.get('deck')?.trim()
+  if(!snap&&here?.length===4&&deck&&Number.isFinite(+deck))camera.push(undefined,undefined,+deck)
+  return camera
 }

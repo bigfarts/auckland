@@ -52,6 +52,8 @@ const landings=[
   {name:'Eden Park',sub:'Mount Eden',x:-498.294,z:2022.83,pose:[2.88,.128]},
   {name:'Auckland Museum',sub:'Auckland Domain · Parnell',x:2479.6,z:367.8,pose:[3.14,.146],
     aliases:'Tāmaki Paenga Hira Auckland War Memorial Museum'},
+  {name:'Saint Matthew-in-the-City',sub:'Hobson Street · Auckland Central',x:1037,z:-691,
+    standing:[1080.9917,-713.1296],pose:[1.8442,.4025],aliases:'St Matthew’s Anglican Church Wellesley Street West'},
   ...memorialPlaces,
   {name:'Karangahape Road',sub:'Auckland Central',x:844,z:147,pose:[-1.707,.018]},
   {name:'Te Ara I Whiti',sub:'The Lightpath · Nelson Street',x:531.4,z:85.6,pose:[-2.851,.04]},
@@ -75,7 +77,7 @@ const favourites=[
 
 export function regionalURL(x,z,a,h,place,flight=[]){
   const url=new URL(location.href)
-  for(const id of ['here','snap','locality','road','pose','at'])url.searchParams.delete(id)
+  for(const id of ['here','snap','locality','road','pose','at','deck'])url.searchParams.delete(id)
   url.searchParams.set('here',[x,z,a,h,...flight].map(v=>Number(v).toFixed(4)).join(','))
   if(place)url.searchParams.set('locality',place)
   return url

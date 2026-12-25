@@ -1,5 +1,6 @@
 import {campusAt} from './station-manukau-access.js'
-import {platformAt} from './station-index.js'
+import {platformAt,trainStations} from './station-index.js'
+import {openToStation} from './station-terrain.js'
 import {platformSlot,slotCentre} from './station-suburbs.js'
 import {stationBuildingAt} from './station-houses.js'
 import {layout} from './station-layout.js'
@@ -12,6 +13,20 @@ export function stationFloor(x,z,prior=null){
     if(!slot||p.u<slot.l||p.u>slot.r||Math.abs(p.v-slotCentre(slot,p.u))>slot.w*.5)return p.y
   }
   return connectionAt(x,z,prior)?.y??campusAt(x,z,prior)?.y??p?.y??null
+}
+
+// A plan coordinate on a covered station usually names the street.
+// The map's platform destinations are also historic shared links with
+// four decimals. Keep these precise landings and the open stairwells.
+export function stationSurface(world,x,z,prior){
+  const y=stationFloor(x,z,prior)
+  if(prior!=null||y==null)return y
+  const s=platformAt(x,z)?.strip??connectionAt(x,z)?.route?.s
+  if(!s?.enclosed)return y
+  const ground=world.terrain(x,z)
+  if(y>=ground-1.22||openToStation(x,z)||
+      trainStations.some(p=>Math.abs(p.x-x)<.0001&&Math.abs(p.z-z)<.0001))return y
+  return stationFloor(x,z,ground)
 }
 
 export function stationBlocked(x,z,prior=null){

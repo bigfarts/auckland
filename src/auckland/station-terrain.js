@@ -114,6 +114,21 @@ for(const q of connections)if(q.surface||q.subway){
 }
 const overlaps=(p,x,z,r)=>Math.abs(x-p.x)<r+p.w+p.d&&Math.abs(z-p.z)<r+p.w+p.d
 
+// Use the same cut plan for a map arrival and the visible terrain.
+// A subway may have a solid street directly above its lower landing.
+export function openToStation(x,z){
+  for(const p of slots){
+    if(!overlaps(p,x,z,0))continue
+    const dx=x-p.x,dz=z-p.z
+    const u=dx*p.tx+dz*p.tz,v=dz*p.tx-dx*p.tz
+    if(u<0||u>p.w)continue
+    const a=p.other?p.other[0]*u/p.w:0
+    const b=p.other?p.d+(p.other[1]-p.d)*u/p.w:p.d
+    if(v>=a&&v<=b)return true
+  }
+  return false
+}
+
 // Two open-air cuts meet covered sections at a portal. The terrain
 // mesh above the closed section remains continuous for the street.
 export function cutStations(x,z,r){

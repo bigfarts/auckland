@@ -57,7 +57,7 @@ const tap=p=>{map.onpointerdown(p);map.onpointerup(p);flush()}
 
 const x=-842,z=5352,here=()=>[x,z],trips=[]
 const guide={coast:[],open:[],roads:[]}
-const names={areas:[],streets:[],landmarks:[]}
+const names={areas:[],streets:[],landmarks:[['Saint Matthew-in-the-City',8,1037,-691]]}
 const archive={tiles:new Map(),known:new Set(),index:async key=>key==='guide'?guide:names,around:noop,tile:noop}
 const region={world:new Region(),marina:{floor:()=>1},archive}
 const nav=minimap(region,noop)
@@ -148,6 +148,20 @@ assert(!overlay(map))
 region.visitors=undefined
 refreshVisitorMaps(region)
 assert(!overlay(mini))
+
+// A landmark pin is on the registered building. The visitor should arrive
+// on the footway and see just one result for either common spelling.
+await atlas()
+for(const name of ['St Matthew','Saint Matthew-in-the-City','St Matthew’s']){
+  const field=byId('address')
+  field.value=name
+  await field.oninput()
+  assert.equal(byId('results').children.length,1)
+  assert.equal(byId('mapChoice').textContent,'Saint Matthew-in-the-City')
+  assert.equal(coordinates.firstElementChild.textContent,coordinateText(1037,-691))
+}
+await byId('walkHere').onclick()
+assert.deepEqual(trips.at(-1).pose,[1080.9917,-713.1296,1.8442,.4025])
 
 // A second room cannot affect the first, even at a shared station pin.
 const other={visitors:[{...peer,x:x+110,z}]}

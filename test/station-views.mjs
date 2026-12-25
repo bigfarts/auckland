@@ -5,6 +5,7 @@ import {mkdir} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {stations,trainStations,groundPoint} from '../src/auckland/station-index.js'
+import {stationFloor} from '../src/auckland/station-walk.js'
 const out=process.env.OUT||join(tmpdir(),'auckland-stations')
 await mkdir(out,{recursive:true})
 const width=Number(process.env.W)||1280,height=Number(process.env.H)||760
@@ -52,18 +53,19 @@ try{
   const opts=process.env.OPT||'q=1&probes=0'
   for(let i=0;i<specs.length;i++){
     const spec=specs[i],pos=pose(spec)
+    const deck=spec.includes('@')&&pos.length===4?stationFloor(pos[0],pos[1]):null
     if(!i){
-      await page.goto(host+'?debug&'+opts+'&here='+pos.join(','))
+      await page.goto(host+'?debug&'+opts+'&here='+pos.join(',')+(deck!=null?'&deck='+deck:''))
       await settle()
       if(!process.env.HUD)await page.addStyleTag({content:'#hud,#notice{display:none!important}'})
     }else{
-      await page.evaluate(async pose=>await pilot.visit({pose}),pos)
+      await page.evaluate(opts=>pilot.visit(opts),{pose:pos,deck})
       await settle()
     }
     const id=spec.replace(/[^a-zA-Z0-9_.-]/g,'_')
     const stats=await page.evaluate(()=>{
       const {x,y,z}=view.camera.position
-      return [region.label(x,z),...region.toRegion(x,z).slice(0,2),y,region.floor(x,z),view.info.sample]
+      return [region.label(x,z),...region.toRegion(x,z).slice(0,2),y,region.floor(x,z,y-1.67),view.info.sample]
     })
     console.log(id,stats.map(v=>typeof v==='number'?v.toFixed(2):v).join(' '))
     await page.screenshot({path:join(out,id+'.jpg'),quality:96})

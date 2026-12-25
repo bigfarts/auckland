@@ -7,8 +7,26 @@ import {stations,section} from './station-index.js'
 export const undergroundRooms=[]
 export const portalCuts=[]
 function room(connect,s,l,r,a,b,y,h,o={}){
-  undergroundRooms.push({s,l,r,a,b,y,h,...o})
-  if(!o.shellOnly)connect(s,[l,(a+b)*.5,y],[r,(a+b)*.5,y],b-a,{hidden:true,rails:0,landing:true})
+  const landing={s,l,r,a,b,y,h,...o}
+  undergroundRooms.push(landing)
+  if(!o.shellOnly)landing.walk=connect(s,[l,(a+b)*.5,y],[r,(a+b)*.5,y],b-a,{hidden:true,rails:0,landing:true})
+  return landing
+}
+
+// Guards use distances along and across the hidden walking strip.
+// Stop the walker at the rail or wall, except at the actual apertures.
+function balconyEdges({walk,balcony,exits,l,r,a,b}){
+  const m=(a+b)*.5,guards=walk.guards=[]
+  const outer=balcony.to[0]<(l+r)*.5?r-l:0
+  const inner=r-l-outer,z=balcony.to[1]-m
+  guards.push([outer,a-m,outer,b-m],[inner,a-m,inner,z-balcony.half],[inner,z+balcony.half,inner,b-m])
+  for(const [side,q] of [[a-m,exits.a],[b-m,exits.b]]){
+    if(!q)guards.push([0,side,r-l,side])
+    else{
+      const u=q.from[0]-l
+      guards.push([0,side,u-q.half,side],[u+q.half,side,r-l,side])
+    }
+  }
 }
 
 export function cityAccess(connect){
@@ -45,22 +63,30 @@ export function cityAccess(connect){
   // Island under Albert Street. The north landing divides towards the
   // Victoria Street entrance and the elevated Albert Street frontage.
   const yn=16.087,ys=16.832
-  run(te,low(te,-47.87,-.441),[-64.484,-.441,yn],3.177,{shell:false})
-  run(te,low(te,41.155,-.455),[57.311,-.455,ys],3.134,{shell:false})
-  room(connect,te,-108.57,-64.431,-3.433,2.832,yn,3.113,{open:true,balcony:true})
-  room(connect,te,57.274,129.886,-3.818,2.636,ys,3.887,{open:true,balcony:true})
-  extend(te,[-106.248,-2.274,yn],[-106.248,-11.693,yn],4.318)
-  run(te,[-106.248,-11.613,yn],[-106.39,-18.568,19.034],3.93,
+  const north=run(te,low(te,-47.87,-.441),[-64.484,-.441,yn],3.177,{shell:false})
+  const south=run(te,low(te,41.155,-.455),[57.311,-.455,ys],3.134,{shell:false})
+  const victoria=room(connect,te,-108.57,-64.431,-3.433,2.832,yn,3.113,{open:true,balcony:north,exits:{}})
+  const wellesley=room(connect,te,57.274,129.886,-3.818,2.636,ys,3.887,{open:true,balcony:south,exits:{}})
+  // The level passage starts just inside its portal. Its wall, opening
+  // and walking edge all follow that same width on the landing.
+  const branch=(room,axis,label,u,v,width,start,end,w,options)=>{
+    const edge=room[axis]+(axis==='a'?.033:-.033)
+    const path=extend(te,[u,edge,room.y],[u,v,room.y],width,{balconyExit:label,overlap:Math.abs(edge-room[axis])})
+    path.flight=run(te,[u,start,room.y],end,w,{...options,threshold:true})
+    room.exits[axis]=path
+  }
+  branch(victoria,'a','Victoria Street',-106.248,-11.693,4.318,-11.613,[-106.39,-18.568,19.034],3.93,
     {escalator:0,surface:true,cut:0.02})
-  extend(te,[-106.248,2.716,yn],[-106.248,12.92,yn],4.318)
-  run(te,[-106.248,12.86,yn],[-106.248,35.271,26.441],4.377,
+  branch(victoria,'b','Albert Street',-106.248,12.92,4.318,12.86,[-106.248,35.271,26.441],4.377,
     {surface:true,cut:.395})
   extend(te,[-106.248,35.188,26.441],[-106.248,39.395,26.49],4.588,{shell:false})
   extend(te,[-106.25,37.526,26.49],[-102.487,37.272,26.532],3.172,{shell:false})
   // Southern station building occupies the Wellesley / Mayoral Drive
   // corner. The two doors sit on different sides of the same lobby.
-  extend(te,[127.817,-3.738,ys],[127.817,-22.782,ys],4.113)
-  run(te,[127.817,-22.758,ys],[127.817,-35.793,22.443],4.261,{surface:true,cut:0})
+  branch(wellesley,'a','Wellesley Street',127.817,-22.782,4.113,-22.758,[127.817,-35.793,22.443],4.261,
+    {surface:true,cut:0})
+  balconyEdges(victoria)
+  balconyEdges(wellesley)
   room(connect,te,123.044,152.463,-45.646,-35.775,22.443,6.362,{open:true})
   extend(te,[127.817,-44.47,22.443],[127.817,-49.791,21.946],4.662,{shell:false})
   extend(te,[138.21,-36.77,22.443],[138.013,-15.43,24.062],6.031,{shell:false})

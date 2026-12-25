@@ -24,7 +24,7 @@ import {lynnFloor,lynnBlocked,atStation} from './streetscape-lynn-levels.js'
 import {campusPass} from './university-levels.js'
 import {universityFloor,universityBlocked} from './university.js'
 import {publicFloor,publicBlocked} from './architecture-public-walk.js'
-import {stationFloor,stationBlocked,stationLabel} from './station-walk.js'
+import {stationSurface,stationBlocked,stationLabel} from './station-walk.js'
 import {portersBlocked} from './terrain-porters.js'
 import {silverdaleFloor,silverdaleBlocked} from './terrain-silverdale.js'
 import {depotFloor,depotBlocked} from './terrain-depot-plan.js'
@@ -68,7 +68,7 @@ function deckAt(world,u,v,prior){
   const h=prior==null?null:prior+home.alt
   return walkFloor(u,v)??boardLevel(u,v,h)??universityFloor(u,v,h)??publicFloor(u,v,world,h)??
     silverdaleFloor(u,v,h)??depotFloor(u,v,h)??atkinFloor(u,v,h)??officeFloor(u,v,h)??
-    court(u,v,h)??lynnFloor(u,v,h)??stationFloor(u,v,h)
+    court(u,v,h)??lynnFloor(u,v,h)??stationSurface(world,u,v,h)
 }
 
 // The solids of a streamed group stay fixed until that group is
