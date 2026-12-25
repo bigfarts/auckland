@@ -26,19 +26,31 @@ export function tracedEntries(world,m,layout,lines){
       const l=k===0?-e.w*.5:(row[k-1].x+opening.x)*.005
       const r=k===row.length-1?e.w*.5:(opening.x+row[k+1].x)*.005
       const mid=(l+r)*.5
-      const width=Math.min(1.273,2*Math.min(t-l,r-t)-.078)
+      const deck=opening.veranda
+      const width=deck?.stair[1]??Math.min(1.273,2*Math.min(t-l,r-t)-.078)
       if(width<w||!Number.isFinite(y))return
-      const depth=opening.post!=null?.697:.882
+      // The gap in the railing can be offset by several metres from
+      // the doorway. Use the actual stair axis for all ground tests.
+      const depth=deck?.depth??(opening.post!=null?.697:.882)
+      const at=deck?l+deck.stair[0]:t
+      const ax=cx+nz*at,az=cz-nx*at
       let limit=3.74
       for(let reach=depth;reach<=depth+limit;reach+=.25){
-        if(world.blocked(x+nx*reach,z+nz*reach,width*.45,q=>q.id!==m.id)){
+        if(world.blocked(ax+nx*reach,az+nz*reach,width*.45,q=>q.id!==m.id)){
           limit=Math.max(0,reach-depth-width*.5)
           break
         }
       }
-      const steps={e,x:t,y,base,l:t-width*.5,r:t+width*.5,width,depth,room:door.head-y,
-        ...stairRun(grade,t,y,width,depth,limit)}
-      entryCourt(group,index,opening,steps,grade,limit,lines)
+      const steps={e,x:at,y,base,l:t-width*.5,r:t+width*.5,width,depth,room:door.head-y,
+        ...stairRun(grade,at,y,width,depth,limit)}
+      if(deck){
+        Object.assign(steps,{l,r:r+deck.extension,veranda:deck})
+        const [, ,count,run]=deck.stair
+        const toe=depth+count*run+.038
+        const low=Math.min(...[-.5,0,.5].map(s=>grade(at+s*width,toe)))
+        const rise=(y-low)/(count+1)
+        if(count*run<=limit&&rise>.081&&rise<.188)Object.assign(steps,{count,run,rise})
+      }else entryCourt(group,index,opening,steps,grade,limit,lines)
       // Preserve only a previously supported, nearby address. A photograph
       // of a coloured door doesn't establish a street number.
       const prior=layout.units?.find(q=>Math.hypot(x-q.door.x,z-q.door.z)<.49)
@@ -46,7 +58,7 @@ export function tracedEntries(world,m,layout,lines){
       const front={...e,x:cx+nz*l,z:cz-nx*l,u:cx+nz*r,v:cz-nx*r,
         cx:cx+nz*mid,cz:cz-nx*mid,w:r-l}
       const local={front,door:{...door,t:t-mid},number,garage:null,period:layout.period}
-      const localSteps={...steps,e:front,x:t-mid,l:steps.l-mid,r:steps.r-mid}
+      const localSteps={...steps,e:front,x:steps.x-mid,l:steps.l-mid,r:steps.r-mid}
       if(steps.turn)localSteps.originX-=mid
       units.push({door,number,steps,localSteps,local,l,r,mid,garage:null,opening})
     }

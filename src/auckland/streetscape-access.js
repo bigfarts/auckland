@@ -797,6 +797,23 @@ function frontageAt(b,m,f,unit,lane=false){
   const rim=lot?.d??guess
   const edge={m,f,unit,shared,road,x,z,tx,tz,nx,nz,path,rim,lot,depth,paths:[]}
   if(unit?.steps?.court?.gate)return gateAccess(edge)
+  if(unit?.steps?.veranda?.grass){
+    // Preserve a path through the grass without adding a paved strip,
+    // driveway or fence. Connect the stair, not the offset doorway.
+    const {e,x:t,width}=unit.steps,ax=e.cx+e.nz*t,az=e.cz-e.nx*t
+    const along=(ax-x)*tx+(az-z)*tz
+    edge.foot={ax,az,bx:x+along*tx,bz:z+along*tz,t:along,half:width*.5,
+      maskOnly:true,observed:true,joined:true}
+    edge.paths.push(edge.foot)
+    edge.yard={walls:[]}
+    const box=unit.steps.veranda.box
+    if(box){
+      const [u,d,body,h]=box
+      edge.yard.box=[e.x+e.nz*u+e.nx*d,e.z-e.nx*u+e.nz*d,body,null,null,
+        {tx:e.nz,tz:-e.nx,flat:true,slot:unit.steps.base+h}]
+    }
+    return edge
+  }
   if(lane)edge.lane=true
   if(f.door)edge.foot=connector(world,m,edge,f.door,false)
   const bay=f.garage||f.wing?.garage

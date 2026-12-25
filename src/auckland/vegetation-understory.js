@@ -15,6 +15,7 @@ import {alongAvenue} from './vegetation-measured.js'
 import {species} from './vegetation-species.js'
 import {clearGarden} from './streetscape-open.js'
 import {registeredElevation} from './architecture-band-plan.js'
+import {registeredBed} from './vegetation-photo-beds.js'
 import {propertyHedges,touchesLotFence,hedgeFaces} from './vegetation-hedgerows.js'
 import {frontageHedges} from './vegetation-frontage.js'
 import {gardenClumps} from './vegetation-clumps.js'
@@ -220,7 +221,7 @@ function housing(site){
   const surveyed=site.screens?.length??0
   for(const m of world.houses(b.cx,b.cz,b.size*.5+34)){
     if(noGarden.has(m.id)||m.r[6]!==1&&m.r[6]!==2||schoolBuilding(m,world)||isAttached(world,m))continue
-    if(frontRows(site,m))continue
+    if(registeredBed(site,m,place)||frontRows(site,m))continue
     const lot=frontagePlan(b,m)
     returns.push([m,lot])
     if(!lot)continue

@@ -3,5 +3,6 @@
 import {bandPages as straight,bandSpans as spans} from './architecture-band-data.js'
 import {bandPages as crossing,bandSpans as crossSpans} from './architecture-cross-data.js'
 import {bandPages as detached,bandSpans as detachedSpans} from './architecture-frontage-data.js'
-export const bandPages={...straight,...crossing,...detached}
-export const bandSpans={...spans,...crossSpans,...detachedSpans}
+import {bandPages as verandas,bandSpans as verandaSpans} from './architecture-veranda-data.js'
+export const bandPages={...straight,...crossing,...detached,...verandas}
+export const bandSpans={...spans,...crossSpans,...detachedSpans,...verandaSpans}

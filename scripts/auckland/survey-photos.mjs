@@ -10,6 +10,7 @@ import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {sectionData} from '../../src/auckland/architecture-section-data.js'
 import {corners} from '../../src/auckland/architecture-rings.js'
 import {observedFaces} from '../../src/auckland/architecture-band-plan.js'
+import {bandPages as verandas} from '../../src/auckland/architecture-veranda-data.js'
 
 const read=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const photos=new Map()
@@ -38,7 +39,7 @@ for(const [i,id] of row.ids.entries()){
     [11,12]
   include(id,row.sequence,row.date,frames)
 }
-const detachedHouses=new Map(read('house-frontages').map(o=>[o.id,o]))
+const detachedHouses=new Map([...read('house-frontages'),...read('veranda-surveys')].map(o=>[o.id,o]))
 for(const {id,frames,reverseFrames,sequence} of detachedHouses.values()){
   const {date}=sequences[sequence]
   include(id,sequence,date,frames)
@@ -91,6 +92,11 @@ function jointSpan(sections,index,lights){
   const [,,a,b,u,v]=sections.joints[index]
   return [x+a*c+b*s,z+a*s-b*c,x+u*c+v*s,z+u*s-v*c].map(mm)
     .concat([lights.map(([l,r])=>[Math.round(l*100),Math.round(r*100)])])
+}
+
+for(const {plans} of Object.values(verandas))for(const {id,stamp,sections} of plans){
+  const segments=sections.dormers?.map(([index,l,r])=>jointSpan(sections,index,[[l,r]]))
+  if(segments?.length)extras.push({id,stamp,segments})
 }
 
 // Restrict marks on the survey map to faces seen in the paired photos.

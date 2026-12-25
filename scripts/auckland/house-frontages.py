@@ -99,6 +99,20 @@ def fit(row, points, perimeter=None):
             sol = least_squares(residual,p,loss='cauchy',f_scale=.034)
             if abs(M@(sol.x-p)).max()<.078:
                 planes[k] = sol.x.round(5).tolist()
+    # A roof shape may use several rectangular pieces to describe a
+    # single sheet of iron. Independently fitting those facets creates
+    # a seam even when there is no change in slope. Estimate one plane
+    # across all exposed parts, retaining the same check cells.
+    for group in row.get('continuous', []):
+        source = [row['roofs'][i][1][k] for i,k in group]
+        use = np.logical_or.reduce([(block==i)&(part[i]==k) for i,k in group])
+        use &= (np.abs(expected-y)<.14)&~held
+        M = np.asarray([np.ones(use.sum()),u[use],w[use]]).T
+        assert len(M) >= 90 and np.linalg.cond(M) < 210
+        sol = least_squares(lambda p: M @ p-y[use],source[0],loss='cauchy',f_scale=.034)
+        assert np.max(np.abs(M@sol.x-expected[use])) < .078
+        for i,k in group:
+            roofs[i][1][k] = sol.x.round(5).tolist()
     if row.get("ringOnly"):
         verify_perimeter(row, u, w, y, held)
     actual = surface(roofs,u,w)[0]
@@ -128,6 +142,7 @@ def fit(row, points, perimeter=None):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--photos', type=Path, help='Optional directory of processed street photographs')
     ap.add_argument('--wings',type=Path,help='Independent roof-only controls on existing plans')
     ap.add_argument('out',type=Path)
     ap.add_argument('las',type=Path,nargs='+')
@@ -144,6 +159,14 @@ def main():
             fronts = json.loads(args.wings.with_name('oblique-fronts.json').read_text())
             contours = {(v['id'],v['stamp']): v['walls'] for v in fronts}
         for row in rows:
+            if args.photos and row.get('boardSamples'):
+                import cv2
+                cv2.setNumThreads(1)
+                for frame,key,x,y,u,v,r,g,b in row['boardSamples']:
+                    image = cv2.imread(str(args.photos / f'{key}.jpg'))
+                    assert image is not None and frame in row['frames']
+                    rgb = np.median(image[y:v,x:u,::-1],axis=(0,1))
+                    assert np.max(abs(rgb-[r,g,b])) <= 1
             centre = np.rint(row['base'][:2])
             pieces = [samples(path,centre,np.eye(2),optional=True) for path in args.las]
             if not any(len(p) for p in pieces):

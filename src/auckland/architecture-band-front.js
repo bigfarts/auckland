@@ -8,6 +8,7 @@ import {measuredSides,sideFinish} from './architecture-street-cladding.js'
 import {terrainBand} from './architecture-foundation.js'
 import {entryMasonry} from './architecture-entry-masonry.js'
 import {landing} from './architecture-steps.js'
+import {glazedEntry,fanlight,gableJoin} from './architecture-veranda.js'
 import {gableCourse} from './architecture-panelling.js'
 import {veneerUV} from './architecture-veneer.js'
 import {fascia,edgeLevel} from './roofs.js'
@@ -211,6 +212,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
         cuts.push(q)
         const finish=p.lower?.paint&&q.c<=p.lower.top+.011?p.lower.paint:p
         bandLight(b,finish,q)
+        if(o.fanlights?.[i])fanlight(b,p,q,o.fanlights[i])
       }
     }
     for(const band of o.bands||[]){
@@ -228,9 +230,13 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
       const door=[x+l*.01,x+r*.01,y+a*.01,y+h*.01,y+d*.01,body]
       const cut={l:door[0],r:door[1],a:door[2],c:door[4],d:door[4]}
       cuts.push(cut)
-      reveal(b,p,cut.l,cut.r,cut.a,cut.c,cut.c,-.094)
-      leaf(b,p,door,-.079)
-      landingBase(b,p,layout?.units?.find(q=>q.opening===o)?.steps,grade)
+      const steps=layout?.units?.find(q=>q.opening===o)?.steps
+      if(o.veranda)glazedEntry(b,p,steps,grade,cut,door[3],body)
+      else{
+        reveal(b,p,cut.l,cut.r,cut.a,cut.c,cut.c,-.094)
+        leaf(b,p,door,-.079)
+        landingBase(b,p,steps,grade)
+      }
     }
     if(o.link){
       // A pale lower light is visible below the upper cladding, with
@@ -258,7 +264,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
 // doorway, projecting balcony or window row on a neighbouring elevation.
 function rear(b,p,e,high,start,cuts){
   if(e.w<2.3||high-start<2.15)return
-  const n=Math.max(1,Math.round(e.w/4.59)),rows=Math.max(1,Math.round((high-start)/2.92))
+  const n=Math.max(1,Math.round(e.w/4.59)),rows=p.timber?1:Math.max(1,Math.round((high-start)/2.92))
   const span=(high-start)/rows
   const width=Math.min(1.716,e.w/n-.864)
   for(let j=0;j<n;j++)for(let k=0;k<rows;k++){
@@ -281,7 +287,10 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
   const section=group.sections
   if(section)Object.assign(trims,brick,{trim:section.trim,frame:section.frame,brick:brick.brick,
     material:brick.material,period:'modern',eraStyle:'recent',old:false})
-  closeBands(b,roof,trims.body)
+  const deck=section?.timber&&layout?.units?.find(q=>q.steps?.veranda)?.steps
+  if(section?.timber)Object.assign(trims,{timber:true,modern:false,old:true,period:'bevel',eraStyle:'country'})
+  if(section?.dormers)gableJoin(b,trims,section,roof,base,elevation)
+  else closeBands(b,roof,trims.body)
   const site=new Map(group.trace)
   // Side eaves only mitre into the same volume. The lower side of a
   // discontinuity is captured between two adjoining masonry walls.
@@ -309,7 +318,7 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
     const paint={...tone,roomSalt:p.salt+67*j}
     if(section){
       e.registeredWing=true
-      paint.aluminium=true
+      paint.aluminium=!section.timber
       const first=paint.claddingBands?.[0]
       if(first?.upper){
         const low={...paint,...first.paint,roomSalt:paint.roomSalt}
@@ -329,7 +338,7 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
     const cuts=[]
     b.at(cx,base,cz,e.yaw,()=>{
       if(row)details(b,paint,e,row,layout,grade,base,cuts,top)
-      else if(e.bandFace===2)rear(b,paint,e,high,Math.max(.135,grade(0,.16)+.102),cuts)
+      else if(e.bandFace===2)rear(b,paint,e,high,Math.max(deck?.y??.135,grade(0,.16)+.102),cuts)
       // A deep entrance wraps the street corner and has a post in lieu of
       // the last section of brick. Remove the side return only up to its head.
       if(e.bandFace===3&&next?.post!=null){

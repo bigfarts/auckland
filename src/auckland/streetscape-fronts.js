@@ -632,8 +632,10 @@ function settledGarden(b,q,out,fixtures,physical){
     }
   }
   if(!out&&box&&!b.level){
-    const [x,z,col,observedSlot,h]=box,e=localEdge(b,x,z,q.tx,q.tz)
-    const style={kind:h?'timber':'open',h:h||0,key:hash(x,z,q.m.id),finish:col,observedSlot,gable:true}
+    const [x,z,col,observedSlot,h,pose]=box,{tx,tz}=pose??q
+    const e=localEdge(b,x,z,tx,tz)
+    const style={kind:h?'timber':'open',h:h||0,key:hash(x,z,q.m.id),finish:col,
+      observedSlot,slotLevel:pose?.slot,gable:!pose?.flat}
     b.at(x,0,z,e.yaw,()=>letterbox(b,0,e,q,style,col))
   }
 }

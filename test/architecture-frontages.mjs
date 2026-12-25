@@ -5,7 +5,8 @@ import {height,skyline,prior,raw} from './terrace-rays.mjs'
 import {district} from './district.mjs'
 import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
 import {bandSurvey,applyBands} from '../src/auckland/architecture-band-plan.js'
-import {bandPages,bandSpans} from '../src/auckland/architecture-frontage-data.js'
+import {bandPages as detached,bandSpans as originalSpans} from '../src/auckland/architecture-frontage-data.js'
+import {bandPages as veranda,bandSpans as verandaSpans} from '../src/auckland/architecture-veranda-data.js'
 import {outlook,blocks} from '../src/auckland/outlook-build.js'
 import {District} from '../src/auckland/batch.js'
 import {homes} from '../src/auckland/homes.js'
@@ -14,7 +15,10 @@ import {frontage} from '../src/auckland/architecture-front.js'
 const checks=process.argv[2]?JSON.parse(readFileSync(process.argv[2])):[]
 const {world,area}=district()
 const metrics={walls:0,windows:0,estimatedDoors:0,doors:0,probes:0}
-const example=JSON.parse(readFileSync(new URL('../scripts/auckland/house-frontages.json',import.meta.url)))
+const example=['house-frontages','veranda-surveys'].flatMap(name=>
+  JSON.parse(readFileSync(new URL('../scripts/auckland/'+name+'.json',import.meta.url))))
+const bandPages={...detached,...veranda},bandSpans={...originalSpans,...verandaSpans}
+const address=new Set()
 const errors={old:[],walk:[],direct:[],packed:[],shared:[]}
 
 for(const [key,page] of Object.entries(bandPages)){
@@ -22,7 +26,6 @@ for(const [key,page] of Object.entries(bandPages)){
   const city=outlook(raw('outlook',key)).city
   const direct=blocks([[i,j,bandSpans[key].slice(2).map(span=>span[3])]])
   const priorRoofs=[],walk=[],archive=[],live=[]
-  const address=new Set()
   for(const p of page.plans){
     const [ox,oz,c,s]=p.sections.base
     const x=(p.owner[0]+.5)*60,z=(p.owner[1]+.5)*60
@@ -130,7 +133,7 @@ for(const [key,page] of Object.entries(bandPages)){
     applyBands(i,j,before)
     assert.deepEqual(before,expected)
   }
-  for(const [x,z,target,fitted] of Object.values(checks).flat()){
+  for(const [x,z,target,fitted] of page.plans.flatMap(p=>checks[p.id]??[])){
     const y=Math.max(...walk.map(sample=>sample(x,z)))
     errors.walk.push(Math.abs(y-target))
     errors.direct.push(Math.abs(height(live,x,z)-target))
@@ -142,12 +145,12 @@ for(const [key,page] of Object.entries(bandPages)){
       if(Number.isFinite(old)&&Number.isFinite(y))errors.shared.push(Math.abs(y-target))
     }
   }
-  assert.deepEqual(new Set(example.map(q=>q.id)),address)
 }
-assert.equal(metrics.walls,6)
-assert.equal(metrics.windows,21)
-assert.equal(metrics.doors,4)
-assert.equal(metrics.estimatedDoors,4)
+assert.deepEqual(new Set(example.map(q=>q.id)),address)
+assert.equal(metrics.walls,7)
+assert.equal(metrics.windows,22)
+assert.equal(metrics.doors,5)
+assert.equal(metrics.estimatedDoors,5)
 console.log('Detached houses',metrics)
 for(const [source,v] of Object.entries(errors))if(v.length){
   const hits=v.filter(Number.isFinite).sort((a,b)=>a-b),at=f=>hits[Math.floor(hits.length*f)]

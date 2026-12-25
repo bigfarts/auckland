@@ -329,6 +329,8 @@ function landingHeight(layout,x,z){
   const {e,l,r,depth,base,width,count,run,rise,y}=layout
   const u=(x-e.cx)*e.nz-(z-e.cz)*e.nx
   const v=(x-e.cx)*e.nx+(z-e.cz)*e.nz
+  const deck=layout.veranda
+  if(deck&&u>=r-deck.extension&&u<=r&&v>=-deck.return&&v<0)return base+y
   if(v<-.015||v>depth+(layout.turn?0:count*run)+.023)return null
   if(v<=depth+.017&&u>=l&&u<=r)return base+y
   const lateral=layout.turn?v-layout.originZ:u-layout.x
@@ -473,7 +475,7 @@ function flight(b,p,s,grade){
       b.line(t,y-.066,depth-.054,t,end-.051,finishZ+.025,.043,.076,p.trim)
     }
   }
-  if(count<3||s.court)return
+  if(count<3||s.court||s.veranda)return
   if(!b.level&&(p.eraStyle==='postwar'||p.eraStyle==='ranch'&&p.salt%3!==0))return steelRails(b,p,s)
   const trim=p.modern?0x373b3b:p.trim
   for(const side of [-1,1]){

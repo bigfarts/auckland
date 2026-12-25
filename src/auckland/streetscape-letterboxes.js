@@ -45,7 +45,9 @@ export function boxPlan(t,e,q,s){
   // A photographed box can be older and much lower than a new fitting.
   const aim=open&&s.observedSlot?grade+s.observedSlot:grade+1.073+seed*.086
   const crest=open?-Infinity:base+h+(kind==='picket'?.106:.084)+slope*.17
-  const slot=mounted?aim:Math.min(grade+1.184,Math.max(aim,crest+.259))
+  // A registered slot can stand on a steep bank whose surface has
+  // been smoothed in the terrain mesh. Keep its surveyed elevation.
+  const slot=open&&s.slotLevel!=null?s.slotLevel:mounted?aim:Math.min(grade+1.184,Math.max(aim,crest+.259))
   const rear=!mounted&&slot>crest+.241
   return {insert:false,wall,face,open,mounted,depth,z,slot,front,grade,rear}
 }

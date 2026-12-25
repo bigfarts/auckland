@@ -1,0 +1,261 @@
+// A measured door may face a covered deck with a separate stair. Keep
+// both runs in the registered door frame, including the climb and turn.
+import {shade} from '../mesh.js'
+import {landing} from './architecture-steps.js'
+import {bandLight,rectangle} from './architecture-band-joinery.js'
+
+function balusters(b,p,l,r,y,rail,cap){
+  const w=r-l,x=(r+l)*.5,high=y+rail
+  b.hit(x,0,w,.093)
+  b.box(x,high-.025,0,w,.052,.106,cap)
+  b.box(x,y+.086,0,w,.063,.084,p.trim)
+  b.box(x,high-.069,0,w,.044,.082,p.trim)
+  const count=Math.max(1,Math.round(w/.368))
+  for(let i=0;i<count;i++){
+    const u=l+w*i/count,d=w/count
+    if(i)b.box(u,y+rail*.5,0,.052,rail-.142,.053,p.frame)
+    if(b.level){
+      b.box(u+d*.5,y+rail*.5,0,.04,rail-.308,.039,p.frame)
+      continue
+    }
+    // Narrow rectangular holes continue through the balustrade.
+    for(const v of [y+.218,high-.205])
+      b.box(u+d*.5,v,0,d,.029,.036,p.frame)
+    for(const sign of [-1,1])
+      b.box(u+d*(.5+sign*.158),y+rail*.5,0,.029,rail-.42,.035,p.frame)
+  }
+}
+
+// A curved fret with open spaces between its spokes. Keep daylight
+// under the brackets even in the middle distance.
+function bracket(b,p,x,y,dir){
+  let [a,c]=[x+dir*.036,y-.333]
+  const count=b.level?3:7
+  for(let j=1;j<=count;j++){
+    const t=Math.PI*.5*j/count
+    const u=x+dir*(.036+.326*Math.sin(t)),v=y-.333*Math.cos(t)
+    b.line(a,c,0,u,v,0,.024,.052,p.trim)
+    if(!b.level&&j<count)b.line(x+dir*.041,y-.023,0,u,v,0,.017,.035,p.frame)
+    a=u
+    c=v
+  }
+}
+
+function gallery(b,p,s,marks,corner=false){
+  const {beam,rail,cap}=s.veranda,top=beam-.087
+  const l=marks[0],r=marks.at(-1),x=(l+r)*.5
+  b.box(x,beam,0,r-l+.126,.211,.151,p.trim,'paint',.781)
+  if(!b.level)b.box(x,top,0,r-l+.133,.046,.174,p.frame)
+  for(const [i,u] of marks.entries()){
+    const h=top-s.y
+    if(i||!corner){
+      b.box(u,s.y+h*.5,0,.102,h+.062,.104,p.trim,'paint',.743)
+      if(!b.level)for(const [v,w] of [[s.y+.127,.134],[top-.072,.133],[top-.017,.161]])
+        b.box(u,v,0,w,.062,w,p.frame)
+    }
+    if(i){
+      const a=marks[i-1]
+      if(corner||s.x<a||s.x>u)balusters(b,p,a,u,s.y,rail,cap)
+      if(b.level<2){
+        bracket(b,p,a,top,1)
+        bracket(b,p,u,top,-1)
+      }
+    }
+  }
+}
+
+function floor(b,p,wide,depth,y,low){
+  const tone=0x827c70
+  b.box(wide*.5,(low+y-.068)*.5,-depth*.5-.019,wide-.072,y-low-.068,depth-.038,
+    shade(p.body,.61),'paint',.391)
+  b.box(wide*.5,y-.046,-depth*.5,wide,.089,depth,tone)
+  if(!b.level){
+    const n=Math.ceil(depth/.102)
+    for(let i=0;i<n;i++){
+      const z=-i*depth/n,v=z-depth/n+.003
+      b.face('paint',shade(tone,.972+(i*19%13)*.006),
+        [0,y,z],[wide,y,z],[wide,y,v],[0,y,v],null,[.967,.984,.881,.887])
+    }
+  }
+  const pitch=p.wallCourse||.15
+  for(let h=y-.069;h>low;h-=pitch){
+    const k=h-pitch,col=shade(p.body,h>y-.95?1:.781)
+    b.face('paint',col,[0,k,.013],[wide,k,.013],[wide,h,-.007],[0,h,-.007],null,[1,1,.746,.746])
+  }
+  b.box(wide*.5,y-.051,.004,wide+.016,.096,.05,p.trim,'paint',.691)
+}
+
+function deck(b,p,s,grade){
+  const {x,y,l,r,width,depth,veranda:q}=s
+  const floorAt=(u,z)=>Math.min(y-.21,grade(u,z)-.16)
+  const foot=Math.min(...[l,x,r].map(t=>floorAt(t,depth)))
+  const low=Math.min(...[depth,0,-q.return*.5,-q.return].map(t=>floorAt(r,t)))
+  b.at(l,0,depth,0,()=>floor(b,p,r-l,depth,y,foot))
+  b.at(r,0,0,Math.PI/2,()=>floor(b,p,q.return,q.extension,y,low))
+  const posts=q.front.map(u=>l+u),end=posts.at(-1),z=depth-.071
+  b.at(0,0,z,0,()=>gallery(b,p,s,posts))
+  b.at(end,0,z,Math.PI/2,()=>gallery(b,p,s,[0,...q.side],true))
+  if(b.level<2){
+    landing(b,{...p,old:true},s,grade)
+    for(let i=1;i<=s.count;i++){
+      const a=y-i*s.rise
+      b.box(x,a+s.rise*.5-.026,depth+(i-1)*s.run,width-.037,s.rise-.024,.021,p.trim,'paint',.691)
+    }
+  }
+}
+
+export function glazedEntry(b,p,s,grade,cut,h,tint){
+  const {l,r,a}=cut,x=(l+r)*.5
+  bandLight(b,p,{...cut,bar:[],rail:h})
+  rectangle(b,l+.018,r-.018,a,a+.286,-.042,tint)
+  rectangle(b,x-.048,x+.048,a,h,.034,tint)
+  if(b.level<2){
+    for(const u of [l+.077,x,r-.077])b.box(u,(h+a)*.5,-.011,.096,h-a,.057,tint)
+    for(const v of [a+.269,h])b.box(x,v,-.012,r-l,.073,.064,tint)
+    for(const rail of s?.veranda.rails??[])b.box(x,rail,-.045,r-l,.028,.043,tint)
+    b.box(x+.036,a+.964,.023,.037,.178,.021,0x73716a,'metal')
+    b.box(x+.082,a+.972,.062,.134,.025,.027,0xaaa695,'metal')
+  }
+  if(s)deck(b,p,s,grade)
+}
+
+export function fanlight(b,p,q,[rail,...counts]){
+  const edges=[q.l,...q.bar,q.r],middle=(rail+q.c)*.5
+  const bar=(l,r,a,c,z=.008)=>b.box((l+r)*.5,(a+c)*.5,z,r-l,c-a,.048,p.frame)
+  bar(q.l,q.r,rail-.026,rail+.026)
+  for(const x of q.bar)bar(x-.058,x+.058,q.a,q.c)
+  if(b.level===2)return
+  bar(q.l,q.r,middle-.011,middle+.011,-.035)
+  for(const [i,n] of counts.entries()){
+    const l=edges[i],w=edges[i+1]-l
+    for(let k=1;k<n;k++){
+      const x=l+w*k/n
+      bar(x-.011,x+.011,rail,q.c,-.036)
+    }
+    if(w>.923){
+      const x=l+w*.5
+      bar(x-.018,x+.018,q.rail,rail,-.027)
+    }
+  }
+}
+
+// A turned top and drop sit on opposite ends of a square post. The
+// second gable can have a shorter spike even with the same mouldings.
+function finial(b,p,x,y,tip){
+  const d=.081,scale=Math.min(1,tip-y+.194)
+  const ring=(a,c,r,v)=>b.pipe([x,a,d],[x,c,d],r,p.frame,'paint',v,b.level?6:10,false)
+  const profile=(end,rows)=>{
+    let [a,r]=rows[0]
+    for(const [c,v] of rows.slice(1)){
+      ring(end+a*scale,end+c*scale,r*scale,v*scale)
+      a=c
+      r=v
+    }
+  }
+  const low=y-.673*scale,high=y+.178*scale
+  b.box(x,(high+low)*.5,d,.141*scale,high-low,.159,p.trim)
+  if(b.level===2)return ring(high,tip,.047,.009)
+  profile(low,[[-.192,.006],[-.162,.021],[-.151,.016],[-.131,.041],
+    [-.087,.043],[-.078,.027],[-.055,.058],[-.039,.071],[.002,.069]])
+  profile(high,[[-.005,.07],[.043,.059],[.069,.038],[.079,.054],[.103,.054],
+    [.118,.041],[.146,.057],[.173,.056],[.19,.037]])
+  ring(high+.19*scale,tip-.044,.047*scale,.011)
+  ring(tip-.044,tip-.028,.012,.023)
+  ring(tip-.028,tip,.023,.002)
+}
+
+// Use the intersection of the measured pitches for both the rake
+// mitres and the turned pendant. The wall origin and roof lip differ.
+function rake(b,p,section,base,[k,u,w,a,d,tip]){
+  const {base:[x,z,c,s],roofs}=section
+  const [one,two]=roofs[k][1]
+  const width=Math.hypot(a-u,d-w)
+  const at=(q,t)=>q[0]+q[1]*(u+(a-u)*t)+q[2]*(w+(d-w)*t)
+  const A=at(one,0)-at(two,0),B=at(one,1)-at(two,1)
+  if(A*B>=0)return
+  const t=A/(A-B),h=at(one,t)
+  const yaw=Math.atan2(c*(d-w)-s*(a-u),c*(a-u)+s*(d-w))
+  b.at(x+c*u+s*w,base,z+s*u-c*w,yaw,()=>{
+    if(tip)finial(b,p,width*t,h,tip)
+    if(b.level===2)return
+    for(const i of [0,1]){
+      const a=Math.min(at(one,i),at(two,i))
+      b.line(i*width,a-.078,.028,t*width,h-.078,.028,.139,.081,p.trim)
+      if(!b.level)b.line(i*width,a-.012,.057,t*width,h-.012,.057,.022,.063,p.frame)
+    }
+  })
+}
+
+function aerial(b,u,w,h,lower,roof){
+  const metal=0x757977
+  const rod=(a,c,r=.009)=>b.pipe(a,c,r,metal,'metal',r,5,false)
+  rod([0,roof(u,w)-.047,0],[0,h,.004],.018)
+  for(const sign of [-1,1]){
+    const d=sign*.734
+    const at=roof(u,w-d)
+    rod([0,h-1.075,0],[0,at-.02,d],.012)
+    b.box(0,at,d,.067,.057,.096,metal,'metal')
+  }
+  for(const [y,a,c,n] of [[h,-.986,.759,11],[lower,-.633,.558,7]]){
+    b.line(0,y,a,0,y,c,.024,.023,metal,'metal')
+    b.box(0,y-.017,0,.085,.079,.112,metal,'metal')
+    for(let j=0;j<n;j++){
+      const z=a+.039+(c-a-.078)*j/(n-1)
+      const width=(j/n)**3*.233+.124
+      rod([-width,y+.01,z],[width,y+.01,z],.007)
+    }
+  }
+  if(!b.level){
+    let last=[0,h,.313]
+    for(let i=1;i<=9;i++){
+      const t=i/9,next=[0,h-1.37*t*t,.313*(1-t*t)+.095*Math.sin(t*Math.PI)]
+      rod(last,next,.006)
+      last=next
+    }
+  }
+}
+
+// The roof callback clips the two slopes at the ridge. Carry the cut
+// across that seam, creating the recessed sash only once. Offsets are
+// still relative to the start of the complete measured gable.
+export function gableJoin(b,p,section,roof,base,elevation){
+  roof.join(b,p.body,(U,V,L,R,w,rim,index,t)=>{
+    const y=U[1]-base,v=V[1]-base,a=L[1]-base,c=R[1]-base
+    const bottom=Math.min(y,v)
+    const row=section.dormers.find(q=>q[0]===index)
+    const top=u=>a+(c-a)*u/w,cut=[]
+    const yaw=Math.atan2(U[2]-V[2],V[0]-U[0])
+    b.at(U[0],base,U[2],yaw,()=>{
+      if(row){
+        const [,l,r,low,h,x,rail]=row
+        const q={l:l-t,r:r-t,a:low,c:h,d:h,bar:x-t,rail,overRoof:true}
+        if(q.l<w&&q.r>0)cut.push(q)
+        if(q.bar>=0&&q.bar<w)bandLight(b,p,q)
+      }
+      elevation(b,p,0,w,bottom,top,[],cut)
+    })
+  })
+  const {stack,mast,base:[x,z,c,s]}=section
+  for(const row of section.rakes??[])rake(b,p,section,base,row)
+  const height=(a,v)=>roof(x+c*a+s*v,z+s*a-c*v)-base
+  if(stack){
+    const [u,w,breadth,d,h,tint]=stack
+    const low=Math.min(...[-.5,.5].flatMap(i=>[-.5,.5].map(j=>height(u+i*breadth,w+j*d))))-.105
+    b.at(x+c*u+s*w,base,z+s*u-c*w,Math.atan2(-s,c),()=>{
+      b.box(0,(low+h-.26)*.5,0,breadth,h-.26-low,d,tint,'homeBrick',.611)
+      for(let i=0;i<4;i++){
+        const stretch=i*.067
+        b.box(0,h-.277+i*.077,0,breadth+stretch,.08,d+stretch,tint,'homeBrick',.741)
+      }
+      b.box(0,h+.009,0,breadth+.086,.074,d+.071,0x796d5c)
+      if(!b.level){
+        b.pipe([0,h+.043,0],[0,h+.123,0],.118,0x484741)
+        b.pipe([0,h+.124,0],[0,h+.168,0],.186,0x65625b,'metal',.086)
+      }
+    })
+  }
+  if(mast&&b.level<2){
+    const [u,w,h,lower]=mast
+    b.at(x+c*u+s*w,base,z+s*u-c*w,Math.atan2(-s,c),()=>aerial(b,u,w,h,lower,height))
+  }
+}
