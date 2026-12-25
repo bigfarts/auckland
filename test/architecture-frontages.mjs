@@ -164,10 +164,10 @@ for(const [key,page] of Object.entries(bandPages)){
   }
 }
 assert.deepEqual(new Set(example.map(q=>q.id)),address)
-assert.equal(metrics.walls,18)
-assert.equal(metrics.windows,31)
-assert.equal(metrics.doors,10)
-assert.equal(metrics.estimatedDoors,10)
+assert.equal(metrics.walls,20)
+assert.equal(metrics.windows,32)
+assert.equal(metrics.doors,11)
+assert.equal(metrics.estimatedDoors,11)
 console.log('Detached houses',metrics)
 for(const [source,v] of Object.entries(errors))if(v.length){
   const hits=v.filter(Number.isFinite).sort((a,b)=>a-b),at=f=>hits[Math.floor(hits.length*f)]

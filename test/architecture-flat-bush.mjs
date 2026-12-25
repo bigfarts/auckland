@@ -20,6 +20,7 @@ import {roadLayers} from '../src/auckland/paving.js'
 import {correctedTrees} from '../src/auckland/vegetation-sites.js'
 import {treePacket} from '../src/auckland/vegetation-packet.js'
 import {treesIn} from '../src/auckland/forest.js'
+import {groundAt} from '../src/auckland/streetscape-height.js'
 import {plant} from '../src/auckland/vegetation-flora.js'
 import {trunkInPath} from '../src/auckland/vegetation-measured.js'
 import {Stream} from '../src/auckland/stream.js'
@@ -389,7 +390,7 @@ assert(stats.walked>2200&&stats.rise<.204)
     assert.equal(shutters.length,1)
     const shutter=shutters[0]
     assert(Math.abs(shutter.l-8.12)<.067&&Math.abs(shutter.r-12.92)<.067&&
-      Math.abs(shutter.h-2.535)<.01&&Math.abs(shutter.near-3.76)<.09)
+      Math.abs(shutter.h-2.535)<.01&&Math.abs(shutter.near-3.96)<.09)
     for(const [at,d] of [[3.03,2.08],[11.54,3.60]]){
       assert(face('paint',at,4.46,d).some(p=>Math.abs(p.r-p.l-.112)<.002))
       for(const dx of [-.25,.27])assert.equal(face('housePane',at+dx,4.46,d).length,1)
@@ -399,7 +400,17 @@ assert(stats.walked>2200&&stats.rise<.204)
     assert.equal(panes.length,1)
     assert(panels.some(p=>p.kind==='paint'&&Math.abs(p.l-1.2)<.16&&
       Math.abs(p.far-p.near-.112)<.003&&Math.abs((p.far+p.near)*.5-4.57)<.065&&p.a<4.46&&p.h>4.46))
+    // The pole hides the far jamb of this light. Draw the estimated
+    // extent but leave it out of the three measured atlas records.
+    assert.equal(face('housePane',9.41,4.44,3.6).length,1)
     if(level<2){
+      for(const u of [5.386,7.438])assert(face('homeBrick',u,3.19,1.734).length)
+      const lintel=panels.filter(p=>p.kind==='paint'&&p.a>=2.53&&p.h>2.7&&p.h<2.76&&
+        Math.abs(p.near-3.6)<.08&&p.l>8.01&&p.r<13.12&&p.r-p.l>.099&&p.r-p.l<.14)
+      assert.equal(lintel.length,38)
+      for(const u of [8.12,12.92])
+        assert(panels.some(p=>p.kind==='homeBrick'&&
+          Math.abs(p.l-u)<.06&&p.a<1.28&&p.h>1.28&&p.near<3.7&&p.far>3.91))
       assert(face('siding',3.28,3.07,2.08).length)
       assert(face('siding',6.35,5.64,1.776).length)
       assert(face('homeBrick',12.77,3.18,3.6).length)
@@ -421,5 +432,90 @@ assert(stats.walked>2200&&stats.rise<.204)
     for(const u of [5.386,7.438])assert(objects.some(p=>Math.abs(local(p.x,p.z)[0]-u)<.024))
   }
   console.log('Path beneath a projecting gable',stats.walked-before,'samples, max rise',stats.rise)
+  assert(stats.walked-before>2230&&stats.rise<.204)
+}
+
+// On a corner the gate and garage open onto the shorter side road.
+{
+  const {id,stamp,sections:{base:[x,z,c,s]}}=bandPages['12_11'].plans.find(p=>p.id===4100585)
+  const point=(u,w)=>[x+c*u+s*w,z+s*u-c*w]
+  const local=(a,b)=>[(a-x)*c+(b-z)*s,(a-x)*s-(b-z)*c]
+  area(x,z,196)
+  const m=[...world.houses(x,z,40)].find(p=>p.id===id)
+  const seen=recordedWalls({id,stamp,evidence:{stamp}})
+  assert.deepEqual(seen.photo.frames,[22,17])
+  assert.equal(seen.walls,3)
+  assert.equal(seen.glass.length,3)
+  const yard=new District(world,x-26,z-26,52,0,1),q=frontagePlan(yard,m)
+  assert(q.drive&&q.road.id===225879049&&sealDistance(world,q.drive.bx,q.drive.bz,2)<-.12)
+  const {kerbs}=roadLayers(yard,3)
+  assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+    kerbOutline(yard,x,z,path,!!j,[q.drive],[]).events.some(v=>v.w>q.drive.half))))
+  const before=stats.walked
+  for(const level of [0,1,2]){
+    const b=new District(world,m.x-.02,m.z-.02,.04,level,1)
+    const f=frontage(b,m)
+    assert(!f.garage&&!f.wing&&f.units.length===1&&f.units[0].opening.estimated)
+    const [u,w]=local(f.door.x,f.door.z)
+    assert(Math.abs(u-7.152)<.06&&Math.abs(w-13.962)<.06)
+    const {panels,data}=measure(b,local,43.2)
+    const {steps}=f.units[0]
+    assert(steps&&steps.y>.12&&!steps.count)
+    for(const at of [steps.l,steps.x,steps.r])for(const z of [0,steps.depth*.5,steps.depth]){
+      const {cx,cz,nx,nz}=steps.e
+      const ground=groundAt(b,cx+at*nz+z*nx,cz-at*nx+z*nz)-43.2+.132
+      assert(steps.y-ground>.029&&steps.y-ground<.176,'Landing meets the paved terrain')
+    }
+    const face=(kind,u,h,w)=>panels.filter(p=>p.kind===kind&&p.l<=u&&p.r>=u&&p.a<=h&&p.h>=h&&
+      Math.abs(p.near-w)<.167&&Math.abs(p.far-w)<.167)
+    const side=(kind,w,h,u)=>panels.filter(p=>p.kind===kind&&p.near<=w&&p.far>=w&&p.a<=h&&p.h>=h&&
+      Math.abs(p.l-u)<.167&&Math.abs(p.r-u)<.167)
+    const shutters=panels.filter(p=>p.kind==='paint'&&p.r-p.l>4.47&&p.h-p.a>2&&
+      p.near>12.96&&p.far-p.near<.15)
+    assert.equal(shutters.length,1)
+    const shutter=shutters[0]
+    assert(Math.abs(shutter.l-.8)<.067&&Math.abs(shutter.r-5.33)<.067&&
+      Math.abs(shutter.a-.23)<.01&&Math.abs(shutter.h-2.39)<.01&&Math.abs(shutter.near-13.107)<.10)
+    for(const [at,size] of [[2.29,level===2?.068:.034],[7.1,.122]]){
+      assert(face('paint',at,4.46,1.61).some(p=>Math.abs(p.r-p.l-size)<.002))
+      for(const dx of [-.25,.27])assert.equal(face('housePane',at+dx,4.46,1.61).length,1)
+    }
+    assert(side('paint',3.495,4.46,.46).some(p=>Math.abs(p.far-p.near-.118)<.003))
+    for(const d of [3.24,3.87])assert.equal(side('housePane',d,4.46,.46).length,1)
+    // Estimated upper lights show in the earlier oblique views.
+    // Neither adds a measured face or opening to the survey map.
+    assert.equal(side('housePane',6.78,4.45,.46).length,1)
+    assert.equal(face('housePane',10.95,4.34,3.84).length,1)
+    const cover=panels.filter(p=>p.kind==='balustrade'&&p.near< -2.92)
+    assert.equal(cover.length,1)
+    assert(Math.abs(cover[0].l-4.06)<.01&&Math.abs(cover[0].r-12.33)<.01)
+    // The perpendicular return was not resolved in the photographs.
+    // Keep the inferred joinery separate from all measured windows.
+    for(const [at,d] of [[3.197,13.265],[8.538,14]])assert.equal(face('housePane',at,4.44,d).length,1)
+    assert.equal(face('housePane',7.84,1.21,13.81).length,1)
+    for(const d of [10.88,8.51,5.64,3.46])assert.equal(side('housePane',d,1.90,.46).length,1)
+    if(level<2){
+      assert(face('homeBrick',3.3,1.95,-2.64).length)
+      assert(face('siding',4.82,3.41,13.265).length)
+      assert(face('siding',8.68,3.78,14).length)
+      assert(side('homeBrick',5,1.98,.46).length)
+      assert(side('siding',5,3,.46).length)
+      assert(face('siding',4.95,4.45,1.61).length)
+      const heads=panels.filter(p=>p.kind==='metal'&&Math.abs(p.h-2.4525)<.004&&
+        p.h-p.a<.001&&p.r-p.l>.16&&p.r-p.l<.19&&p.near>1.69)
+      assert.equal(heads.length,4)
+      const bowl=panels.filter(p=>p.col===0x504f50)
+      assert.equal(bowl.length,level===1?12:60)
+      assert(bowl.every(p=>p.near> -1.17&&p.far< -.38&&p.a>3.26&&p.h<4.05))
+    }
+    if(level)continue
+    const routes=[]
+    for(const d of [-.24,0,.24]){
+      routes.push([[7.18+d,14.34],[7.2+d,15.89],[6.73+d,19.5],[7.89+d,22.07]])
+      routes.push([[3+6*d,13.64],[3+6*d,16.3],[6.22+6*d,19.59],[8.7+6*d,24.68]])
+    }
+    walk(yard,data,point,routes)
+  }
+  console.log('Corner house to perpendicular street',stats.walked-before,'samples, max rise',stats.rise)
   assert(stats.walked-before>2230&&stats.rise<.204)
 }

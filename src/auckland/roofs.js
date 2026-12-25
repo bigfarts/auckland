@@ -2,6 +2,7 @@
 // roof triangle with the competing slopes so ridges remain straight even
 // on deep, irregular plans and roofs with a central courtyard.
 import * as T from '../../vendor/three/three.module.js'
+import {storagePlan,storageHeight} from './coastal-storage-plan.js'
 import {setbackRecord,setbackHeight} from './architecture-setback-plan.js'
 import {measuredRow} from './architecture-row-pitch.js'
 import {bandSurvey} from './architecture-band-plan.js'
@@ -127,6 +128,8 @@ export function edgeLevel(e,skin){
 // Return wall-relative height at an opening in a gable end. This uses
 // roof geometry only and does not require any worker batches.
 export function openingHeight(m,lines){
+  const storage=storagePlan(m.r)
+  if(storage)return storageHeight(storage,lines)
   const r=recoverRoof(m.r),peak=r[4]*.1
   const outline=lines.map(e=>[e.x,e.z])
   const folded=measuredRow(m)

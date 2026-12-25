@@ -7,6 +7,7 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {district} from '../../test/district.mjs'
 import {cellComparison} from './roof-cell-probes.mjs'
 import {cellPages} from '../../src/auckland/architecture-cell-data.js'
+import {opposedPages} from '../../src/auckland/architecture-opposed-data.js'
 import {connectedPages} from '../../src/auckland/architecture-connected-data.js'
 import {oldEnvelopes} from '../../src/auckland/architecture-recovery-far.js'
 import {shapeHash} from '../../src/auckland/architecture-clearance.js'
@@ -25,9 +26,11 @@ import {roofComparison,observations} from './roof-compound-surface.mjs'
 import {previous} from './roof-spans.mjs'
 import {pack} from './packed-pitches.mjs'
 
+const opposed=process.argv.includes('--opposed')
 const maxima=process.argv.includes('--maxima')
-for(const key of Object.keys(cellPages))delete cellPages[key]
-if(!maxima)for(const key of Object.keys(connectedPages))delete connectedPages[key]
+for(const key of Object.keys(opposedPages))delete opposedPages[key]
+if(!opposed)for(const key of Object.keys(cellPages))delete cellPages[key]
+if(!maxima&&!opposed)for(const key of Object.keys(connectedPages))delete connectedPages[key]
 const [offers,guard,out,report]=process.argv.slice(2)
 const points=observations(guard)
 const {world,area,get}=district()
@@ -121,7 +124,8 @@ function access(m,next){
   return now.signature
 }
 
-const data=maxima?['// Auckland 2024 roof returns. See scripts/auckland/roof-cell-max.md.',
+const data=opposed?['// Opposing roof slopes from Auckland 2024 LiDAR. See scripts/auckland/roof-opposed.md.',
+  'export const opposedPages={']:maxima?['// Auckland 2024 roof returns. See scripts/auckland/roof-cell-max.md.',
   'export const cellPages={']:['// Joint roof surveys from Auckland 2024 LiDAR. See scripts/auckland/roof-connected.md.',
   'export const connectedPages={']
 const pages=readFileSync(offers,'utf8').trim().split('\n').map(q=>JSON.parse(q))

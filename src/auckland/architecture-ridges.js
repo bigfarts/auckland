@@ -1,5 +1,5 @@
 import {nativeProjection} from './architecture-native.js'
-import {patches} from './architecture-patches.js'
+import {patches,replacementPitches,joinPatches} from './architecture-patches.js'
 import {fold,flashing,hipEnds} from './architecture-crimp.js'
 
 // A wing is the lower envelope of up to four pitches from its ridge.
@@ -254,7 +254,8 @@ export function measuredRoof(b,data,outline,idx,wall,basis,colour,detail,skin,st
   const x0=origin[0],z0=origin[1],material=skin==='roof'?'archIron':skin
   if(b.level<2&&(skin==='roof'||skin==='panTiles'))h.eaveCover={wings,x0,z0,scale,material,native}
   const caps=b.level<3,trim=caps?flashing(colour,skin==='panTiles',1.049):0
-  for(const {p,f} of patches(pieces,wings.bank.length)){
+  const panels=patches(pieces,wings.bank.length)
+  for(const {p,f} of !caps&&replacementPitches.has(data)?joinPatches(panels):panels){
     const point=q=>[q[0],wall+value(f,q[0],q[1]),q[1]]
     const strip=h.eaveCover&&!f[3]&&clippedReturn(p,wings,outline)
     if(strip)(h.eaveCover.strips??=[]).push(strip)

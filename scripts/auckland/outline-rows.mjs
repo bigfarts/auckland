@@ -9,12 +9,15 @@ import {measuredRow} from '../../src/auckland/architecture-row-pitch.js'
 import {pathBounds} from '../../src/auckland/world.js'
 import {rowSections} from '../../src/auckland/architecture-row-pitch-data.js'
 import {baySurvey} from '../../src/auckland/architecture-bay-roof.js'
+import {storagePlan} from '../../src/auckland/coastal-storage-plan.js'
 import {boatSurvey} from '../../src/auckland/coastal-boatshed-plan.js'
 import {airlink} from '../../src/auckland/architecture-airlink-plan.js'
+import {standPlan,standPeak} from '../../src/auckland/architecture-grandstand-plan.js'
 import {identitySite} from '../../src/auckland/architecture-identity.js'
 import {pavilionSurvey} from '../../src/auckland/architecture-pavilion-plan.js'
 import {shopSection} from '../../src/auckland/architecture-shop-sections.js'
 import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
+import {siloSurvey} from '../../src/auckland/architecture-silo-plan.js'
 import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {recoverRoof} from '../../src/auckland/architecture-recovery.js'
 import {tierRecord} from '../../src/auckland/architecture-tier-plan.js'
@@ -39,14 +42,17 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const holes=r[11]?.map(q=>ring(corners(q,s)))
     const bays=baySurvey(s,raw)
     const cover=r[6]===11&&identitySite(raw)
-    const stepped=!!(cover?.step||bays?.step||bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
-    const named=!!landmark(path[0]?.[0],path[0]?.[1],id)
+    const stand=r[6]===11&&standPlan(raw,s)
+    const peak=stand?Math.round(10*standPeak(stand)):r[4]
+    const bin=siloSurvey(raw)
+    const stepped=!!(bin?.mate||bin?.neck||stand||cover?.step||bays?.step||bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
+    const named=!!(landmark(path[0]?.[0],path[0]?.[1],id)||stand&&raw[9])
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})
     const link=r[6]===11&&airlink(raw)
-    const fitted=r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||link&&!link.partial||
+    const fitted=bin||r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||storagePlan(raw)||link&&!link.partial||
       cover?.slope||cover?.vault
     const shape=stepped?2:fitted?1:0
-    page.push([id,structureStamp(raw),r[6],r[2],r[3],r[4],shape,+named,ring(path),holes])
+    page.push([id,structureStamp(raw),r[6],r[2],r[3],peak,shape,+named,ring(path),holes])
     counts.outlines++
     if(named)counts.named++
     if(shape===1)counts.planes++

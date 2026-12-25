@@ -841,6 +841,24 @@ def paired_lights(source, traced, photos):
     return out
 
 
+def local_cameras(sequence, fid, stamp):
+    """Local resection of the same frames, valid only on their original footprint."""
+    record = sequence.get('localCameras', {}).get(str(fid))
+    if not record:
+        return sequence
+    expected, views = record
+    if expected != stamp or len(views) < 2:
+        raise ValueError('Changed camera control')
+    frames = dict(sequence['frames'])
+    for key, pose in views.items():
+        original = frames[key]
+        if (len(pose) != 9 or not all(map(math.isfinite, pose))
+                or np.linalg.norm(np.subtract(pose[:3], original[1:4])) > 6):
+            raise ValueError('Invalid local camera')
+        frames[key] = [original[0], *pose]
+    return {**sequence, 'frames': frames}
+
+
 def compile_walls(data, photos):
     entries = {}
     for source in data['sequences'].values():
@@ -870,7 +888,9 @@ def compile_walls(data, photos):
             raise ValueError('Duplicate entries')
         if len(traced) != len(source.get('windows', [])) or len(ground) != len(measured):
             raise ValueError('Duplicate window measurements')
-        for row in source['walls']:
+        sequence = source
+        for row in sequence['walls']:
+            source = local_cameras(sequence, *row[:2])
             key = tuple(row[:5])
             marks = []
             length = math.hypot(row[8]-row[6], row[9]-row[7]) * .1

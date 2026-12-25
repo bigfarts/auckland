@@ -1,6 +1,8 @@
 // The short gable ends face the shared path and the bay. Water can be
 // seen between piles even at distance. Numbering here is spatial order
 // from north to south, not the numbers on the real gates.
+import {storagePlan} from './coastal-storage-plan.js'
+import {shoreStore} from './coastal-storage.js'
 import {boatSurvey} from './coastal-boatshed-plan.js'
 import {at,shedRoof} from './coastal-boatshed-roof.js'
 import {appearanceFor} from './architecture-appearance.js'
@@ -159,6 +161,8 @@ function below(b,street,sea,y,num){
 }
 
 export function boatshed(b,m,lines){
+  const storage=storagePlan(m.r)
+  if(storage)return shoreStore(b,m,lines,storage)
   const q=boatSurvey(m.r)
   if(!q||m.s.x!==4800||m.s.z!==-1200||lines.length*2!==q.raw[1].length)return false
   const num=q.index+1,street=lines[q.street],sea=lines[q.bay]

@@ -73,7 +73,11 @@ do not establish citywide accuracy.
 
 From the repository root, use the same `OUTLINES`, `SURVEY`, Node
 and Python environment as [stack-survey.md](stack-survey.md). The
-site does not run this scan on load.
+site does not run this scan on load. Replay the original scan at
+revision `6bcc79da`. Four retained bare summits acquired new pitch
+signatures in the [opposing-slope review](roof-opposed.md). For a
+current comparison, re-evaluate those four signatures at the recorded
+summit coordinates with `stackStamp` on the updated rows.
 
 ```sh
 work=screens/ridge-review

@@ -1,4 +1,4 @@
-// node test/architecture-primary.mjs [--all] [--mesh] [--mono | --flare | --compound | --connected | --maxima]
+// node test/architecture-primary.mjs [--all] [--mesh] [--mono | --flare | --compound | --connected | --maxima | --opposed]
 // Every changed street and skyline must share the normalized footprint,
 // pitch, heights and owner. Simulate stale on-disk records independently.
 import assert from 'node:assert/strict'
@@ -9,8 +9,10 @@ import {District} from '../src/auckland/batch.js'
 import {pathBounds,hash} from '../src/auckland/world.js'
 import {withSeed} from '../src/mesh.js'
 import {unpackSheet} from '../src/auckland/archive.js'
+import {stackCover} from '../src/auckland/architecture-stack-covers.js'
 import {dripMask} from '../src/auckland/architecture-dripline.js'
 import {cellPages} from '../src/auckland/architecture-cell-data.js'
+import {opposedPages} from '../src/auckland/architecture-opposed-data.js'
 import {connectedPages} from '../src/auckland/architecture-connected-data.js'
 import {compoundPages} from '../src/auckland/architecture-compound-data.js'
 import {flarePages} from '../src/auckland/architecture-flare-data.js'
@@ -36,9 +38,10 @@ const all=mesh||process.argv.includes('--all')
 const mono=process.argv.includes('--mono')
 const flare=process.argv.includes('--flare')
 const compound=process.argv.includes('--compound')
+const opposed=process.argv.includes('--opposed')
 const maxima=process.argv.includes('--maxima')
-const connected=maxima||process.argv.includes('--connected')
-const pages=Object.keys(maxima?cellPages:connected?connectedPages:compound?compoundPages:flare?flarePages:mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages,...flarePages,...compoundPages,...connectedPages,...cellPages})
+const connected=opposed||maxima||process.argv.includes('--connected')
+const pages=Object.keys(opposed?opposedPages:maxima?cellPages:connected?connectedPages:compound?compoundPages:flare?flarePages:mono?{...monoPages,...workshopPages}:{...primaryPages,...profilePages,...flarePages,...compoundPages,...connectedPages,...cellPages,...opposedPages})
 const sample=pages.filter((_,i)=>all||!(i%Math.max(1,Math.floor(pages.length/16))))
 const live=district()
 const stats={pages:0,houses:0,newRidges:0,triangles:0,openings:0,meshes:0,faces:0}
@@ -153,16 +156,29 @@ function surface(r,s,previous,record,city,n,used){
     if(connected&&r[13]?.length){
       const [,i,j,,,rise]=r[13]
       const x=s.x+.1*i,z=s.z+.1*j,y=r[2]*.1+level(x,z)
-      let cap=false,boot=false
+      const kind=stackCover(m,x,z)?.kind
+      let cap=false
+      const apron=new Set(),knee=new Set()
       for(const {p}of parts)for(let k=0;k<p.length;k+=3){
         const dx=p[k]+b.ox-x,dz=p[k+2]+b.oz-z
-        if(Math.abs(dx)>.56||Math.abs(dz)>.56)continue
+        const radius=Math.hypot(dx,dz)
+        if(radius>.77)continue
         const h=p[k+1]-y
-        if(Math.abs(h-rise*.1)<.023)cap=true
-        if(Math.hypot(dx,dz)<.001&&Math.abs(h-.027)<.001)boot=true
+        if(radius<.56&&Math.abs(h-rise*.1)<.023)cap=true
+        // The folded apron has an open centre occupied by the shaft.
+        // Both rectangular rings follow the local pitch at each corner.
+        if(detail===2)continue
+        const off=p[k+1]-r[2]*.1-level(x+dx,z+dz)
+        const key=Math.round(dx*1000)+','+Math.round(dz*1000)
+        const ring=(u,v)=>Math.abs(radius-Math.hypot(u,v))<.001
+        if(Math.abs(off-.008)<.001&&(ring(.583,.476)||ring(.261,.261)))apron.add(key)
+        if(Math.abs(off-.024)<.001&&(ring(.4535,.3575)||ring(.149,.149)))knee.add(key)
       }
-      assert(cap,'missing measured shaft '+[r[0],detail])
-      if(detail<2)assert(boot,'missing flashing '+[r[0],detail])
+      if(kind!=='clear')assert(cap,'missing measured shaft '+[r[0],detail])
+      if(detail<2&&!['clear','pin','aerial'].includes(kind)){
+        assert.equal(apron.size,4,'flashing apron '+[r[0],detail])
+        assert.equal(knee.size,4,'flashing knee '+[r[0],detail])
+      }
     }
     for(const block of parts){
       for(const attrs of [block.p,block.n,block.u,block.c])assert(attrs.every(Number.isFinite))
@@ -188,7 +204,7 @@ for(const key of sample){
   const livePage=live.get(key),byId=new Map(livePage.b.map(r=>[r[0],r]))
   const page=mono?monoRoofs(i,j):primaryRoofs(i,j),saved=primaryPages[key]
   const refined=profilePages[key],outer=flarePages[key]
-  const groups=compoundPages[key],additions=connectedPages[key],cells=cellPages[key]
+  const groups=compoundPages[key],additions=connectedPages[key],cells=cellPages[key],voted=opposedPages[key]
   const slopes=monoPages[key],shops=workshopPages[key]
   let before
   try{
@@ -196,6 +212,7 @@ for(const key of sample){
       delete monoPages[key]
       delete workshopPages[key]
     }else{
+      delete opposedPages[key]
       delete cellPages[key]
       delete connectedPages[key]
       delete compoundPages[key]
@@ -207,6 +224,7 @@ for(const key of sample){
   }finally{
     if(slopes)monoPages[key]=slopes
     if(shops)workshopPages[key]=shops
+    if(voted)opposedPages[key]=voted
     if(cells)cellPages[key]=cells
     if(additions)connectedPages[key]=additions
     if(groups)compoundPages[key]=groups
@@ -217,8 +235,9 @@ for(const key of sample){
   const low=outer&&decodePitches(outer,true)
   const wings=groups&&decodePitches(groups,true)
   const additionsHere=additions&&decodePitches(additions,true)
+  const pairs=voted&&decodePitches(voted,true)
   const crests=cells&&decodePitches(cells,true)
-  if(!mono)assert.equal(page.size,(crests?.size??0)+(additionsHere?.size??0)+(wings?.size??0)+(saved?.length??0)+(refined?decodePitches(refined,true).size:0)+(low?.size??0))
+  if(!mono)assert.equal(page.size,(pairs?.size??0)+(crests?.size??0)+(additionsHere?.size??0)+(wings?.size??0)+(saved?.length??0)+(refined?decodePitches(refined,true).size:0)+(low?.size??0))
   const prior=new Map(before.b.map(r=>[r[0],r]))
   const raw=source(key,'outlook'),start=16+14*raw.readUInt32LE(8)
   const n=raw.readUInt32LE(start),p=raw.subarray(start+8)
@@ -231,7 +250,7 @@ for(const key of sample){
   }
   let first=true
   for(const [id,q] of page){
-    if((connected&&!(maxima?crests:additionsHere).has(id))||(compound&&!wings.has(id))||(flare&&!low.has(id)))continue
+    if((connected&&!(opposed?pairs:maxima?crests:additionsHere).has(id))||(compound&&!wings.has(id))||(flare&&!low.has(id)))continue
     assert(!ids.has(id))
     ids.add(id)
     const r=byId.get(id),old=prior.get(id),span=historic.get(id)

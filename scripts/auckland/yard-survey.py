@@ -401,10 +401,94 @@ def hips(data):
     assert np.median(p.intensity[upper & (p.order == 1)]) > 2*np.median(p.intensity[tiled])
 
 
+def portico(data):
+    print('4100188')
+    rows = json.loads(Path(__file__).with_name('veranda-surveys.json').read_text())
+    row = next(q for q in rows if q['id'] == 4100188)
+    p = Sample(data, row['base'])
+    u, w, h = p.u, p.w, p.height
+
+    # Independent vertical strips below the eaves of the three walls.
+    vertical = (p.category == 6) & (h > .49) & (h < 4.94)
+    for axis, other, plane, lo, hi, depth in [
+            (w, u, 2.08, 1.22, 4.80, .21),
+            (w, u, 3.60, 7.51, 13.47, .28),
+            (u, w, 1.20, 2.10, 6.21, .27)]:
+        delta = abs(axis-plane)
+        wall = vertical & (other > lo) & (other < hi) & (delta < depth)
+        print('  wall', plane, wall.sum(), 'median offset', round(np.median(delta[wall]), 3))
+        assert wall.sum() >= 8 and np.median(delta[wall]) < .094
+    # This strip had been enclosed by the former roof outline.
+    strip = p.ground & (u > 1.45) & (u < 5.53) & (w > 0) & (w < 1.8)
+    print('  ground below forward eaves', strip.sum())
+    assert strip.sum() > 27
+
+    crossing = p.ground & (u > 8.54) & (u < 12.8) & (w > -6.5) & (w < -4.8)
+    verge = p.ground & (u > 14.04) & (u < 15.1) & (w > -6.39) & (w < -4.87)
+    court = p.ground & (u > 8.0) & (u < 10.9) & (w > -1.9) & (w < 2.9)
+    values = []
+    for name, mask, count in [('verge', verge, 13), ('crossing', crossing, 59), ('court', court, 48)]:
+        median = np.median(p.intensity[mask])
+        print(' ', name, mask.sum(), 'median intensity', median)
+        assert mask.sum() >= count
+        values.append(median)
+    assert values[2] < .81*values[1] and values[1] < .62*values[0]
+
+    # Keep the low hedge separate from the overhanging street tree.
+    for l, r, a, b, quantile, expected in [
+            (.12, 6.5, -2.90, -1.96, .5, 1.214), (.60, 5.26, -1, .50, .90, 1.786)]:
+        hedge = h[(u > l) & (u < r) & (w > a) & (w < b) & (p.category == 4) & (h > .53)]
+        top = np.quantile(hedge, quantile)
+        print('  hedge', len(hedge), 'P'+str(round(100*quantile)), round(top, 3))
+        assert len(hedge) > 34 and abs(top-expected) < .08
+    for x, z, rx, rz, expected in [(3.86, .033, 1.12, .876, 3.73), (14.12, 1.26, .96, .84, 2.89)]:
+        bed = ((u-x)/rx)**2 + ((w-z)/rz)**2 < 1
+        canopy = h[bed & (p.category == 5) & (h > 1.95)]
+        top = np.quantile(canopy, .90)
+        print('  low crown', x, len(canopy), 'P90', round(top, 3))
+        assert len(canopy) > 13 and abs(top-expected) < .12
+
+
+def court(data):
+    """Corner access, fence and canopy edge on a perpendicular return."""
+    print('4100585')
+    rows = json.loads(Path(__file__).with_name('veranda-surveys.json').read_text())
+    row = next(q for q in rows if q['id'] == 4100585)
+    p = Sample(data, row['base'])
+    u, w, h = p.u, p.w, p.height
+    # Runs on either side of an unobstructed opening. Wet, shaded ground
+    # and different strips limit what the return intensity says about hue.
+    p.section((-.69, 12.62), (-.56, 16.67), .28, .88, 1.27, 1.7, 5)
+    p.section((-.55, 16.76), (2.77, 19.67), .31, .65, 1.21, 1.61, 11)
+    p.section((3.4, 19.68), (9.05, 19.68), .38, .38, None, 2.2, 0)
+    # Check the bright hedge centre. Adjacent timber is hidden here.
+    p.section((9.86, 20.16), (13.76, 20.02), .34, .55, 1.41, 1.88, 14)
+    gap = p.ground & (abs(w-19.64) < .59) & (u > 3.42) & (u < 9.01)
+    centre = p.ground & (abs(w-23.69) < .86) & (u > 6.29) & (u < 10.58)
+    for name, valid in [('court', gap), ('apron', centre)]:
+        middle = np.median(p.intensity[valid])
+        print(' ', name, valid.sum(), 'median intensity', round(middle))
+        assert valid.sum() > 37 and 1700 < middle < 2660
+    left, right, _, front, _, drip = row['shade'][:6]
+    y = p.y - row['datum']
+    edge = ((u > left+.26) & (u < right) & (abs(w-front) < .22)
+            & (p.category < 7) & (y > 1.84) & (y < 2.37))
+    print('  canopy lip', edge.sum(), 'median height', round(np.median(y[edge]), 3))
+    assert edge.sum() >= 14 and abs(np.median(y[edge])-drip) < .06
+    # The concave antenna is visible in the photographs. Two high hits
+    # only support the approximate placement, not its exact orientation.
+    x, z, level, radius = row['reflector'][:4]
+    dish = (np.hypot(u-x, w-z) < radius) & (y > level) & (y < level+radius)
+    print('  dish', dish.sum(), 'isolated high points')
+    assert dish.sum() >= 2
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('las', type=Path, nargs='+')
     group = parser.add_mutually_exclusive_group()
+    group.add_argument('--court', action='store_true', help='Use Flat Bush tile BB32_0632')
+    group.add_argument('--portico', action='store_true', help='Use Flat Bush tile BB32_0631')
     group.add_argument('--hips', action='store_true', help='Use Flat Bush tile BB32_0632')
     group.add_argument('--paired', action='store_true', help='Use Flat Bush tiles BB32_0630 and BB32_0631')
     group.add_argument('--selwyn', action='store_true', help='Use Howick tiles BA32_4335 and BA32_4336')
@@ -412,6 +496,10 @@ def main():
     args = parser.parse_args()
     if args.hedges:
         return hedges(args.hedges, args.las)
+    if args.court:
+        return court(read(args.las, (14919, 15000, 13342, 13421)))
+    if args.portico:
+        return portico(read(args.las, (14781, 14868, 13330, 13417)))
     if args.hips:
         return hips(read(args.las, (14886, 14963, 13316, 13443), pulses=True))
     if len(args.las) != 2:

@@ -256,6 +256,47 @@ with a top near the 3.36–3.45 m median and 90th percentile heights.
 Its stem, species, silhouette and colour remain estimates. The spread
 leaves the driveway clear.
 
+At [4100188](veranda-surveys.md) the garage and the sheltered door
+share a court. Tile BB32_0631 has median ground return intensity 1510
+inside the court and 2308 on the pale crossing. The adjacent verge
+gives 4634. The interpreted finish is aggregate over the court and
+concrete at the crossing. The path turns beside the end of the
+clipped hedge. [Frames 35–37](https://kartaview.org/details/3587601/36)
+show a short side railing on brick beside the timber screen. The
+height and spacing of its bars and the end of the hedge are estimates.
+The last low group by the driveway has eleven unclassified returns.
+The view gives no clear evidence for a gate across the driveway.
+
+The low hedge has 38 medium vegetation returns with a median height
+of 1.21 m. A second group behind has 40 and a 90th percentile of
+1.82 m. The two crowns over the bed and beside the garage reach 3.73 m
+and 2.89 m at the 90th percentile of local high vegetation returns.
+The crown centres inside BB32_1000_0631 have median RGB (76, 98, 76)
+and (71, 91, 75) in the projected ellipses used for the height checks.
+The small tint difference is approximate. Their species, silhouette,
+root positions and extent beneath the large street canopy remain
+estimates. No hedge or new tree crosses the route to the door.
+
+At [4100585](veranda-surveys.md) the 2024–25 Auckland Council
+BB32_1000_0632 aerial shows a courtyard opening onto the side road.
+The classified 2024 BB32_0632 returns give 15 hits along the splayed
+fence, no elevated hits along a 5.65 m central opening, and 22 around
+the hedge centre. Between U 3.42 and 9.01, 55 ground returns near
+W 19.64 have a median intensity of 1923. The apron across the public
+verge has 62 ground returns and a median of 2238. These suggest a
+change of surface. The exact aggregate, hedge extent and continuation
+of timber behind the hedge remain uncertain. On the long frontage
+[frames 17–22](https://kartaview.org/details/3587601/20) show the
+timber without any pedestrian opening at the previous entrance.
+
+The shelter has 20 returns along the low front edge with a median
+elevation 2.13 m above the house datum. The inclined transparent
+sheets yield sparse returns. Two laser hits near the dish are above
+the reflector centre. The cameras supply the shape information.
+The test `architecture-flat-bush.mjs` places the door and garage
+beside the crossing, verifies all three levels of detail, and samples
+2,718 points over the entrance and garage routes in both directions.
+
 ## Replay
 
 Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to
@@ -268,6 +309,8 @@ node test/yard-survey.mjs
 node test/yard-howick.mjs
 node test/architecture-flat-bush.mjs
 python3 scripts/auckland/yard-survey.py --paired "$LAS/BB32_0630.laz" "$LAS/BB32_0631.laz"
+python3 scripts/auckland/yard-survey.py --portico "$LAS/BB32_0631.laz"
+python3 scripts/auckland/yard-survey.py --court "$LAS/BB32_0632.laz"
 python3 scripts/auckland/yard-survey.py --hips "$LAS/BB32_0632.laz"
 node test/yard-gates.mjs
 node test/display-court.mjs

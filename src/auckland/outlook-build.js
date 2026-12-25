@@ -1,3 +1,4 @@
+import {grandstand,missingStand,packedStand} from './architecture-grandstand.js'
 import {landmark} from './architecture-landmarks.js'
 import {airlinkShell} from './architecture-airlink.js'
 import {identityShell} from './architecture-identity-shell.js'
@@ -76,6 +77,7 @@ import {graftonBridge} from './architecture-grafton.js'
 import {graftonGlass} from './architecture-grafton-plan.js'
 import {pembridgeHouse} from './architecture-pembridge.js'
 import {waikohanga} from './architecture-waikohanga.js'
+import {achillesHouse} from './architecture-achilles.js'
 import {stMatthew} from './architecture-matthew.js'
 import {atkinCorner} from './architecture-atkin.js'
 import {fickling,oldFickling} from './architecture-link-fickling.js'
@@ -232,6 +234,8 @@ function building(b,s,r){
   const m={...pathBounds(path,.1,s.x,s.z),id,r,s}
   b.cell(m.x,m.z)
   if(stMatthew(b,r))return
+  if(achillesHouse(b,m))return
+  if(k===11&&grandstand(b,m))return
   if(k===11&&airlinkShell(b,r,corners(path,s)))return
   if(k>2&&k!==9&&identityShell(b,m))return
   if(savageMemorial(b,id)||pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id)||fickling(b,id))return
@@ -426,7 +430,8 @@ function unpack(i,j,b){
   const flyover=j===5&&(i===8||i===9)
   const taurarua=i===3&&j===-1
   let extra
-  if(roofs||flyover||taurarua||stations||sites||covers){
+  const stand=missingStand(i,j,p,n,len)
+  if(roofs||flyover||taurarua||stations||sites||covers||stand){
     const delta=new Envelope()
     const sheet={x:1200*i,z:1200*j}
     if(roofs)for(const q of roofs){
@@ -453,6 +458,7 @@ function unpack(i,j,b){
       delta.mode=solid
       packedCourtRoofs(delta,covers,sheet,p,n,len,rows)
     }
+    if(stand)packedStand(delta,stand)
     extra=delta.finish()
   }
   if(!n&&!extra)return null

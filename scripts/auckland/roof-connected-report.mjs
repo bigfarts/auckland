@@ -6,13 +6,15 @@ import {gunzipSync} from 'node:zlib'
 import {district} from '../../test/district.mjs'
 import {cellComparison} from './roof-cell-probes.mjs'
 import {cellPages} from '../../src/auckland/architecture-cell-data.js'
+import {opposedPages} from '../../src/auckland/architecture-opposed-data.js'
 import {connectedPages} from '../../src/auckland/architecture-connected-data.js'
 import {oldEnvelopes} from '../../src/auckland/architecture-recovery-far.js'
 import {decodePitches,pitchStamp} from '../../src/auckland/architecture-hips.js'
 import {observations,roofComparison} from './roof-compound-surface.mjs'
 
+const opposed=process.argv.includes('--opposed')
 const maxima=process.argv.includes('--maxima')
-const registry=maxima?cellPages:connectedPages
+const registry=opposed?opposedPages:maxima?cellPages:connectedPages
 const [proposals,held,laser,result]=process.argv.slice(2)
 const survey=observations(held),cloud=observations(laser)
 const pages=new Map(readFileSync(proposals,'utf8').trim().split('\n').map(q=>JSON.parse(q)))

@@ -10,6 +10,7 @@ import {measuredRow} from './architecture-row-pitch.js'
 import {glazedCourt} from './architecture-glazed-court.js'
 import {drawFold} from './architecture-folds.js'
 import {hallRoof} from './architecture-podium.js'
+import {wingCover} from './architecture-lower-wings.js'
 import {upperFloors,towerSide,separated,podiumHeight} from './architecture-towerlines.js'
 import {upperFront} from './architecture-lobby-retail.js'
 import {profile,bays,elevation} from './architecture-elevation.js'
@@ -174,10 +175,14 @@ function envelope(b,e,p,form,low,foot,start,height,rows,crown){
 }
 function stacked(b,m,low,wall,p,levels,colour){
   const layers=upperFloors(m.s,p,wall,levels)
+  const cover=wingCover(m.r)
   for(const {ring,walls,start,h,rows} of layers){
     for(const e of walls){
       const q=towerSide(p,e)
       b.at(e.cx,low,e.cz,e.yaw,()=>{
+        // Neither balconies nor a deep coping can project through the
+        // measured awning returns or across their central light well.
+        if(cover)return elevation(b,-e.w*.5,start-.047,e.w*.5,h,0,q.form,q.salt,q.body,rows)
         // Some uphill streets meet a tower above its downhill podium.
         // Let the entrance occupy whole rows on the correct contour.
         const upper=upperFront(q.suite,e)

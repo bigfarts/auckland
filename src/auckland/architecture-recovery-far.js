@@ -6,6 +6,7 @@
 // the packed 1/32 m grid. The same Envelope builder supplies the update.
 // No city archive request, repack or scene-wide vertex lookup is needed.
 import {storeyRows,bindStep} from './architecture-stepped-plan.js'
+import {replacementPitches} from './architecture-patches.js'
 import {sites} from './architecture-recovery-sites.js'
 import {recovered} from './architecture-recovery-data.js'
 import {setbackRows,bindSetback} from './architecture-setback-plan.js'
@@ -95,6 +96,7 @@ export function oldEnvelopes(i,j,p,n,hips=hipEnds(i,j),primary=primaryRoofs(i,j)
       // Nonresidential walls use the same profile as the street building.
       const facade=commercial?'':[body,salt,form]
       r=[q.id,ring,q.base,q.wall,q.peak,tint(first),q.kind,q.n,q.shape,facade,[],[],q.pitch]
+      if(q.pitch)replacementPitches.add(q.pitch)
       if(q.sections)bindStep({x:i*1200,z:j*1200},r,q,true)
     }else if(q.high){
       const outline=[]

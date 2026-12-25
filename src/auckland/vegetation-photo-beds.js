@@ -68,6 +68,13 @@ const beds=new Map([
     ['shrub',12.927,-4.227,2.196,.622,.48],
     ['shrub',12.833,-1.133,2.093,.423]
   ]}],
+  // BB32_0631. Keep the two young trees in their own beds behind
+  // the measured hedge and beside the garage. The rounded silhouette
+  // is an estimate. The slight tint difference follows the orthophoto.
+  [4100188,{yard:true,stations:[
+    ['camellia',3.867,.033,4.10,1.066,.907,[1.02,1.04,1.02]],
+    ['camellia',14.117,1.255,3.18,.96,.798,[.94,.96,1.01]]
+  ]}],
   [4075727,{stamp:1518231096,stations:[
     ['shrub',3.84,-2.24,.774,.428],
     ['shrub',3.76,-2.94,.833,.493],
@@ -89,7 +96,8 @@ export function registeredBed(site,m,place){
   const plan=bandSurvey(m.r)
   // Only plant the outside of a surveyed screen if the same yard,
   // including its path and road registration, was installed.
-  const base=row.yard?frontagePlan(site.block,m)?.yard?.base:
+  const yard=row.yard&&frontagePlan(site.block,m)?.yard
+  const base=row.yard?yard?.base:
     plan?.stamp===row.stamp&&plan.sections.base
   if(!base)return false
   const [ox,oz,tx,tz]=base
@@ -104,5 +112,6 @@ export function registeredBed(site,m,place){
     }
     place(site,form,x,z,height,r,{span,yaw,bed:true,hue,margin,wall:margin+.073,spread:margin,light:7.62})
   }
-  return true
+  // A separate measured hedge may cross the same front lawn.
+  return !yard?.garden
 }

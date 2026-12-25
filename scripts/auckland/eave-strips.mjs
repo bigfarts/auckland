@@ -12,6 +12,7 @@ import {dripRecord,innerWalls,serviceFree,joinReturns,dripInset} from '../../src
 import {placement} from '../../src/auckland/architecture-placement.js'
 import {offsetPage} from '../../src/auckland/architecture-infill.js'
 import {cellPages} from '../../src/auckland/architecture-cell-data.js'
+import {opposedPages} from '../../src/auckland/architecture-opposed-data.js'
 import {connectedPages} from '../../src/auckland/architecture-connected-data.js'
 import {dripPages} from '../../src/auckland/architecture-drip-data.js'
 import {pitchStamp,decodePitches} from '../../src/auckland/architecture-hips.js'
@@ -71,7 +72,7 @@ if(prior){
     for(const {id} of rows)reserved.add(id)
   }
   for(const data of Object.values(dripPages))for(const {id} of priorRecords(data,false))reserved.add(id)
-  for(const pages of [connectedPages,cellPages])for(const source of Object.values(pages)){
+  for(const pages of [connectedPages,cellPages,opposedPages])for(const source of Object.values(pages)){
     for(const id of decodePitches(source,true).keys())reserved.add(id)
   }
   for(const id of JSON.parse(readFileSync(new URL('./eave-reserved.json',import.meta.url))))reserved.add(id)

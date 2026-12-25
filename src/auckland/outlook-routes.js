@@ -9,6 +9,7 @@ import {turnPaint} from './streetscape-turn-paint.js'
 import {footwaySides,footwayOffset,footwayWidth} from './streetscape-verge.js'
 import {unpackSheet} from './archive.js'
 import {cutoutCover} from './parking-cutouts.js'
+import {siloYards} from './architecture-silo-yards.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
 import {hardstandTypes} from './streetscape-hardstand.js'
 import {pakurangaApron} from './outlook-pakuranga.js'
@@ -20,7 +21,8 @@ import {druryMarkings} from './station-drury-markings.js'
 // including holes, shared roads, paths and cycleways on a metric apron.
 export function roadPage(raw,n,integrated=false){
   const s=unpackSheet(raw,integrated)
-  const {areas,aisles,sites,cuts}=parkingSurface(s)
+  const {areas,aisles,sites:lots,cuts}=parkingSurface(s)
+  const sites=siloYards(s,lots)
   if(!s.r.length&&!s.c.length&&!s.b.length&&!areas.length&&!sites.length)return null
   const canvas=new OffscreenCanvas(n,n)
   const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true})

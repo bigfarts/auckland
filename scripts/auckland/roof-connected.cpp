@@ -149,17 +149,18 @@ bool accept(const Stats& row,bool guard,bool upper){
   if(row.good<n*(guard?.725:.778)||row.major>1.65)return false;
   return row.outer<6||row.outnow<=row.outprior+.014*row.outer;
 }
-}
-extern "C" int connected(const float* dsm,const float* dem,const int* plan,int n,double datum,
+
+// Both searches use the same samples and check the quantised roof before
+// writing a candidate. The fifth fold remains sealed for evaluation.
+int readGrid(Survey& h,SurveyFit& fit,
+  const float* dsm,const float* dem,const int* plan,int n,double datum,
   int wall,int peak,int levels,int kind,double plate,const int* old,int size,double drop,
-  const double* planes,int facets,int* result,double* stats,double radius){
-  Survey h;
+  const double* planes,int facets,double radius){
   h.plan(plan,n);
   if(h.area<79||h.area>722||h.x1-h.x0>53||h.z1-h.z0>53)return -1;
   if(size)h.read(old,size,drop);
   int angle=direction(h);
   Axis axis{std::cos(angle*step),std::sin(angle*step)};
-  SurveyFit fit{};
   fit.wall=wall;fit.peak=peak;fit.levels=levels;
   fit.locked=levels==3||kind==3;
   fit.drops=kind==1||kind==2;
@@ -214,6 +215,42 @@ extern "C" int connected(const float* dsm,const float* dem,const int* plan,int n
   int outside=0;
   for(auto p:data.train)outside+=p.y< -1.08||p.y>(peak-wall)*.1+1.05;
   if(outside>data.train.size()*.048)return -6;
+  return 0;
+}
+int checkRoof(SurveyFit& fit,Profile& model,int angle,double radius,int* result,double* stats){
+  auto& data=fit.data;
+  const int wall=fit.wall,peak=fit.peak;
+  if(model.rows.empty())return -8;
+  int updated=fit.eave(model),height=0;
+  for(auto& row:model.rows){
+    if(row.peak<4+updated-wall||abs(row.slope)>73)return -9;
+    height=max(height,row.peak);
+  }
+  if(abs(height+wall-peak)>12)return -9;
+  const auto train=report(data.train,model),test=report(data.test,model);
+  if(!accept(train,false,radius>0))return -10;
+  if(!accept(test,true,radius>0))return -11;
+  if(!supported(data,model))return -12;
+  train.save(stats);test.save(stats+6);
+  // Never use or report the final fold before the registration is frozen.
+  stats[12]=data.held.size();
+  result[0]=updated;result[1]=height+wall;result[2]=angle;
+  int j=3;
+  for(auto row:model.rows)
+    for(int v:{row.slope,row.peak+wall-updated,row.a,row.b,row.c})result[j++]=v;
+  return j;
+}
+}
+extern "C" int connected(const float* dsm,const float* dem,const int* plan,int n,double datum,
+  int wall,int peak,int levels,int kind,double plate,const int* old,int size,double drop,
+  const double* planes,int facets,int* result,double* stats,double radius){
+  Survey h;
+  SurveyFit fit{};
+  int status=readGrid(h,fit,dsm,dem,plan,n,datum,wall,peak,levels,kind,plate,old,size,drop,planes,facets,radius);
+  if(status)return status;
+  const int angle=direction(h);
+  Axis axis{std::cos(angle*step),std::sin(angle*step)};
+  auto& data=fit.data;
   auto boxes=spans(h,axis);
   for(int j=0;j<int(boxes.size());j++){
     auto r=boxes[j];
@@ -251,23 +288,5 @@ extern "C" int connected(const float* dsm,const float* dem,const int* plan,int n
       if(model.rows.empty()||fit.loss(tested)<fit.loss(model))model=tested;
     }
   }
-  if(model.rows.empty())return -8;
-  int updated=fit.eave(model),height=0;
-  for(auto& row:model.rows){
-    if(row.peak<4+updated-wall||abs(row.slope)>73)return -9;
-    height=max(height,row.peak);
-  }
-  if(abs(height+wall-peak)>12)return -9;
-  const auto train=report(data.train,model),test=report(data.test,model);
-  if(!accept(train,false,radius>0))return -10;
-  if(!accept(test,true,radius>0))return -11;
-  if(!supported(data,model))return -12;
-  train.save(stats);test.save(stats+6);
-  // Never use or report the final fold before the registration is frozen.
-  stats[12]=data.held.size();
-  result[0]=updated;result[1]=height+wall;result[2]=angle;
-  int j=3;
-  for(auto row:model.rows)
-    for(int v:{row.slope,row.peak+wall-updated,row.a,row.b,row.c})result[j++]=v;
-  return j;
+  return checkRoof(fit,model,angle,radius,result,stats);
 }

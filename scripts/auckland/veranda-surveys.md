@@ -171,19 +171,72 @@ Three upper windows resolve in paired views. Each has an off-centre
 upright about 11 cm wide. The pale blind on the right stops about 4.30 m
 above the 41.30 m datum. The lower glazing, obscured leaf, hardware,
 left edge and sill of the garage, shutter depth and panel count remain
-estimates. The [approach](yard-survey.md) runs around a low hedge.
+estimates. A pole hides part of a narrow upstairs opening beside the
+garage pair. Its inferred right jamb is excluded from the count.
+The garage lintel has an upright course. The number of bricks and
+the apparent equipment box next to the lamp remain estimates.
+The [approach](yard-survey.md) runs around a low hedge.
 
 The five roofs overlap in plan. Counting that overlap only once gives
 204.79 m². Of this, about 52.60 m² covers the open entrance and eaves
-outside the 152.19 m² wall polygon. The earlier decimetre outline covers
+outside the 152.19 m² wall polygon (152.25 m² on the viewer's
+decimetre grid). The earlier decimetre outline covers
 235.43 m². It includes 40.57 m² outside the fitted roofs and misses
 9.93 m² of their projection. The former area contains 192 ground
 returns and only 16 first building returns above 2.66 m relative to
 datum. The latter contains 71 such high returns. These are counts
-from BB32_0631, including points under projecting edges. The roof over
+from BB32_0631, including points under projecting edges. The vertical
+strips through the left bay, garage and side wall have median offsets
+of 6.3, 6.1 and 7.7 cm on 10, 19 and 9 building returns. Another 33 ground
+returns fall between the left wall and the old outline. The roof over
 the left edge of the entrance gable relies on just 12 supporting
 points. Hidden side walls and the rear extension remain approximate.
 These areas describe horizontal projections.
+
+## Brick piers, upper boards and garden shelter
+
+[Frames 17–22](https://kartaview.org/details/3587601/20) from sequence
+3587601 show [the corner at 4100585](https://bigfarts.github.io/auckland/?here=14976.838,13389.778,0.875,0.129).
+The former entrance crossed the boundary fence on the long side of
+the house. The laser cloud and aerial show a single broad crossing on
+the perpendicular side. The shutter under the low hip and the door
+beneath the projecting roof are estimates. The public views do not
+show the entry elevation square on. The upper windows over the door
+and garage, fixed side pane, lamp and button are inferred. The board
+and brick transition continues at the same height around the corner.
+The step and shutter seat follow the height of the paved terrain.
+The [yard checks](yard-survey.md)
+follow both approaches to the road. The new wall plan spans 157.7 m².
+The union of all eight roof projections spans 194.5 m², including the
+open porch, overhangs and overlaps counted once.
+
+Frames 19–20 resolve the pair of upper windows above the low hipped
+roof and a patch of 16 cm horizontal boards between them. Frames 21–22
+resolve the divided light on the long side. The control file identifies
+the first pair by joint and the third by edge. Frames 17–18 show two
+more lights. At these oblique angles a small heading error moves the
+visible jambs several decimetres along the wall. Trees hide one in
+the closer views and a pole obscures the other. Both remain estimates,
+along with the windows beneath the brick caps. The alternate boarding
+under the high return repeats the measured sample. The survey map
+counts three walls with paint measurements and three upper windows.
+
+Camera corrections are local to the prior footprint stamp. For this
+pass, common lens terms and small pose adjustments use the eave ends,
+ridge, downpipes and edges of the four brick caps in frames 19–22.
+The fit excludes the window edges. A separate projection onto the wall
+planes checks the jamb, sill, head and post gradients. The shape and
+camera parameters are correlated, so the close agreement is evidence
+for the window arrangement. Distances remain estimates.
+
+A curved transparent shelter projects past the single-storey wing.
+The light ribs in the 2020 views and 2024–25 vertical imagery divide
+the roof into about twelve panels. The model keeps the front rail
+straight across the stepped return. The precise curve and attachments
+are estimates. The circular dish appears in frames 19–21. Two high
+returns near its projected centre support the location. Its mount,
+tilt and feed arm are estimates. The roof replay excludes these
+fittings and the separate open shelter.
 
 ## Coordinates and checks
 
@@ -242,9 +295,13 @@ under overcast light. Changes in paint since May 2021 remain unverified.
 A `windowChecks` row identifies the revised face, original survey edge
 and half-width of a broad divider. Zero checks the centre only. With
 `--photos`, replay the measured window groups at 4101327, 4100440,
-4100409 and 4100188 directly on the original registered planes. The estimated
+4100409, 4100188 and 4100585 directly on the original registered planes. The estimated
 openings and fixed `sidelight` remain outside these checks. The latter
-records its outer jamb and sill and shares the door head. Each optional
+records its outer jamb and sill and shares the door head. `faceFrames` selects an alternate pair for an edge.
+`returnChecks` gives the joint index, source edge and frames, divider
+half-widths in metres and a swatch on the upper wall. The `boards`
+rectangle uses distances along the joint followed by its lower and
+upper heights above the datum. Each optional
 `cover` value selects a roof finish for the corresponding wing.
 
 ## Replay
@@ -309,6 +366,13 @@ At 4100188 all roofs cover all 244 reserved returns. Median and
 skyline, 3.5 and 7.9 cm for the walking roof and 3.3 and 8.0 cm in
 the packed skyline. Four errors still exceed 15 cm. Three lie at the
 junction with a lower wing. This checks the fit within a single flight.
+
+At 4100585 the earlier skyline covered 226 of 251 reserved returns.
+The walking and packed versions cover all 251. The old median and
+90th percentile absolute errors are 17.6 and 160.3 cm on covered
+points. Across the full set, the walking roof gives 2.7 and 8.3 cm
+and the packed roof gives 2.6 and 8.5 cm. Four walking errors exceed
+15 cm. All comparisons use the same flight as the reconstruction.
 
 ## Sources
 

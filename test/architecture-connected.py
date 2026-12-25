@@ -137,8 +137,9 @@ def audit(work):
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("work", nargs="?", type=Path)
+    parser.add_argument("--opposed", action="store_true")
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:
-        synthetic(fit.compile_solver(tmp))
+        synthetic(fit.compile_solver(tmp, opposed=args.opposed))
     if args.work:
         audit(args.work)

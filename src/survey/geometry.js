@@ -1,3 +1,4 @@
+import {standPlan,standPeak} from '../auckland/architecture-grandstand-plan.js'
 import {placement} from '../auckland/architecture-placement.js'
 import {corners} from '../auckland/architecture-rings.js'
 import {structureStamp} from '../auckland/architecture-plan-stamp.js'
@@ -6,6 +7,7 @@ import {shopSection} from '../auckland/architecture-shop-sections.js'
 import {sectionPeak} from '../auckland/architecture-wing-math.js'
 import {volumeSurvey} from '../auckland/architecture-band-plan.js'
 import {baySurvey} from '../auckland/architecture-bay-roof.js'
+import {storagePlan} from '../auckland/coastal-storage-plan.js'
 import {boatSurvey} from '../auckland/coastal-boatshed-plan.js'
 import {recoverRoof} from '../auckland/architecture-recovery.js'
 import {clamp,pathBounds,within,nearSegment} from '../auckland/world-math.js'
@@ -48,15 +50,16 @@ export function footprint(r,s){
   if(path.length<6)return
   // Compare the actual roof against the occupied floor. At a marine
   // shed the original terrain datum may be under water.
-  const id=r[0],shed=boatSurvey(r),section=volumeSurvey(r),shop=shopSection(r)
+  const id=r[0],shed=boatSurvey(r),store=storagePlan(r),section=volumeSurvey(r),shop=shopSection(r)
+  const stand=r[6]===11&&standPlan(r,s)
   const base=shed?.floor??shop?.base??r[2]*.1
   // The original highest point remains in the archive for registration.
   // The atlas reports the crest of the roof that is actually drawn.
-  const height=shed?shed.peak-base:section?.stepped?sectionPeak(section.sections.roofs):
+  const height=stand?standPeak(stand):shed?shed.peak-base:store?Math.max(...store.h):section?.stepped?sectionPeak(section.sections.roofs):
     section?.sections.peakHeight??shop?.crest??baySurvey(s,r)?.peak??recoverRoof(r)[4]*.1
   const moved=placement(r)
   const offset=moved&&{dx:moved.dx,dz:moved.dz}
-  return {id,offset,stamp:structureStamp(r),name:landmark(null,null,id)?.name,owner:s.i+'_'+s.j,
+  return {id,offset,stamp:structureStamp(r),name:landmark(null,null,id)?.name??(stand&&r[9]||undefined),owner:s.i+'_'+s.j,
     ...pathBounds(path),path,holes,area:Math.max(0,area(path)-holes.reduce((n,q)=>n+area(q),0)),
     height,base}
 }

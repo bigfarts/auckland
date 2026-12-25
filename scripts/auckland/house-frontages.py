@@ -145,11 +145,38 @@ def check_windows(row, photos, wings):
     samples = importlib.import_module('street-cladding')
     samples.cv2.setNumThreads(1)
     source = json.loads(wings.with_name('street-cladding.json').read_text())
-    sequence = source['sequences'][str(row['sequence'])]
+    survey = source['sequences'][str(row['sequence'])]
+    sequence = samples.local_cameras(survey, row['id'], row['stamp'])
+
+    def segment(a, b, edge, frames, white='shade'):
+        x, z, c, s = row['base']
+        points = [[10*(x+c*u+s*w), 10*(z+s*u-c*w)] for u, w in [a, b]]
+        assert set(frames) <= set(row['frames'])
+        return [row['id'], row['stamp'], 0, 0, 0, edge, *points[0], *points[1],
+                10*row['datum'], 0, frames, white]
+
+    # An upper wall over a low wing starts inside the footprint. Use that
+    # exact segment for both the boards and the lights that punctuate it.
+    for check in row.get('returnChecks', []):
+        index, edge, frames = check['joint'], check['edge'], check['frames']
+        joint = row['joints'][index]
+        wall = segment(joint[2:4], joint[4:6], edge, frames, check['white'])
+        colour, pitch = samples.measure(wall, sequence, [photos], 'w', check['boards'])
+        assert colour == check['body'] and pitch == check['mm'], (colour, pitch)
+        lights = [v for v in row['dormers'] if v[0] == index]
+        assert len(lights) == len(check['posts'])
+        boxes = [[l, r, low, high, [x], [] if y is None else [y], half, []]
+                 for (_, l, r, low, high, x, y), half in zip(lights, check['posts'])]
+        samples.verify_windows(wall, sequence, [photos], frames, boxes, registered=True)
+        print(row['id'], 'verified return', index, 'windows', len(lights), 'frames', frames)
     for face, edge, half in row['windowChecks']:
         panel, = (o for o in row['faces'] if o['face'] == face)
         wall, = (q for q in sequence['walls'] if q[0] == row['id'] and q[5] == edge)
         assert wall[1] == row['stamp'] and set(wall[12]) <= set(row['frames'])
+        if str(face) in row.get('faceFrames', {}):
+            assert not panel.get('start') and not panel.get('reverse')
+            wall = segment(row['path'][face], row['path'][(face+1) % len(row['path'])],
+                           edge, row['faceFrames'][str(face)])
         # Post centres continue to be measured from the same survey
         # origin. For a broad divider check both edges in both views.
         windows = [box + [half, []] for box in panel['windows']]

@@ -38,13 +38,16 @@ import {atkinFootprint} from './architecture-atkin-plan.js'
 import {civicWing,stationRoof} from './station-plans.js'
 import {drurySite} from './station-drury-site.js'
 import structures from './structures.json' with {type:'json'}
+import {applySilos} from './architecture-silo-plan.js'
 import {reviewed} from './architecture-clearance-data.js'
 import {applyGarageRows} from './architecture-garage-rows.js'
 import {applyReconciliation} from './architecture-reconcile.js'
 import {applyBands,applyPerimeters} from './architecture-band-plan.js'
 import {applyPavilions} from './architecture-pavilion-plan.js'
 import {applyAirlinks} from './architecture-airlink-plan.js'
+import {applyAchilles} from './architecture-achilles-plan.js'
 import {applyIdentities} from './architecture-identity.js'
+import {lowerWings} from './architecture-lower-wings.js'
 import {compactTerraces} from './architecture-compact-terraces.js'
 import {customsGrade,customsHeight} from './terrain-customs.js'
 import {installSites,installPassages} from './architecture-renewed.js'
@@ -245,10 +248,13 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   applyPavilions(i,j,objects)
   applyAirlinks(i,j,objects.b)
   applyIdentities(i,j,objects.b)
+  lowerWings(i,j,objects.b)
   compactTerraces(i,j,objects.b,!roofData)
   privateSlips(i,j,objects)
   installPassages(i,j,objects)
   openFields(i,j,objects)
+  applySilos(i,j,objects.b)
+  if(i===1&&j===-2)applyAchilles(objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
   let mesh=null
   if(gradeData?.length){

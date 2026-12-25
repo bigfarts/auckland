@@ -1,4 +1,4 @@
-// node scripts/auckland/register-open-paving.mjs BASELINE WORK [--ground | --estate | --streets | --fields | --infields | --commons]
+// node scripts/auckland/register-open-paving.mjs BASELINE WORK [--ground | --estate | --streets | --fields | --infields | --commons | --venues]
 // BASELINE is the checkout immediately before the reviewed omissions.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
@@ -17,16 +17,18 @@ import estate from './estate-grounds.json' with {type:'json'}
 import openings from './street-openings.json' with {type:'json'}
 import fields from './open-fields.json' with {type:'json'}
 import grass from './open-infields.json' with {type:'json'}
+import places from './open-venues.json' with {type:'json'}
 import openSpaces from './open-commons.json' with {type:'json'}
 
+const venues=process.argv[4]==='--venues'
 const commons=process.argv[4]==='--commons'
 const infields=process.argv[4]==='--infields'
-const parks=commons||infields||process.argv[4]==='--fields'
+const parks=venues||commons||infields||process.argv[4]==='--fields'
 const streets=process.argv[4]==='--streets'
 const estates=process.argv[4]==='--estate'
 const extended=process.argv[4]==='--ground'||estates||streets||parks
 assert(!process.argv[4]||extended,'Unknown review')
-const records=commons?openSpaces:infields?grass:parks?fields:streets?openings:estates?estate:extended?ground:paving
+const records=venues?places:commons?openSpaces:infields?grass:parks?fields:streets?openings:estates?estate:extended?ground:paving
 
 const base=resolve(process.argv[2]),work=resolve(process.argv[3])
 const source=async p=>import(pathToFileURL(p).href)
@@ -63,9 +65,12 @@ for(const row of records){
   }
   const r=s.b.find(q=>q[0]===id)
   const kerb=commons&&way&&row[26]==='tertiary'
+  const limit=venues?5000:kerb?1800:0
+  const nonDomestic=venues&&kind===3
   const hip=streets&&row[16]===2
   assert(id>0&&!seen.has(id)&&r&&structureStamp(r)===stamp,'Changed building '+id)
-  if(hip)assert.deepEqual(r.slice(3),[32,50,0,1,1,2])
+  if(nonDomestic)assert.deepEqual(r.slice(3),[32,50,0,3,1,1])
+  else if(hip)assert.deepEqual(r.slice(3),[32,50,0,1,1,2])
   else assert(laneFallback(r,kind),'Changed survey '+id)
   if(!infields&&!commons)assert(!s.d?.some(([x,z])=>within(r[1],x,z,.1)))
   assert(modified>='2017-05-06'&&modified<'2025'&&error<=75)
@@ -89,16 +94,26 @@ for(const row of records){
       assert(s.r.some(q=>q[0]===link&&laneStamp(q)===signature),'Changed estate crossing '+id)
   }else{
     assert(way?s.r.some(q=>q[0]===way&&!(q[4]&14)&&laneStamp(q)===digest):s.a.some(q=>surfaceStamp(q,area)===digest),'Changed path '+key+' '+id)
-    assert(maximum<=(kerb?1800:350))
+    assert(maximum<=(limit||350))
     if(extended){
       assert(way?area===0:[3,4,7].includes(area))
-      assert(inside>=15&&edge>=0&&edge<=(kerb?1800:710))
+      assert(inside>=15&&edge>=0&&edge<=(limit||710))
     }
   }
   if(parks){
     const [witness,stamp,samples,distance,hold]=row.slice(18)
     assert(witness!==id&&s.b.some(q=>q[0]===witness&&structureStamp(q)===stamp),'Changed witness '+id)
-    assert(samples>=17&&halo>=samples*.9&&edge<=(kerb?1800:490)&&hold<=maximum&&distance<=(commons?13000:infields?12000:6000))
+    assert(samples>=17&&halo>=samples*.9&&edge<=(limit||490)&&hold<=maximum)
+    assert(distance<=(venues?75000:commons?13000:infields?12000:6000))
+    if(venues){
+      const [mapId,version,date,use,measure,low,core,check,high]=row.slice(23)
+      const parked=use==='parking'
+      assert(mapId>0&&version>0&&date&&row[15]&&maximum<=4500&&maximum<=edge)
+      assert(mapId===way?use==='footway'&&measure>200:
+        ['park','pitch','parking'].includes(use)&&measure>=7500&&measure<=10000)
+      assert(low>=(parked?.65:.88)*inside&&core>=(parked?.63:.88)*(fit+test))
+      assert(check>=(parked?.58:.80)*test&&high<=Math.min(2,Math.ceil(inside/250)))
+    }
     if(commons){
       const [wayId,version,date,use,measure]=row.slice(23)
       assert((kerb?hold<=100&&measure>=400:edge<=100)&&wayId>0&&version>0&&date&&row[15])
@@ -116,8 +131,8 @@ for(const row of records){
     if(hip)entry.push(0,r.slice(3))
     if(!streets)entry.push(area)
     if(infields)entry.push(row[18],row[19])
-    else if(parks)entry.push(null,row[18],row[19])
-    if(commons)entry.push(vicinityStamp(s,[r],3))
+    else if(parks)entry.push(nonDomestic?r.slice(3):null,row[18],row[19])
+    if(commons||venues)entry.push(vicinityStamp(s,[r],3))
     if(estates&&paths.length)entry.push(paths)
   }
   seen.add(id)
@@ -158,7 +173,7 @@ for(const [key,page] of Object.entries(registeredPages)){
   ranges[key]=spans
 }
 const table=(name,rows)=>'export const '+name+'={\n'+Object.entries(rows).map(([k,v])=>'  '+JSON.stringify(k)+':'+JSON.stringify(v)+',\n').join('')+'}\n'
-const stem=commons?'commons':infields?'infield':parks?'field':streets?'street':estates?'estate':extended?'ground':'paving'
+const stem=venues?'venue':commons?'commons':infields?'infield':parks?'field':streets?'street':estates?'estate':extended?'ground':'paving'
 const text='// Generated by scripts/auckland/register-open-paving.mjs.\n'+
   (extended?'// © OpenStreetMap contributors, LINZ and Auckland Council. See public/credits.txt.\n':'')+
   table(stem+'Plans',pages)+table(stem+'Ranges',ranges)+(infields?table(stem+'Context',groups):'')

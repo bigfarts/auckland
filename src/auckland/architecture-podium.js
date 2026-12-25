@@ -5,6 +5,7 @@ import {frame} from './architecture-frame.js'
 import {terrace,openDeck} from './architecture-terraces.js'
 import {roof,eaveDrop} from './roofs.js'
 import {foldedRoof} from './architecture-folds.js'
+import {wingRoof} from './architecture-lower-wings.js'
 
 // Open parking levels have a flat concrete or asphalt wearing course.
 // Raised vans in the height raster can otherwise turn the slab into a
@@ -17,6 +18,7 @@ export function hallRoof(b,m,ring,holes,lines,wall,peak,style,colour,h=0,source=
     if(sampled)return sampled
   }
   if(!exposed&&m.r?.[10]?.length)colour=stepTone(m.r,h,colour)
+  if(h&&wingRoof(b,m,ring,h,wall,colour))return
   const old=b.mode
   const native=!h&&b.level<3?nativeRoofs[m.id]:null
   if(b.level===3&&exposed)b.mode=18

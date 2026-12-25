@@ -20,13 +20,15 @@ import rasterio
 catalogue = import_module("roof-wing").catalogue
 
 
-def compile_solver(work):
+def compile_solver(work, *, opposed=False):
     binary = Path(work) / "connected.so"
     source = Path(__file__).with_suffix(".cpp")
+    if opposed:
+        source = source.with_name("roof-opposed.cpp")
     subprocess.run(
         ["c++", "-std=c++17", "-O3", "-fPIC", "-shared", source, "-o", binary], check=True
     )
-    solver = C.CDLL(str(binary)).connected
+    solver = getattr(C.CDLL(str(binary)), "opposed" if opposed else "connected")
     p, i, d = C.c_void_p, C.c_int, C.c_double
     solver.argtypes = [p, p, p, i, d, i, i, i, i, d, p, i, d, p, i, p, p, d]
     solver.restype = i
@@ -85,7 +87,7 @@ def run(options):
     with TemporaryDirectory() as tmp, gzip.open(options.plans, "rt") as plans, options.out.open(
         "w"
     ) as out:
-        solver = compile_solver(tmp)
+        solver = compile_solver(tmp, opposed=options.opposed)
         for i, line in enumerate(plans):
             if i % options.stride:
                 continue
@@ -114,4 +116,5 @@ if __name__ == "__main__":
     args.add_argument("dem", type=Path)
     args.add_argument("out", type=Path)
     args.add_argument("--stride", type=int, default=1)
+    args.add_argument("--opposed", action="store_true")
     run(args.parse_args())

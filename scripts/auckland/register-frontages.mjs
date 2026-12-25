@@ -192,7 +192,17 @@ function trace(row,walls,paint){
       o.clad=[body,'archBrick',mm]
       delete o.brickReturn
     }
+    for(const [l,r,y] of o.caps??[]){
+      assert(!reverse&&l>=0&&l<r&&r<=length&&y>0&&y<row.wall)
+      assert(!windows.concat(inferred??[]).some(([a,b,c,d])=>a<r&&b>l&&c<y&&d>y-.1))
+    }
     if(o.sections!=null)assert(garage&&Number.isInteger(o.sections)&&o.sections>=2&&o.sections<=8)
+    if(o.soldiers){
+      const [rise,pitch,depth]=o.soldiers
+      assert(garage&&rise>.128&&rise<.29&&pitch>.06&&pitch<rise&&depth>.1&&depth<.53)
+      const sample=row.walls.find(([index])=>index===face)
+      assert(sample&&paint[5][sample[1]][4].every(([,kind])=>kind==='b'))
+    }
     if(garage)o.garage=[...horizontal(garage),cm(garage[2]),cm(garage[3]),garage[4]]
     return [face,[o]]
   })
@@ -285,6 +295,22 @@ for(const [key,ids] of Object.entries(keys)){
     })
     const sections={base,roofs,joints,portico,pipes,rear,trim,frame,rim:input.rim,underlap:input.underlap,
       dormers:input.dormers,stack:input.stack,mast:input.mast,rakes:input.rakes,piers:input.piers,heads:input.heads}
+    if(input.shade){
+      const [l,r,back,front,high,low,rise,count]=input.shade
+      assert(input.dormers&&l<r&&back>front&&high>low&&low>=2&&rise>0&&rise<.45)
+      assert(Number.isInteger(count)&&count>0&&count<100)
+      sections.shade=input.shade
+    }
+    if(input.reflector){
+      const [u,w,h,r,yaw]=input.reflector
+      assert(input.dormers&&h>0&&r>.1&&r<1&&Number.isFinite(yaw))
+      assert(roofs.some(([[a,b,c,d]])=>a<u&&u<b&&c<w&&w<d))
+      sections.reflector=input.reflector
+    }
+    for(const pier of input.piers??[]){
+      const mm=pier[6]
+      if(mm!=null)assert(mm>0&&paint[5].some(w=>w[4].some(([,kind,,step])=>kind==='b'&&step===mm)))
+    }
     if(input.cover){
       assert(input.cover.length===roofs.length&&input.cover.every(k=>k==='panTiles'||k==='archIron'))
       sections.cover=input.cover
@@ -302,6 +328,14 @@ for(const [key,ids] of Object.entries(keys)){
       const [,,u,w,t,h]=joints[j]
       assert(0<l&&l<x&&x<r&&r<Math.hypot(t-u,h-w)&&a<b)
       assert(y==null||a<y&&y<b)
+      const verified=input.returnChecks?.find(q=>q.joint===j)
+      if(verified){
+        const place=input.dormers.filter(v=>v[0]===j).indexOf(row)
+        const {body,mm,posts}=verified
+        const half=posts[place]
+        assert(!swatch&&!partial&&body>0&&mm>=100&&mm<=225&&half>=0&&half<=.105)
+        return [j,l,r,a,b,x,y,[body,mm],false,half]
+      }
       if(!swatch)return row
       const [source,k]=swatch
       const [,kind,body,mm]=paint[5][source][4][k]

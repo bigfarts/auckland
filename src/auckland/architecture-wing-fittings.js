@@ -2,6 +2,8 @@
 // frame as the registered windows. Coordinates for partial panels remain
 // in metres above the building datum.
 import {shade} from '../mesh.js'
+import {veneerUV} from './architecture-veneer.js'
+import {lining} from './architecture-panelling.js'
 import {roomCoordinates} from './architecture-rooms.js'
 import {knots} from './architecture-wing-math.js'
 import {rectangle,reveal,leaf} from './architecture-band-joinery.js'
@@ -58,6 +60,25 @@ export function dressedEntry(b,p,door,depth,cut,low){
   }
 }
 
+// A measured brick opening has an exposed return and a band of
+// upright bricks above its head. Keep the joints on the wall side of
+// the flashing, with the shutter recessed behind both weather seals.
+function garageLintel(b,p,l,r,a,c,z,[rise,pitch]){
+  lining(b,l,r,a,c,z,.001,p.body,'homeBrick',p.body,p)
+  if(b.level===2)return
+  const n=Math.round((r-l)/pitch),step=(r-l)/n
+  const dark=shade(p.body,.54)
+  rectangle(b,l,r,c,c+rise,.006,dark)
+  for(let k=0;k<n;k++){
+    const tint=shade(p.body,[.98,1.023,.958,1.016,1][k%5])
+    rectangle(b,l+k*step+.005,l+(k+1)*step-.005,c+.005,c+rise-.005,.011,tint)
+  }
+  const x=(l+r)*.5
+  for(const u of [l+.02,r-.02])b.box(u,(a+c)*.5,z+.031,.04,c-a,.059,0x45443e)
+  b.box(x,c-.027,z+.041,r-l,.054,.073,0x353431)
+  b.box(x,c-.014,.001,r-l+.02,.019,.05,dark,'metal')
+}
+
 export function wingFittings(b,p,o,x,w,cuts,top,grade){
   if(o.clad){
     const [body,material,mm]=o.clad
@@ -104,24 +125,33 @@ export function wingFittings(b,p,o,x,w,cuts,top,grade){
     leaf(b,p,[x+l,x+r,a,h,c,tint],-.078)
     if(b.level<2)b.box(x+(l+r)*.5,a-.087,.072,r-l+.138,.124,.267,0x9f9d92,'plaster')
   }
+  if(o.caps&&b.level<2)for(const [l,r,y] of o.caps){
+    const mid=x+(l+r)*.5
+    b.box(mid,y-.038,.052,r-l+.116,.072,.156,shade(p.lower?.paint?.body??p.body,.83))
+    b.box(mid,y,.069,r-l+.142,.019,.176,0x595955,'metal')
+  }
   if(o.garage){
     const [i,j,u,v,body]=o.garage
     const l=x+i*.01,r=x+j*.01,a=u*.01,c=v*.01
     cuts.push({l,r,a,c,d:c})
-    reveal(b,p,l,r,a,c,c,-.16)
-    rectangle(b,l,r,a,c,-.158,body,'paint',[.82,.82,.64,.64])
+    const z=-(o.soldiers?.[2]??.16)
+    if(o.soldiers)garageLintel(b,p,l,r,a,c,z,o.soldiers)
+    else reveal(b,p,l,r,a,c,c,z)
+    rectangle(b,l,r,a,c,z+.002,body,'paint',[.82,.82,.64,.64])
     if(b.level<2){
       const mid=(l+r)/2,high=c-a
-      for(const t of [l-.041,r+.041])b.box(t,a+high/2,.023,.091,high+.12,.082,p.trim)
-      b.box(mid,c+.057,.027,r-l+.217,.117,.098,p.trim)
-      b.box(mid,c+.12,.051,r-l+.281,.032,.104,shade(p.trim,.73))
-      b.box(mid,a+.022,-.139,r-l,.043,.038,0x282724)
+      if(!o.soldiers){
+        for(const t of [l-.041,r+.041])b.box(t,a+high/2,.023,.091,high+.12,.082,p.trim)
+        b.box(mid,c+.057,.027,r-l+.217,.117,.098,p.trim)
+        b.box(mid,c+.12,.051,r-l+.281,.032,.104,shade(p.trim,.73))
+      }
+      b.box(mid,a+.022,z+.021,r-l,.043,.038,0x282724)
       const count=o.sections??(b.level?4:16)
       for(let k=1;k<count;k++){
         const y=a+high*k/count
         const joint=o.sections||!(k%4)
-        b.box(mid,y,-.15,r-l-.011,joint?.026:.012,.02,shade(body,joint?.49:.79))
-        if(!b.level)b.box(mid,y-.012,-.147,r-l-.023,.006,.018,shade(body,1.26))
+        b.box(mid,y,z+.01,r-l-.011,joint?.026:.012,.02,shade(body,joint?.49:.79))
+        if(!b.level)b.box(mid,y-.012,z+.013,r-l-.023,.006,.018,shade(body,1.26))
       }
       if(!b.level&&!o.lamp){
         b.box(mid,c+.323,.057,.192,.118,.104,0x605e56)
@@ -147,7 +177,8 @@ export function wingFittings(b,p,o,x,w,cuts,top,grade){
 // where two roof pitches overlap. The post also obstructs the walk.
 export function wingPiers(b,section,roof,base,paint,elevation){
   const [ox,oz,c,s]=section.base
-  for(const [u,w,width,depth,body,lamp] of section.piers){
+  for(const [u,w,width,depth,body,lamp,course] of section.piers){
+    const bond=course?{...paint,brick:true,wallCourse:course*.001}:null
     const x=ox+u*c+w*s,z=oz+u*s-w*c
     const a=b.ground(x,z)-base-.14
     const top=(i,j)=>roof(x+i*c-j*s,z+i*s+j*c)-base-.104
@@ -162,8 +193,12 @@ export function wingPiers(b,section,roof,base,paint,elevation){
       for(const [k,[i,j]] of corners.entries()){
         const [m,n]=corners[(k+1)%4]
         const y=top(i,j),h=top(m,n),length=k%2?depth:width
-        b.face(b.level===2?'far':'archBlock',body,[i,a,j],[m,a,n],[m,h,n],[i,y,j],
-          [0,a*1.8,length,a*1.8,length,h*1.8,0,y*1.8],[.62,.62,.89,.89])
+        // Carry a measured running bond around all four corners.
+        const start=(k>=2?width+depth:0)+(k%2?width:0)
+        const uv=bond?veneerUV(bond,start,start+length,a,h,y):
+          [0,a*1.8,length,a*1.8,length,h*1.8,0,y*1.8]
+        b.face(b.level===2?'far':bond?'homeBrick':'archBlock',body,
+          [i,a,j],[m,a,n],[m,h,n],[i,y,j],uv,bond?[.71,.71,.96,.96]:[.62,.62,.89,.89])
       }
       if(lamp&&b.level<2){
         b.box(0,lamp,r+.043,.184,.283,.102,0x77766e)

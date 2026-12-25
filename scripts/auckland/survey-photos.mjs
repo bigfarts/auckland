@@ -121,9 +121,16 @@ function jointSpan(sections,index,lights){
 for(const {plans} of Object.values(verandas))for(const {id,stamp,sections} of plans){
   // Include the boarding measured above a lower roof, even if a post
   // hid a jamb and the opening itself had to be completed by symmetry.
-  const segments=sections.dormers?.map(([index,l,r,,,,,,partial])=>
-    jointSpan(sections,index,partial?[]:[[l,r]]))
-  if(segments?.length)extras.push({id,stamp,segments})
+  const spans=new Map()
+  for(const [index,l,r,,,,,board,partial] of sections.dormers??[]){
+    // A partly screened light can reuse a neighbouring board colour.
+    // It establishes neither a measured window nor an extra wall.
+    if(partial&&!board)continue
+    if(!spans.has(index))spans.set(index,[])
+    if(!partial)spans.get(index).push([l,r])
+  }
+  const segments=Array.from(spans,([index,lights])=>jointSpan(sections,index,lights))
+  if(segments.length)extras.push({id,stamp,segments})
 }
 
 // Restrict marks on the survey map to faces seen in the paired photos.

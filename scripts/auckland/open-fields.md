@@ -212,3 +212,68 @@ node scripts/auckland/register-open-paving.mjs "$BASELINE" "$work/commons-mesh" 
 node test/open-fields.mjs
 node test/architecture-clearance.mjs
 ```
+
+## Wetlands, courts and marked access aisles
+
+Of the 8,767 positive domestic plans with 3.2 m eaves and 5 m peaks in the
+preceding laser report, 7,032 have a median surface less than 50 cm above
+their stored base. This is a review queue. Low returns can come from an
+incorrect base, a different survey date or works in progress. Only 30 of
+these plans have sufficient independent evidence of a different use in
+this review. A further two sheds and one large non-domestic plan meet
+the same checks around a wetland path. The [33 plans](open-venues.json)
+cover 7,861 m² on 14 sheets. All are separate from the earlier corrections.
+
+Check the original 2017 capture, archive signature and unchanged default
+heights. The largest outline difference was 64 mm. Require no address or
+closed building way within 1.25 m and no unreviewed active plan within
+60 cm. Check neighbouring pages for intersecting plans, addresses and
+complete aerial coverage. Check each archived surface or through route,
+then the December 2026 mapped use at the same location. Twenty-two plans
+lie in parks, eight in car parks and two on sports grounds. Require the
+centre and at least 75% coverage by the current area polygon. The remaining
+plan has a footpath running through 9.78 m of its inset. Reject proposed
+development sites, ambiguous vegetation, visible roof sections and
+conflicting uses. Keep the adjoining roof at 4200342 and unmarked lots
+east of the wetland path.
+
+Inspect the 2024–25 [urban aerials](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/)
+at 15 cm or finer. For example, BB32_1000_3040 shows a 2,086 m² U-shaped
+plan over the pond, planted banks and grass loop at Drury. Its raised
+samples follow the bank planting. BA31_1000_2043 shows a blue hockey pitch,
+marked bays, pedestrian stripes and a speed hump. BA32_1000_4313 shows a
+cricket crease and a separate path by benches. The replay stores the
+digest of the viewer's 60 cm pages, joining the bytes in grid order
+when the plan crosses a seam. The finer photographs were reviewed by eye.
+
+Compare the 2024 one-metre surface and terrain models at 7,868 positions.
+Of these, 7,464 lie within 35 cm of the terrain, including 1,305 of 1,370
+inset checks. Require at least 88% that low in both the whole plan and
+its inset, and 80% on the check grid. Marked parking with visible cars
+uses 65%, 63% and 58% respectively. Across all 33 plans, six samples rise
+over 2.25 m. Check them individually against the photographs. Allow at
+most one per 250 cells rounded up, two per plan and one in the inset.
+Reject interior heights above 4.5 m or an 83 cm margin above 5 m. Require
+a separate standing roof with at least 90% of 17 or more inset samples
+over 2.25 m. Large open areas can place the nearest suitable roof as far
+as 733.69 m away. Check the entire 2.1 m radius strip to the roof for
+survey gaps and preserve all 19 distinct standing controls.
+
+Each row extends the previous review's columns with counts within 35 cm
+for the full plan, inset and check grid, then the number over 2.25 m.
+Where an archived road crosses a mapped area, store its route signature
+and the separate area way for the current use. The omission reason is
+`venue`. Check all 33 historic mesh spans, fixture and light geometry,
+and 15,206 interior collision samples. On ten actual crossing routes the
+walking tests cover 130.65 m and 5,298 probes with no step above 15 mm.
+They avoid synthetic routes across water, parked cars or court fixtures.
+
+Use the atlas and baseline immediately before this review, with the same
+survey, snapshot, ways and national OSM extract as above.
+
+```sh
+python3 scripts/auckland/open_fields.py "$ATLAS" "$SNAPSHOT" "$SURVEY" "$WAYS" --venues "$PBF"
+node scripts/auckland/register-open-paving.mjs "$BASELINE" "$work/venue-mesh" --venues
+node test/open-fields.mjs
+node test/architecture-clearance.mjs
+```

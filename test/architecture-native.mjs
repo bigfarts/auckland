@@ -14,7 +14,8 @@ import {nativeProjection,finishPackedRoofs,nativeRoofs,nativeRanges} from '../sr
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
 import {mixed,paints} from '../src/auckland/architecture-appearance-data.js'
 import {shapeHash} from '../src/auckland/architecture-clearance.js'
-import {outlook} from '../src/auckland/outlook-build.js'
+import {registeredBuildings} from '../src/auckland/architecture-registration.js'
+import {blocks,outlook} from '../src/auckland/outlook-build.js'
 
 const stats={roofs:0,tile:0,iron:0,axis:0,colour:0,packed:0,vertices:0,meshes:0,maxError:0}
 const ranges=new Set()
@@ -79,6 +80,7 @@ for(const [key,page] of Object.entries(nativeRanges)){
     old=outlook(raw).city
   }finally{nativeRanges[key]=page}
   const next=outlook(raw).city
+  const registered=registeredBuildings(i,j,p,n,size)
   for(const k of ['owner','position','index'])assert(equal(old[k],next[k]),key+' '+k)
   // Construct the expected result independently in the copy. An exact
   // comparison also covers all wall, neighbour and other roof bytes.
@@ -89,6 +91,39 @@ for(const [key,page] of Object.entries(nativeRanges)){
     assert.equal(shapeHash(p,n,first,count),digest)
     ranges.add(id)
     const [mm,axis,tone]=record
+    // A later plan registration can move the whole house. In that case
+    // the old roof bytes are inert. Locate the new span in the active
+    // stream and check both its material and direction against the record.
+    const replacement=registered?.find(r=>r.first===first&&r.end>=first+count&&r.r?.[0]===id)
+    if(replacement){
+      const live=new Set(next.index)
+      for(let t=first;t<first+count;t++)assert(!live.has(t),'old roof still visible '+id)
+      const mesh=blocks([[i,j,[replacement.r]]])
+      let matches=0
+      const markers=new Map()
+      for(const t of live)if(t>=n&&(next.colour[4*t+3]&31)===19){
+        const v=next.position.subarray(3*t,3*t+3).join(',')
+        const list=markers.get(v)??[]
+        list.push(t)
+        markers.set(v,list)
+      }
+      for(const k of new Set(mesh.index)){
+        if((mesh.colour[k*4+3]&31)!==19)continue
+        const v=[Math.round((mesh.position[k*3]-i*1200-600)*32),Math.round(mesh.position[k*3+1]*32),
+          Math.round((mesh.position[k*3+2]-j*1200-600)*32)].join(',')
+        assert(markers.get(v)?.some(t=>{
+          const code=next.colour[t*4+3]
+          if(!!(code&32)!==(mm<0))return false
+          if(tone!=null&&next.colour[t*4]*65536+next.colour[t*4+1]*256+next.colour[t*4+2]!==tone)return false
+          return axis==null||(code===147&&next.uv[2*t]===Math.round(60*Math.cos(axis*.0001))
+            &&next.uv[2*t+1]===Math.round(60*Math.sin(axis*.0001)))
+        }),'replacement finish '+id)
+        matches++
+      }
+      assert(matches>=3)
+      stats.replaced=(stats.replaced??0)+1
+      continue
+    }
     for(let t=first;t<first+count;t++){
       const j=4*t
       assert.equal(old.colour[j+3]&31,19)

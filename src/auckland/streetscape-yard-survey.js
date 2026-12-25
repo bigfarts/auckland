@@ -94,6 +94,22 @@ const surveys=new Map([
     // Pavers beside the full-width court, one unobstructed walking line.
     walk:[[6.19,-.14,.85],[6.19,-5.51,.936,[7,.69,.49,.11]]]
   }],
+  // Front gate on the perpendicular street. The long side along
+  // the avenue is fenced, with no access through its low windows.
+  [4100585,{
+    sheet:[12,11],stamp:1208922421,road:225879049,gate:[6.186,19.669],
+    crossing:[6.216,19.717,8.755,24.981,2.912,concrete],
+    drives:[[2.78,13.265,2.78,16.905,3.146,aggregate],
+      [8.88,13.96,8.88,16.905,2.956,aggregate],
+      [5.946,16.91,5.96,18.12,5.19,aggregate],
+      [6.446,18.126,6.45,19.726,4.177,aggregate]],
+    walk:[[7.17,15.98,.526],[6.731,19.49,.526],[7.89,22.074,.527]],turf:true,
+    walls:[[-.765,-9.89,-.583,13.39,'timber',1.547,0x998d75],
+      [-.583,13.39,-.551,16.76,'timber',1.263,0x998d75],
+      [-.551,16.76,2.773,19.667,'timber',1.184,0x998d75],
+      [9.636,19.674,13.513,19.605,'timber',1.228,0x998d75]],
+    garden:[[9.86,20.16,13.765,20.024,1.393,.778]]
+  }],
   [4101327,{
     sheet:[12,11],stamp:877119565,road:318180314,gate:[4.18,-4.67],
     crossing:[4.18,-4.62,4.49,-9.65,2.418,concrete],

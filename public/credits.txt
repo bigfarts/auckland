@@ -66,7 +66,7 @@ https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_AZ31_2024_1000_4936
 Stepped dwelling roofs. NZ Building Outlines from LINZ and the 2024 Auckland LiDAR surface models and classified point clouds cited above support the adjoining roof planes in src/auckland/architecture-stepped-data.js, src/auckland/architecture-upper-data.js, src/auckland/architecture-asymmetric-data.js and src/auckland/architecture-graded-data.js. The hillside checks also use the Auckland 2024 terrain models and Auckland Council urban aerial imagery. These derived measurements include building classes from © OpenStreetMap contributors and are available under ODbL 1.0. See scripts/auckland/roof-storey.md for tile names, the Selwyn Road comparison with KartaView sequence 3644289 credited below, and checks on roof heights. Room use and openings remain approximate.
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_4336.laz
 
-Heights and intersections of adjoining house roofs. NZ Building Outlines © LINZ, the 2024 Auckland surface and terrain models, both Auckland point clouds and Auckland Council 2024–25 urban aerial imagery, CC BY 4.0. Building classes © OpenStreetMap contributors. Derived measurements in src/auckland/architecture-connected-data.js and src/auckland/architecture-cell-data.js are available under ODbL 1.0. See scripts/auckland/roof-connected.md and scripts/auckland/roof-cell-max.md for the source tiles, sampling checks and limitations.
+Heights and intersections of adjoining house roofs. NZ Building Outlines © LINZ, the 2024 Auckland surface and terrain models, both Auckland point clouds and Auckland Council 2024–25 urban aerial imagery, CC BY 4.0. Building classes © OpenStreetMap contributors. Derived measurements in src/auckland/architecture-connected-data.js, src/auckland/architecture-cell-data.js and src/auckland/architecture-opposed-data.js are available under ODbL 1.0. See scripts/auckland/roof-connected.md, scripts/auckland/roof-cell-max.md and scripts/auckland/roof-opposed.md for the source tiles, sampling checks and limitations.
 
 Uninterrupted roofs at inferred chimney positions. The 2024 Auckland LiDAR surface and both point clouds cited above, the LINZ NZ Building Outlines and the Auckland Council 2024–25 urban aerial imagery at 60 cm inform local checks of inferred masonry stacks. These are estimates of roof continuity. The sources cannot exclude thin flues or antennae. See scripts/auckland/stack-survey.md for measurements and point cloud tiles.
 
@@ -214,6 +214,8 @@ The garage, entrance and planting at building 4100409 use frames 23–24 from se
 https://kartaview.org/details/3587601/24
 The projecting gable, upper windows, garage, hedge and side rail at building 4100188 use frames 35–37 from sequence 3587601, KartaView contributor 40982 and Grab, 6 October 2020, CC BY-SA 4.0. The roof and approach also use the 2024 BB32_0631 laser survey and Auckland Council aerial tile BB32_1000_0631, CC BY 4.0. The sheltered leaf, partly obscured openings and hedge extents are estimates.
 https://kartaview.org/details/3587601/36
+The brick and board walls, upper lights, curved shelter, roof dish and fence at building 4100585 use frames 17–22 of sequence 3587601, KartaView contributor 40982 and Grab, 6 October 2020. The adapted observations in scripts/auckland/street-cladding.json, veranda-surveys.json, the generated frontage records and streetscape-yard-survey.js are shared under CC BY-SA 4.0. Laser controls from the 2024 BB32_0632 survey and Auckland Council 2024–25 aerial tile BB32_1000_0632 are CC BY 4.0. The entrance, garage, screened glazing and fittings are estimates. No photographs are distributed.
+https://kartaview.org/details/3587601/20
 https://kartaview.org/details/3587601/55
 https://kartaview.org/details/3315569/207
 https://kartaview.org/details/3595337/15
@@ -405,6 +407,18 @@ https://creativecommons.org/licenses/by/3.0/pl/
 https://commons.wikimedia.org/wiki/File:St_Matthews,_Auckland_PA01.jpg
 https://commons.wikimedia.org/wiki/File:St_Matthews,_Auckland_PA02.jpg
 https://commons.wikimedia.org/wiki/File:St_Matthews,_Auckland_PA17.jpg
+
+ACHILLES HOUSE, COMMERCE STREET
+
+The six-storey former L.D. Nathan store uses Auckland Council and LINZ Auckland 2024 Part 1 LiDAR, the Auckland 2024 7.5 cm aerial survey and LINZ building outlines, with OpenStreetMap way 154089902 and mapped shops. Paora's December 2025 views on Wikimedia Commons (CC0) guide the street facades. Krukziener Properties describes the 2009 refurbishment. Historic checks include Heritage New Zealand, Henry Winkelmann's 1920 photographs (Auckland Libraries Heritage Collections 1-W1725 and 1-W1725A) and Brian Donovan's 2023 view. Shop signs combine observations from different dates. See scripts/auckland/achilles.md for controls and sources. No photographs are embedded.
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3504.laz
+https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/BA32_1000_3504.tiff
+https://www.heritage.org.nz/list-details/7819/7819
+https://donovanimages.co.nz/media/then-and-now/heritage-images/Achilles-House-1-W1725-1920/Achilles-House-1920-2023.html
+https://www.krukziener.co.nz/achilles-house/
+https://commons.wikimedia.org/wiki/File:Achilles_House,_Auckland_PA01.jpg
+https://commons.wikimedia.org/wiki/File:Achilles_House,_Auckland_PA02.jpg
+https://commons.wikimedia.org/wiki/File:Achilles_House,_Auckland_PA03.jpg
 
 STREET, LANDMARK AND TUNNEL LIGHTING
 
@@ -670,6 +684,12 @@ https://creativecommons.org/licenses/by/4.0/
 https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/copyright.txt
 The Auckland layer reprojects and smooths five 100 m built-up surface grids from 1975 through 2020 to estimate neighbourhood development periods. Individual building ages are unknown.
 The viewer combines those periods with surrounding roof pitches, chimney returns, wall heights and footprint proportions from the LINZ surveys. A second fit of the elevation data estimates gables and hips where trees obscure the eaves.
+
+Industrial silos and loading yards at Onehunga Wharf, Māngere and Albany Highway
+Wall rings and roof heights use Auckland 2024 Part 1 and Part 2 laser returns and the mapped NZ Building Outlines cited above. The transfer equipment and paving also use the Auckland Council 2024–25 urban aerial imagery via LINZ. Those surveys are licensed under CC BY 4.0. The site context includes OpenStreetMap contributors' work. The survey records in src/auckland/architecture-silo-data.js are offered under ODbL 1.0. See scripts/auckland/silo-site.md for references, limitations and methods.
+The Onehunga model also uses exterior observations from Ingolfson's public domain photograph and the Ngā Hau Māngere Bridge photo essay. No image files or branding from these references are included.
+https://commons.wikimedia.org/wiki/File:Holcim_Depot_Port_Of_Onehunga.jpg
+https://www.tripideas.nz/place/nga-hau-mangere-bridge
 
 Repeated ridges on industrial roofs and glasshouses
 The ridge spacing, orientation and slope follow the 2024 Auckland Part 1 and Part 2 surface models and LINZ orthophotography cited above. The model retains earlier roof planes wherever the new fit fails to improve both typical and larger height errors. Glasshouse use comes from OpenStreetMap building and land use records or is inferred from repeated spans on agricultural sites. Glazing, vents, mullions and gutters are estimates.
@@ -1035,6 +1055,13 @@ Kohimarama intertidal ledge
 The raised stone platform uses classified ground returns from the Auckland 2024 LiDAR survey (Part 1, Woolpert via OpenTopography and LINZ, CC BY 4.0). Residual heights are interpolated at one-third metre intervals over the existing one-metre terrain. Small-scale variations in LINZ aerial lightness inform the joint shading. The tide, surface texture and fine fissures are simulated.
 https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3619.laz
 https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/BA32_1000_3619.tiff
+
+Customs Street East, SO/ Auckland
+The western wing follows LINZ outline 3972874 and classified returns in the Auckland 2024 LiDAR survey, Part 1 (Woolpert via OpenTopography and LINZ, CC BY 4.0). Two fitted roof runs span a lower terrace beside the main 16-storey hotel. The visible row counts, glazing, terrace edges and materials are estimates. The site association uses OpenStreetMap contributors, way 154089905.
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3504.laz
+https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3604.laz
+https://so-hotels.com/en/auckland/
+https://heartofthecity.co.nz/hotels/so-auckland
 
 Auckland apartment towers
 Precast panel joints and window openings follow examples at 15, 21 and 23 Whitaker Place. The rounded glass bands at Pinnacle, pale concrete balcony fronts at St Martins and cladding at 96 Symonds Street use the following published exterior views as references. Plate dimensions and storey counts come from the city survey. Window positions, joint spacing, loggia depths and illuminated rooms are inferred.

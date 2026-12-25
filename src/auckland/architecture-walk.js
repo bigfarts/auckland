@@ -19,6 +19,7 @@ import {kioskPavement} from './architecture-karanga.js'
 import {reefer} from './architecture-port-service.js'
 import {yardClearance} from './architecture-orams.js'
 import {underPrinces} from './architecture-princes.js'
+import {siloSurvey} from './architecture-silo-plan.js'
 import {underCloud} from './architecture-cloud.js'
 import {ferryAccess} from './architecture-berths.js'
 import {kioskWall,kiosks} from './quay-plaza.js'
@@ -177,6 +178,10 @@ export function retailWalk(m,world){
   return plans.get(m)
 }
 export function insideArcade(m,x,z,r,world){
+  // Hopper columns and braces have their own collisions. The bin is
+  // above head height. The common loading house is solid at grade.
+  const bin=siloSurvey(m.r)
+  if(bin)return !bin.mate
   // Both canopies are included in the original survey. The measured
   // exterior walls are checked against the current level instead.
   if(m.id===ficklingID)return true

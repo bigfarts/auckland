@@ -7,6 +7,7 @@ import {estatePlans} from './architecture-estate-data.js'
 import {infieldPlans,infieldContext} from './architecture-infield-data.js'
 import {vicinityStamp} from './architecture-passage-stamp.js'
 import {openVictoria} from './architecture-victoria.js'
+import {venuePlans} from './architecture-venue-data.js'
 import {commonsPlans} from './architecture-commons-data.js'
 import {fieldPlans} from './architecture-field-data.js'
 import {streetPlans} from './architecture-street-openings.js'
@@ -45,15 +46,19 @@ export function openFields(i,j,objects){
   open(objects,fieldPlans[key])
   if(i===1&&j===-1)openVictoria(objects)
   openInfields(objects,key)
+  openMapped(objects,commonsPlans[key],true)
+  openMapped(objects,venuePlans[key],false)
+}
+
+function openMapped(objects,page,checkedAddresses){
   // Check each nearby address, plan and route before removing either
   // of two adjacent structures. Keep all address records for lookup.
-  const page=commonsPlans[key]
   if(page&&objects.d&&objects.r){
     const checked=page.filter(([id,,,,,,,,,context])=>{
       const r=objects.b.find(q=>q[0]===id)
       return r&&vicinityStamp(objects,[r],3)===context
     })
-    open(objects,checked,true)
+    open(objects,checked,checkedAddresses)
   }
 }
 

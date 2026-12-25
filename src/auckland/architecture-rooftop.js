@@ -5,6 +5,7 @@ import {rooftopSolar} from './architecture-solar.js'
 import {serviceRoof} from './architecture-plant.js'
 import {podium} from './architecture-podium.js'
 import {terrace,openDeck} from './architecture-terraces.js'
+import {wingCover} from './architecture-lower-wings.js'
 
 const zinc=[0x868885,0xa1a59f,0xb2b1a5,0x848c8e,0x9b9e98]
 const aluminium=[0xb9bdb7,0xb8b7b0,0xa1a49f,0x858e92,0xa8aaa5]
@@ -279,6 +280,7 @@ function coping(b,lines,y,p,sheet=null){
 }
 
 export function rooftop(b,m,lines,ring,holes,skin,layers,low,p,custom=false){
+  if(layers.length&&wingCover(m.r))custom=true
   // The new roof descends behind the original, level shop parapet.
   // Surveyed plant, solar, parking and tiers have already been reserved.
   if(skin.inset)return coping(b,lines,low+m.r[3]*.1,p,skin)

@@ -2,6 +2,7 @@
 // and AKV2 pages are independent requests and each validates its own data.
 import {placement} from './architecture-placement.js'
 import {cellPages} from './architecture-cell-data.js'
+import {opposedPages} from './architecture-opposed-data.js'
 import {connectedPages} from './architecture-connected-data.js'
 import {compoundPages} from './architecture-compound-data.js'
 import {primaryPages} from './architecture-primary-data.js'
@@ -17,14 +18,15 @@ export function primaryRoofs(i,j,source=primaryPages[i+'_'+j],extra=profilePages
   const compound=compoundPages[i+'_'+j]
   const connected=connectedPages[i+'_'+j]
   const maxima=cellPages[i+'_'+j]
-  if(!source&&!flare&&!compound&&!connected&&!maxima)return refined
+  const opposed=opposedPages[i+'_'+j]
+  if(!source&&!flare&&!compound&&!connected&&!maxima&&!opposed)return refined
   const records=refined||new Map()
   if(compound)for(const [id,q] of decodePitches(compound,true))if(!records.has(id))records.set(id,q)
   if(flare)for(const [id,q] of decodePitches(flare,true))records.set(id,q)
   for(const [id,stamp,packed,x,z,base,wall,peak,kind,n,shape,implicit,pitch] of source||[]){
     records.set(id,{id,stamp,packed,key:x*32768+z,base,wall,peak,kind,n,shape,implicit,pitch})
   }
-  for(const page of [connected,maxima])if(page)for(const [id,q] of decodePitches(page,true)){
+  for(const page of [connected,maxima,opposed])if(page)for(const [id,q] of decodePitches(page,true)){
     if(!records.has(id))records.set(id,{...q,connected:true})
   }
   return records

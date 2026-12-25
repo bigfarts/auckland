@@ -124,3 +124,47 @@ console.log('Registered low plants',groups.map(group=>group.length))
   assert.deepEqual(near,group(1))
   console.log('Plants beside a recessed garage',near.length)
 }
+
+// Two isolated crowns behind a clipped hedge and beside the garage.
+{
+  area(14823,13374,196)
+  const m=[...world.houses(14823,13374,41)].find(q=>q.id===4100188)
+  const [x,z,c,s]=bandSurvey(m.r).sections.base
+  function group(level){
+    const b=new District(world,14760,13320,120,level,1)
+    treesIn(b)
+    const site=new PlantingSite(b),observed=[]
+    for(const t of b.crowns){
+      if(t.form!=='camellia')continue
+      const a=t.x+b.ox,d=t.z+b.oz
+      const u=(a-x)*c+(d-z)*s,w=(a-x)*s-(d-z)*c
+      if(u<0||u>15.5||w< -1.8||w>2.8)continue
+      observed.push(t)
+      assert(Math.abs(site.elevation(a,d)-t.y)<.001&&!site.paved(a,d))
+      const near=u<6
+      const axes=new Float32Array(16)
+      treeAxes(axes,0,t,t.form)
+      for(const tier of [0,1,2]){
+        let top=0
+        for(const [g] of plant(t.form,tier,models)){
+          const p=g.attributes.position
+          for(let i=0;i<p.count;i++){
+            const A=p.getX(i),B=p.getY(i),D=p.getZ(i)
+            const dx=axes[0]*A+axes[4]*B+axes[8]*D,dz=axes[2]*A+axes[6]*B+axes[10]*D
+            const station=u+dx*c+dz*s,inward=w+dx*s-dz*c
+            top=Math.max(top,B*axes[5])
+            assert(!world.blocked(a+dx,d+dz,.01),'Tree reaches through wall')
+            if(near)assert(station<5.15&&inward<1.1,'Tree overlaps entry')
+            else assert(station>13.01&&inward<2.26,'Tree over shutter approach')
+          }
+        }
+        assert(Math.abs(top-(near?3.73:2.89))<.162)
+      }
+    }
+    assert.equal(observed.length,2)
+    return keys(observed)
+  }
+  const near=group(0)
+  assert.deepEqual(near,group(1))
+  console.log('Trees beside a covered entry',near.length)
+}

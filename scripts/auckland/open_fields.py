@@ -28,7 +28,7 @@ def xy(key, path, scale=.1):
     return np.asarray(path).reshape(-1, 2) * scale + np.asarray(key.split('_'), int) * 1200
 
 
-def context(key, page, p):
+def context(key, page, p, venues=False):
     # A route has to continue out both sides. A terminal driveway or
     # building approach is not evidence of a clear through route.
     paths = []
@@ -52,7 +52,7 @@ def context(key, page, p):
         area = sh.Polygon(xy(key, q[2]))
         if area.is_valid and area.contains(p.centroid):
             overlap = area.intersection(p).area / p.area
-            if overlap > .85:
+            if overlap > (.75 if venues else .85):
                 pads.append((overlap, signature([q[0], len(q[2]), *q[2]]), q[0]))
     if pads:
         return [0, *max(pads)[1:]]
@@ -79,17 +79,47 @@ def kerb(key, page, p):
         return [q[0], digest, 0], line.buffer(q[2]*.005)
 
 
-def candidates(folder, observations, clusters=False, commons=False):
+def adjacent_pages(p, margin):
+    x, z, u, v = p.bounds
+    for i in range(math.floor((x-margin)/1200), math.floor((u+margin)/1200)+1):
+        for j in range(math.floor((z-margin)/1200), math.floor((v+margin)/1200)+1):
+            yield f'{i}_{j}'
+
+
+def venue_aerial(p):
+    # A former pitch-side plan crosses a page seam. Read both pages
+    # instead of treating a clipped chip as a complete photograph.
+    digest = sha256()
+    i, j, k, l = p.bounds
+    for key in adjacent_pages(p, 0):
+        image = photo(key)
+        if image is None:
+            return
+        x, z = np.asarray(key.split('_'), int)*1200
+        a, b = max(1, math.floor((i-x)/.6)), max(1, math.floor((j-z)/.6))
+        c, d = min(2001, math.ceil((k-x)/.6)+2), min(2001, math.ceil((l-z)/.6)+2)
+        if a >= c or b >= d or image[b:d, a:c].max(axis=2).min() < 8:
+            return
+        digest.update(Path('Auckland-data/detail', key+'.js').read_bytes())
+    return digest.hexdigest()
+
+
+def candidates(folder, observations, clusters=False, commons=False, venues=False):
     active = defaultdict(list)
     for key, r, a, m in json.loads((folder / 'empty.json').read_bytes()):
         if observations is not None and r[0] not in observations:
             continue
-        if r[0] <= 0 or r[2] not in (1, 9) or r[6] or r[7] or r[9]:
+        if r[0] <= 0 or r[2] not in ((1, 3, 9) if venues else (1, 9)) or r[6] or r[7] or r[9]:
             continue
         if not m or m[2:4] != [1014, 2017] or m[4] > 2024 or m[-2] > 8 or m[-1] < 9690:
             continue
         if a[2] == a[3] and a[3] >= 15:
-            if not a[4] or commons and a[4] <= .04 * a[3]:
+            if venues:
+                # Reproduce the residual screen against the archive base.
+                # A low median can suggest a review, never establish removal.
+                if a[15] - r[3] * 10 < 50 and a[4] < .22 * a[3]:
+                    active[key].append((r, a[4]))
+            elif not a[4] or commons and a[4] <= .04 * a[3]:
                 active[key].append((r, a[4]))
     for key, rows in active.items():
         page = sheet(key)
@@ -98,8 +128,11 @@ def candidates(folder, observations, clusters=False, commons=False):
         addresses = sh.STRtree([sh.Point(origin + d[:2]) for d in page.get('d', [])])
         for r, raised in rows:
             q = buildings.get(r[0])
-            if not q or q[3:] not in ([30, 30, 0, 9, 1, 0], [32, 50, 0, 1, 1, 1]):
+            if not q:
                 continue
+            if q[3:] not in ([30, 30, 0, 9, 1, 0], [32, 50, 0, 1, 1, 1]):
+                if not venues or q[3:] != [32, 50, 0, 3, 1, 1]:
+                    continue
             if q[6] != r[2] or signature([q[2], len(q[1]), *q[1]]) != r[1]:
                 continue
             p = sh.Polygon(xy(key, r[8]))
@@ -107,16 +140,20 @@ def candidates(folder, observations, clusters=False, commons=False):
                 continue
             x, z = origin
             if not sh.box(x+3, z+3, x+1197, z+1197).covers(p):
-                continue
+                if not venues or not sh.box(x-3, z-3, x+1203, z+1203).covers(p):
+                    continue
+                if any(p.distance(sh.Point(xy(adj, d[:2], 1)[0])) <= 1.25
+                       for adj in adjacent_pages(p, 1.25) if adj != key for d in sheet(adj).get('d', [])):
+                    continue
             if not clusters and not commons and len(addresses.query(p, predicate='dwithin', distance=1.25)):
                 continue
-            if raised:
+            if raised and not venues:
                 edge = kerb(key, page, p)
                 if not edge:
                     continue
                 use = edge[0]
             else:
-                use = context(key, page, p)
+                use = context(key, page, p, venues)
             if use and (not clusters or use[2] in (3, 4)):
                 yield [key, *r[:3], *use[:2]], p, use[2]
 
@@ -198,8 +235,8 @@ def history(snapshot, sites):
     return data
 
 
-def measurements(key, p, rows, dem, dsm, reach=60, lane=None):
-    pad = reach + 7
+def measurements(key, p, rows, dem, dsm, reach=60, lane=None, venue=None):
+    pad = 8 if venue else reach + 7
     x0, z0, x1, z1 = p.bounds
     x, z = math.floor(x0)-pad, math.floor(z0)-pad
     w, h = math.ceil(x1)-x+pad, math.ceil(z1)-z+pad
@@ -223,11 +260,25 @@ def measurements(key, p, rows, dem, dsm, reach=60, lane=None):
     fit = core & ~hold
     if full.sum() < 15 or fit.sum() < 5 or hold.sum() < 2:
         return
-    if ground[full].min() < .2 or np.percentile(np.hypot(*np.gradient(ground))[outer], 99) > .35:
+    if ground[full].min() < .2 or np.percentile(np.hypot(*np.gradient(ground))[outer], 99) > (.55 if venue else .35):
         return
     if (top-ground)[full].min() < -.31:
         return
-    if lane is None:
+    extra = []
+    if venue:
+        # Cars, small plantings and field fixtures can interrupt an
+        # otherwise open surface. Reject higher or extensive clusters.
+        flat = above <= .35
+        tall = int((above[full] > 2.25).sum())
+        parked = venue == 'parking'
+        if (above[outer].max() > 5 or above[full].max() > 4.5 or
+                tall > min(2, math.ceil(full.sum() / 250)) or (above[core] > 2.25).sum() > 1 or
+                flat[full].mean() < (.65 if parked else .88) or
+                flat[core].mean() < (.63 if parked else .88) or
+                flat[hold].mean() < (.58 if parked else .80)):
+            return
+        extra = [int(flat[m].sum()) for m in (full, core, hold)] + [tall]
+    elif lane is None:
         if above[full].max() > .35 or above[outer].max() > .49:
             return
     else:
@@ -248,15 +299,32 @@ def measurements(key, p, rows, dem, dsm, reach=60, lane=None):
         distance = p.distance(q)
         if 1.25 < distance <= reach and 30 <= q.area <= 6000 and q.is_valid:
             candidates.append((distance, r[0], r[1], q))
-    nearby = mask(p.buffer(reach+3))
+    nearby = mask(p.buffer(reach+3)) if not venue else None
     for distance, neighbour, stamp, q in sorted(candidates):
-        check = mask(q.buffer(-.64)) & nearby
+        if venue:
+            line = sh.LineString(nearest_points(p, q)).buffer(2.1)
+            # Large parks can span a substantial part of a sheet. Read
+            # only the rectangle containing the witness and survey strip.
+            ix, iz, jx, jz = sh.total_bounds([line, q])
+            sx, sz = math.floor(ix), math.floor(iz)
+            box = rio.windows.Window(col+sx-x, row+sz-z, math.ceil(jx)-sx, math.ceil(jz)-sz)
+            a, b = (s.read(1, window=box, boundless=True, fill_value=-9999) for s in (dsm, dem))
+            vv, uu = np.ogrid[:a.shape[0], :a.shape[1]]
+            xx, zz = uu+sx+.5, vv+sz+.5
+            check = sh.contains_xy(q.buffer(-.64), xx, zz)
+            clear = (a > -30) & (b > -30) & np.isfinite(a) & np.isfinite(b)
+            if not clear[check | sh.contains_xy(line, xx, zz)].all():
+                continue
+            high = int(((a-b)[check] > 2.25).sum())
+        else:
+            check = mask(q.buffer(-.64)) & nearby
+            if not ok[check].all():
+                continue
+            high = int(((top-ground)[check] > 2.25).sum())
         count = int(check.sum())
-        high = int(((top-ground)[check] > 2.25).sum())
-        if count < 17 or not ok[check].all() or high < .90 * count:
+        if count < 17 or high < .90 * count:
             continue
-        line = sh.LineString(nearest_points(p, q)).buffer(2.1)
-        if not ok[mask(line)].all():
+        if not venue and not ok[mask(sh.LineString(nearest_points(p, q)).buffer(2.1))].all():
             continue
 
         def peak(a):
@@ -264,7 +332,7 @@ def measurements(key, p, rows, dem, dsm, reach=60, lane=None):
 
         inside = [int(full.sum()), int(fit.sum()), int(hold.sum()), high, peak(full)]
         controls = [peak(outer), neighbour, stamp, count, round(100*distance), peak(hold)]
-        return inside, controls
+        return inside, controls + extra
 
 
 def turf(p, rgb, x, z, left, top):
@@ -281,7 +349,7 @@ def turf(p, rgb, x, z, left, top):
         return [int(green.sum()), len(g), round(np.ptp(light)), round(light.std())]
 
 
-def mapped_uses(pbf, sites, reviewed):
+def mapped_uses(pbf, sites, reviewed, venues=False):
     """Cross-check the reviewed uses against the December OSM snapshot."""
     import osmium
     from pyproj import Transformer
@@ -306,9 +374,9 @@ def mapped_uses(pbf, sites, reviewed):
         lon, lat = zip(*(coords[n] for n in nodes))
         x, y = tr.transform(lon, lat)
         ring = np.column_stack((np.asarray(x)-1756000, 5919600-np.asarray(y))).round(2)
-        if route:
+        if route and (not venues or way == route):
             use = tags['highway']
-            assert route == way and use in ('service', 'cycleway', 'tertiary')
+            assert route == way and (use == 'footway' if venues else use in ('service', 'cycleway', 'tertiary'))
             margin = use == 'tertiary'
             clip = p if margin else p.buffer(-.5)
             measure = round(100 * sh.LineString(ring).intersection(clip).length)
@@ -317,9 +385,14 @@ def mapped_uses(pbf, sites, reviewed):
             q = sh.Polygon(ring)
             assert nodes[0] == nodes[-1] and q.is_valid and q.contains(p.centroid)
             use = tags.get('leisure') or tags.get('landuse') or tags.get('amenity')
-            assert use in {3: ('park', 'grass'), 4: ('pitch',), 7: ('parking',)}[area]
+            if venues:
+                assert use in ('park', 'pitch', 'parking')
+            if route:
+                assert venues and use in ('parking', 'park')
+            else:
+                assert use in {3: ('park', 'grass'), 4: ('pitch',), 7: ('parking',)}[area]
             measure = round(10000 * q.intersection(p).area / p.area)
-            assert measure >= 9600
+            assert measure >= (7500 if venues else 9600)
         uses[ident] = [way, version, date, use, measure]
     return uses
 
@@ -328,15 +401,20 @@ def audit(args):
     file = OBSERVATIONS.with_name('open-infields.json') if args.clusters else OBSERVATIONS
     if args.commons:
         file = OBSERVATIONS.with_name('open-commons.json')
+    if args.venues:
+        file = OBSERVATIONS.with_name('open-venues.json')
     reviewed = None if args.candidates else json.loads(file.read_bytes())
     labels = None if reviewed is None else {r[1]: r[15] for r in reviewed}
-    sites = list(candidates(args.atlas, labels, args.clusters, bool(args.commons)))
+    if args.venues and not reviewed:
+        raise ValueError('Venue replay requires identified map uses from the visual review.')
+    sites = list(candidates(args.atlas, labels, args.clusters, bool(args.commons), bool(args.venues)))
     if args.clusters:
         already = {r[1] for r in json.loads(OBSERVATIONS.read_bytes())}
         sites = [q for q in sites if q[0][1] not in already]
-    sites, pages = check_neighbours(args.atlas/'pages.jsonl', sites, args.clusters or bool(args.commons), bool(args.commons))
+    pbf = args.commons or args.venues
+    sites, pages = check_neighbours(args.atlas/'pages.jsonl', sites, args.clusters or bool(pbf), bool(pbf))
     sites = mapped_structures(args.ways, sites)
-    uses = mapped_uses(args.commons, sites, reviewed) if args.commons and reviewed else {}
+    uses = mapped_uses(pbf, sites, reviewed, bool(args.venues)) if pbf and reviewed else {}
     dates = history(args.snapshot, sites)
     grid = tiles(args.survey)
     result = []
@@ -349,23 +427,29 @@ def audit(args):
         lane = margin[1] if margin and margin[0][0] == row[4] else None
         with rio.open(args.survey/'dem'/tile) as dem, rio.open(args.survey/'dsm'/tile) as dsm:
             assert dem.transform == dsm.transform and dem.res == (1, 1) and dsm.crs.to_epsg() == 2193
-            reach = 130 if args.commons else 120 if args.clusters else 60
-            scan = measurements(key, p, pages[key], dem, dsm, reach, lane)
+            reach = 750 if args.venues else 130 if args.commons else 120 if args.clusters else 60
+            venue = uses[ident][3] if args.venues else None
+            scan = measurements(key, p, pages[key], dem, dsm, reach, lane, venue)
         if not scan or args.clusters and scan[1][0] > 75:
             continue
         if args.commons and lane is None and scan[1][0] > 100:
             continue
-        rgb = photo(key)
-        if rgb is None:
-            continue
-        x, z = np.asarray(key.split('_'), int)*1200
-        i, j, k, l = p.bounds
-        # Raw 60 cm urban aerial data, with one apron pixel at either end.
-        left, top = math.floor((i-x)/.6), math.floor((j-z)/.6)
-        patch = rgb[top:math.ceil((l-z)/.6)+2, left:math.ceil((k-x)/.6)+2]
-        if patch.max(axis=2).min() < 8:
-            continue
-        digest = sha256(Path('Auckland-data/detail', key+'.js').read_bytes()).hexdigest()
+        if args.venues:
+            digest = venue_aerial(p)
+            if not digest:
+                continue
+        else:
+            rgb = photo(key)
+            if rgb is None:
+                continue
+            x, z = np.asarray(key.split('_'), int) * 1200
+            i, j, k, l = p.bounds
+            # Raw 60 cm urban aerial data, with one apron pixel at either end.
+            left, top = math.floor((i-x)/.6), math.floor((j-z)/.6)
+            patch = rgb[top:math.ceil((l-z)/.6)+2, left:math.ceil((k-x)/.6)+2]
+            if patch.max(axis=2).min() < 8:
+                continue
+            digest = sha256(Path('Auckland-data/detail', key+'.js').read_bytes()).hexdigest()
         inside, controls = scan
         label = '' if labels is None else labels[ident]
         if args.clusters:
@@ -374,7 +458,11 @@ def audit(args):
             if not test:
                 continue
             controls += test
-        result.append([*row, *dates[ident], tile[:-5], digest, *inside, label, area, *controls, *uses.get(ident, [])])
+        if args.venues:
+            controls[6:6] = uses[ident]
+        elif args.commons:
+            controls += uses.get(ident, [])
+        result.append([*row, *dates[ident], tile[:-5], digest, *inside, label, area, *controls])
     if args.clusters:
         groups = defaultdict(list)
         for row in result:
@@ -396,4 +484,5 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--clusters', action='store_true')
     mode.add_argument('--commons', type=Path, metavar='NZ_OSM_PBF')
+    mode.add_argument('--venues', type=Path, metavar='NZ_OSM_PBF')
     audit(parser.parse_args())

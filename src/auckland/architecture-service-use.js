@@ -1,6 +1,7 @@
 // Use the same matched footprint on the main thread and in every worker.
 // Apply after the roof and access overlays so a reassigned station canopy,
 // detailed return or occupied second level always keeps its own renderer.
+import {applyStorage} from './coastal-storage-plan.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {serviceHeights} from './architecture-service-heights.js'
 
@@ -15,6 +16,7 @@ export function separateFront(m){
 }
 
 export function applyOutbuilding(r){
+  if(r[6]===1&&applyStorage(r))return
   // Puhi Huia Road. The old mapped outline sits under mature trees west
   // of the freestanding public block. 2024 orthophoto and LiDAR returns
   // resolve the four low modules and the separate open apron.

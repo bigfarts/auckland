@@ -103,3 +103,55 @@ export function patches(pieces,count){
   }
   return result
 }
+
+// Replacing a measured roof in a quantised skyline must leave the original
+// archive spans reproducible. Only mark the newly built pitch records.
+export const replacementPitches=new WeakSet()
+
+// A long edge and a series of short edges on the adjacent slope meet
+// exactly in projected metres. Independently rounding their ends to the
+// 1/32 m skyline grid opens cracks. Share the intermediate corner on both
+// sides, retaining the existing triangulation everywhere else.
+function between(a,b,points){
+  const dx=b[0]-a[0],dz=b[1]-a[1],len=dx*dx+dz*dz
+  if(len<eps*eps)return
+  const tol=eps*Math.sqrt(len)
+  let cuts
+  for(const q of points){
+    const x=q[0]-a[0],z=q[1]-a[1]
+    const t=x*dx+z*dz
+    if(t<=tol||t>=len-tol||Math.abs(x*dz-z*dx)>tol)continue
+    if(!cuts)cuts=[]
+    if(!cuts.some(p=>same(p,q)))cuts.push(q)
+  }
+  if(cuts?.length>1)cuts.sort((p,q)=>(p[0]-q[0])*dx+(p[1]-q[1])*dz)
+  return cuts
+}
+
+function split(out,f,a,b,c,ab,bc,ca){
+  if(ab){
+    let p=a
+    for(const q of ab){
+      split(out,f,c,p,q,p===a?ca:null,null,null)
+      p=q
+    }
+    split(out,f,p,b,c,null,bc,null)
+  }else if(bc)split(out,f,b,c,a,bc,ca,null)
+  else if(ca)split(out,f,c,a,b,ca,null,null)
+  else out.push({p:[a,b,c],f})
+}
+
+export function joinPatches(panels){
+  if(panels.length<2)return panels
+  const points=[],out=[]
+  for(const {p} of panels)points.push(...p)
+  for(const panel of panels){
+    const {p,f}=panel,n=p.length
+    const cuts=p.map((a,i)=>between(a,p[(i+1)%n],points))
+    if(cuts.some(Boolean)){
+      for(let i=2;i<n;i++)split(out,f,p[0],p[i-1],p[i],
+        i===2?cuts[0]:null,cuts[i-1],i===n-1?cuts[i]:null)
+    }else out.push(panel)
+  }
+  return out
+}

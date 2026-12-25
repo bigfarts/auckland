@@ -1,3 +1,4 @@
+import {grandstand} from './architecture-grandstand.js'
 import {previousCentre} from './architecture-placement.js'
 import {pick,withSeed} from '../mesh.js'
 import {bridgeClearances} from './archive.js'
@@ -8,6 +9,7 @@ import {retractableShell} from './architecture-retractable.js'
 import {graftonGlass} from './architecture-grafton-plan.js'
 import {pembridgeHouse} from './architecture-pembridge.js'
 import {waikohanga} from './architecture-waikohanga.js'
+import {achillesHouse} from './architecture-achilles.js'
 import {stMatthew} from './architecture-matthew.js'
 import {atkinCorner} from './architecture-atkin.js'
 import {hallParking} from './university-hall-forecourt.js'
@@ -84,11 +86,13 @@ function building(b,m){
   const [id,path,h,,,col,kind]=r
   if(graftonGlass(id))return
   if(stMatthew(b,r))return
+  if(achillesHouse(b,m))return
   if(pembridgeHouse(b,id)||waikohanga(b,id)||atkinCorner(b,id))return
   const outline=corners(path,s)
   if(outline.length<3)return
   const lines=edges(outline)
   if(!lines.length)return
+  if(kind===11&&grandstand(b,m))return
   if(kind===11&&airlinkShell(b,r,outline,lines))return
   if(kind>2&&kind!==9&&identityShell(b,m,outline,lines))return
   if(civic(b,m,outline,lines,h*.1))return

@@ -215,6 +215,55 @@ function aerial(b,u,w,h,lower,roof){
   }
 }
 
+// Curved sheets project over the garden side. An offset wall changes
+// the inner rail while the gutter remains straight across all the bays.
+function sunCanopy(b,[l,r,back,front,high,low,rise,count]){
+  const steps=[8,4,2][b.level],pitch=(r-l)/count
+  const frame=0xd1d2cc
+  for(let k=0;k<steps;k++){
+    const profile=i=>{
+      const t=i/steps
+      return [high+(low-high)*t+4*rise*t*(1-t),-back+(back-front)*t]
+    }
+    const [a,y]=profile(k),[d,z]=profile(k+1)
+    b.face('balustrade',0x74838b,[l,d,z],[r,d,z],[r,a,y],[l,a,y])
+    if(b.level===2)continue
+    for(let j=0;j<=count;j++){
+      const x=l+pitch*j
+      b.line(x,a-.009,y,x,d-.009,z,.051,.045,frame,'metal')
+    }
+  }
+  b.box((l+r)*.5,low,-front,r-l+.047,.063,.065,frame,'metal')
+  if(!b.level)b.box((l+r)*.5,high-.02,-back,r-l+.016,.112,.068,frame,'metal')
+}
+
+// Roof dish. The mounting shoe sits on the actual hip. The tilt and
+// concealed feed arm are estimates, independent of the measured centre.
+function reflector(b,[u,w,h,radius,yaw],roof){
+  const n=b.level?12:20,rings=b.level?1:3
+  const h0=roof(u,w)
+  b.at(u,h,-w,yaw,()=>{
+    const point=(t,k)=>{
+      const a=k*2*Math.PI/n,x=radius*t*Math.cos(a),y=radius*t*Math.sin(a)
+      const z=.189*radius*t*t
+      return [x,.974*y+.226*z,-.226*y+.974*z]
+    }
+    for(let i=0;i<rings;i++)for(let k=0;k<n;k++){
+      const a=point(i/rings,k),d=point(i/rings,k+1)
+      const u=point((i+1)/rings,k),v=point((i+1)/rings,k+1)
+      b.face('paint',0x777976,a,u,v,i?d:null)
+      b.face('paint',0x504f50,a,i?d:v,i?v:u,i?u:null)
+      if(!b.level)b.pipe(u,v,.007,0x434544,'metal',.007,5,false)
+    }
+    b.pipe([0,h0-h-.096,-.101],[0,.01,-.101],.027,0x696b68,'metal')
+    b.pipe([0,-.013,-.114],[0,-.013,.002],.061,0x4e5253,'metal')
+    if(!b.level){
+      b.pipe([0,-radius*.86,-.096],[0,-radius*.87,radius*.98],.012,0x979997,'metal')
+      b.pipe([0,-radius*.87,radius*.98],[0,-radius*.61,radius*.92],.026,0x6b6a65)
+    }
+  })
+}
+
 // The roof callback clips the two slopes at the ridge. Carry the cut
 // across that seam, creating the recessed sash only once. Offsets are
 // still relative to the start of the complete measured gable.
@@ -222,18 +271,18 @@ export function gableJoin(b,p,section,roof,base,elevation){
   roof.join(b,p.body,(U,V,L,R,w,rim,index,t)=>{
     const y=U[1]-base,v=V[1]-base,a=L[1]-base,c=R[1]-base
     const bottom=Math.min(y,v)
-    const row=section.dormers.find(q=>q[0]===index)
+    const rows=section.dormers.filter(q=>q[0]===index)
     // A low garage can have a different finish from the upper room.
     // Carry the registered board and its course through every roof cut.
-    const board=row?.[7]
+    const board=rows[0]?.[7]??(rows[0]?.[8]&&section.dormers.find(q=>q[7])?.[7])
     const face=board?{...p,material:'siding',brick:false,body:board[0],
       wallCourse:board[1]*.001,aluminium:!section.timber}:p
     const top=u=>a+(c-a)*u/w,cut=[]
     const yaw=Math.atan2(U[2]-V[2],V[0]-U[0])
     b.at(U[0],base,U[2],yaw,()=>{
-      if(row){
-        const [,l,r,low,h,x,rail]=row
+      for(const [,l,r,low,h,x,rail,,,half] of rows){
         const q={l:l-t,r:r-t,a:low,c:h,d:h,bar:x-t,rail,overRoof:true}
+        if(half)q.postHalf=half
         if(q.l<w&&q.r>0)cut.push(q)
         if(q.bar>=0&&q.bar<w)bandLight(b,face,q)
       }
@@ -243,6 +292,10 @@ export function gableJoin(b,p,section,roof,base,elevation){
   const {stack,mast,base:[x,z,c,s]}=section
   for(const row of section.rakes??[])rake(b,p,section,base,row)
   const height=(a,v)=>roof(x+c*a+s*v,z+s*a-c*v)-base
+  if(section.shade||section.reflector)b.at(x,base,z,Math.atan2(-s,c),()=>{
+    if(section.shade)sunCanopy(b,section.shade)
+    if(section.reflector&&b.level<2)reflector(b,section.reflector,height)
+  })
   if(stack){
     const [u,w,breadth,d,h,tint]=stack
     const low=Math.min(...[-.5,.5].flatMap(i=>[-.5,.5].map(j=>height(u+i*breadth,w+j*d))))-.105

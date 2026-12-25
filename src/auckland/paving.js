@@ -57,6 +57,7 @@ import {ngaohoAisle} from './streetscape-lanes.js'
 import {berms} from './streetscape-berms.js'
 import {oxideFinish,terraceDetails} from './streetscape-terrace.js'
 import {parkingBeds,parkingOutline} from './vegetation-parking-beds.js'
+import {siloYards} from './architecture-silo-yards.js'
 import {parkingSurface,bayDividers} from './parking-surface.js'
 import {druryMarkings} from './station-drury-markings.js'
 import {terracePaint} from './terrain-parking-paint.js'
@@ -176,7 +177,7 @@ export function roadLayers(b,pad=2){
     const {x,z}=tile
     const types=hardstandTypes(tile)
     const {areas:parking,aisles,sites,cuts}=parkingSurface(tile)
-    for(const [,finish,p,holes] of sites){
+    for(const [,finish,p,holes] of siloYards(tile,sites)){
       if(close(p,.1,x,z,radius+pad))areas.push({x,z,p,k:7,finish,holes,parking:1})
     }
     for(let index=0;index<tile.a.length;index++){

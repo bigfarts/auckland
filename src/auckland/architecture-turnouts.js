@@ -59,6 +59,24 @@ export function yardTurnout(world,id,pad,mark,record=turns.get(id)){
   return paths
 }
 
+// The ordinary frontage planner stops well short of the road at some
+// rear lots. A continuous measured hardstand can traverse that setback
+// without inventing another garden gate at the garage.
+export function garageToStreet(world,m,f,record){
+  const road=f?.near?.road,g=f?.garage
+  if(!record||!road||!g||m.r[6]!==9||f.period!=='shed'||f.door||f.service||f.wing||f.shutters||f.approach||
+     f.court||!usableRoad(road)||road.flags&80||road.speed>60)return
+  const [key,way,stamp,length,side,width,light]=record
+  if(road.id!==way||laneStamp(road.r)!==stamp||yardStamp(m,f)!==key)return
+  const {x:ax,z:az,nx,nz}=g,e=f.front
+  if(!e||e.nx!==nx||e.nz!==nz||Math.hypot(ax-e.cx-nz*g.t,az-e.cz+nx*g.t)>.02)return
+  const bx=ax+.01*(nx*length-nz*side),bz=az+.01*(nz*length+nx*side)
+  const p={ax,az,bx,bz,half:width*.01,drive:true,fullPaving:true,driveTone:1,
+    padInk:Math.max(0,Math.round((187-light)*.3)),slot:true,joined:false,courtHouse:m.id}
+  if(!crossing(world,p)||world.roadAt(p.bx,p.bz,.3,usableRoad)?.road.id!==way||!clear(world,m.id,p))return
+  return [p]
+}
+
 // Rear garages can have no public frontage at all. Require the same
 // registered opening and full-width contact with its actual private lane.
 export function garageToLane(world,m,f,record){
