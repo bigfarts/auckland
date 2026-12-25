@@ -58,6 +58,12 @@ async function loadView(view,survey,meshers){
   progress(34,'Preparing the streets…')
   view.startAtmosphere(opts)
   const start=await connect(view,catalogue,quality,archive,progress,opts,meshers)
+  if(view.compiling){
+    mark('geometry')
+    await view.compiling
+    if(!view.gpu.stats.active)return
+    mark('pipelines')
+  }
   const control=controls(view,quality,start)
   mark('first')
   if(opts.has('debug')){

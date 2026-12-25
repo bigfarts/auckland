@@ -273,38 +273,68 @@ export function buffers(gl,device,flush,fail) {
     let plan=info.plans.get(key)
     if(!plan) {
       const fields=columns.map((a,i)=>field(pointers[i],a.location,a.type))
-      const buffers=[], streams=[]
-      let format=''
-      for(const g of grouping(fields,limits.maxVertexBuffers||8,maxStride)) {
-        const stride=g.direct?g.stride:g.width, arrayStride=g.rate<0?0:stride
-        if(stride>maxStride)throw Error('vertex stride '+stride+' beyond GPU limit')
-        const attributes=[], stepMode=g.rate>0?'instance':'vertex'
-        format+=stepMode[0]+arrayStride
-        let at=0
-        for(const f of g.fields) {
-          const offset=g.direct?f.offset:at
-          attributes.push({format:f.format,shaderLocation:f.location,offset})
-          format+=':'+f.location+','+f.format+','+offset
-          at+=align(f.width)
-        }
-        buffers.push({arrayStride,stepMode,attributes})
-        if(g.direct)streams.push({slot:g.src.slot})
-        else {
-          const refs=[]
-          for(const f of g.fields) {
-            const slot=f.src.slot
-            if(!refs.includes(slot))refs.push(slot)
-            f.source=refs.indexOf(slot)
-            f.src=null
-          }
-          const code=g.fields.map(f=>[f.source,f.offset,f.stride,f.size,f.Input.name,f.format,f.scale,f.divisor].join(',')).join(';')
-          streams.push({refs,code,fields:g.fields,stride})
-        }
-      }
-      plan={buffers,key:format,streams}
+      plan=describeFields(fields)
       info.plans.set(key,plan)
     }
     return plan
+  }
+  function describeFields(fields) {
+    const buffers=[], streams=[]
+    let format=''
+    for(const g of grouping(fields,limits.maxVertexBuffers||8,maxStride)) {
+      const stride=g.direct?g.stride:g.width, arrayStride=g.rate<0?0:stride
+      if(stride>maxStride)throw Error('vertex stride '+stride+' beyond GPU limit')
+      const attributes=[], stepMode=g.rate>0?'instance':'vertex'
+      format+=stepMode[0]+arrayStride
+      let at=0
+      for(const f of g.fields) {
+        const offset=g.direct?f.offset:at
+        attributes.push({format:f.format,shaderLocation:f.location,offset})
+        format+=':'+f.location+','+f.format+','+offset
+        at+=align(f.width)
+      }
+      buffers.push({arrayStride,stepMode,attributes})
+      if(g.direct)streams.push({slot:g.src.slot})
+      else {
+        const refs=[]
+        for(const f of g.fields) {
+          const slot=f.src.slot
+          if(!refs.includes(slot))refs.push(slot)
+          f.source=refs.indexOf(slot)
+          f.src=null
+        }
+        const code=g.fields.map(f=>[f.source,f.offset,f.stride,f.size,f.Input.name,f.format,f.scale,f.divisor].join(',')).join(';')
+        streams.push({refs,code,fields:g.fields,stride})
+      }
+    }
+    return {buffers,key:format,streams}
+  }
+
+  // Predict only ordinary non-interleaved meshes. Use the same packing
+  // rules as real draws, without allocating or uploading any GPU buffers.
+  function preview(mesh,attributes) {
+    const fields=[]
+    for(const a of attributes){
+      const src=mesh.geometry.attributes[a.name]??mesh[a.name]
+      if(!src?.isBufferAttribute||src.isInterleavedBufferAttribute||src.meshPerAttribute>1)return
+      const {array,itemSize,normalized}=src
+      const type=src.isFloat16BufferAttribute?HALF:
+        array instanceof Float32Array?F32:array instanceof Int8Array?5120:
+        array instanceof Uint8Array?U8:array instanceof Int16Array?5122:array instanceof Uint16Array?U16:0
+      if(!type||a.type.startsWith('i')||a.type.startsWith('u'))return
+      const n=a.count||1,unit=array.BYTES_PER_ELEMENT
+      if(itemSize%n)return
+      const size=itemSize/n
+      if(size<1||size>4)return
+      const source={usage:src.usage,slot:fields.length}
+      for(let k=0;k<n;k++){
+        const p={src:source,size,normalized,type,integer:false,
+          stride:itemSize*unit,offset:k*size*unit,divisor:src.isInstancedBufferAttribute?1:0}
+        fields.push(field(p,a.location+k,a.type))
+      }
+    }
+    if(fields.length>(limits.maxVertexAttributes||16))return
+    return describeFields(fields).buffers
   }
   function describe(program,attributes,type) {
     const {buffers,key,streams}=recipe(plan(program,attributes)), slots=[]
@@ -459,5 +489,5 @@ export function buffers(gl,device,flush,fail) {
     records.clear();arrays.clear();aliases.clear();globals.length=0
     current=standard;standard.cache.clear();standard.ptr.length=0;standard.element=null
   }
-  return {hooks,layout,bind,submitted,dispose}
+  return {hooks,preview,layout,bind,submitted,dispose}
 }

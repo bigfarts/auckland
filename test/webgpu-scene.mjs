@@ -63,6 +63,9 @@ function encoder(){
   }
 }
 const device={
+  async createRenderPipelineAsync(desc){
+    return this.createRenderPipeline(desc)
+  },
   lost:new Promise(()=>{}),addEventListener(){},destroy(){},
   features:new Set(['float32-filterable','float32-blendable']),
   limits:{maxVertexAttributes:16,maxTextureDimension2D:8192,maxBufferSize:1<<28},
@@ -109,11 +112,20 @@ district.box(0,0,-6,1,1,1,0xffae31,'fluoro')
 const mat={fluoro:new T.MeshBasicMaterial({color:new T.Color(4.7,4.37,3.8)})}
 const feature=meshFrom(district.finish().parts[0],mat)
 view.scene.add(feature)
+const finish=new T.MeshLambertMaterial({vertexColors:true})
+finish.customProgramCacheKey=()=> 'Auckland daylight'
+view.scene.add(new T.Mesh(feature.geometry,finish))
+view.prime({})
+await view.compiling
+assert.equal(api.stats.warm.started,1)
+assert.equal(api.stats.warm.failed,0)
 view.draw(0,1/60)
 view.draw(1,1/60)
 assert.deepEqual(contexts,['webgpu'])
 console.log({quality,output,contexts,passes,records,computes,dispatches,submits,uploads,clears,stats:api.stats})
 assert.ok(api.stats.frames>=2)
+assert.equal(api.stats.warm.used,1)
+finish.dispose()
 assert.deepEqual(api.stats.errors,[])
 assert.deepEqual(api.stats.unknown,[])
 assert.equal(api.stats.missed,0)

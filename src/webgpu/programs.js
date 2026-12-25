@@ -1,4 +1,32 @@
 import {createLibrary} from '../wgsl/index.js'
+import {NormalBlending,CustomBlending,AddEquation,ZeroFactor,OneFactor,SrcAlphaFactor,
+  OneMinusSrcAlphaFactor,LessEqualDepth} from '../../vendor/three/three.core.js'
+
+// Predict the standard district target without changing the live pass.
+// Only a byte-for-byte matching descriptor can use a prepared pipeline.
+function streetState(p,m,buffers,format){
+  if(m.depthFunc!==LessEqualDepth||!m.colorWrite||!m.depthTest||m.wireframe)return
+  const colour={format,writeMask:15}
+  if(m.transparent){
+    const ordinary=m.blending===NormalBlending
+    if(!ordinary&&(m.blending!==CustomBlending||m.blendEquation!==AddEquation||
+       m.blendEquationAlpha!=null&&m.blendEquationAlpha!==AddEquation||m.blendSrc!==SrcAlphaFactor||m.blendDst!==OneMinusSrcAlphaFactor||
+       m.blendSrcAlpha!==ZeroFactor||m.blendDstAlpha!==OneFactor))return
+    colour.blend={
+      color:{srcFactor:m.premultipliedAlpha?'one':'src-alpha',dstFactor:'one-minus-src-alpha',operation:'add'},
+      alpha:{srcFactor:ordinary?'one':'zero',dstFactor:ordinary?'one-minus-src-alpha':'one',operation:'add'}
+    }
+  }
+  const depthStencil={format:'depth24plus',depthCompare:'less-equal',depthWriteEnabled:m.depthWrite}
+  if(m.polygonOffset){
+    depthStencil.depthBias=Math.round(m.polygonOffsetUnits)
+    depthStencil.depthBiasSlopeScale=m.polygonOffsetFactor
+  }
+  return {
+    primitive:{topology:'triangle-list',frontFace:p.flip?'ccw':'cw',cullMode:p.both?'none':'back'},
+    vertex:{buffers},fragment:{targets:[colour]},depthStencil
+  }
+}
 
 const round=n=>(n+255)&-256
 const unit=type=>type==='float'||type==='bool'||type==='int'||type==='uint'?1:Number(type.at(-1))
@@ -45,6 +73,9 @@ export function programs(gl,device,textures,fail,stats,record){
   const library=createLibrary()
   const {VERTEX,FRAGMENT}=GPUShaderStage
   const programs=new WeakMap()
+  const families=new WeakMap()
+  const provisional=new Map(),anticipated=[]
+  let stopped=false,cancel
   const modules=new WeakMap(),bindLayouts=new Map()
   const limit=4*1024*1024,staging=new Uint8Array(limit)
   const uniforms=device.createBuffer({label:'Auckland draw uniforms',size:limit,
@@ -60,16 +91,20 @@ export function programs(gl,device,textures,fail,stats,record){
     }
     return item
   }
-  const module=(stage,key)=>{
-    let cached=modules.get(stage)
+  const module=(stage,key,early)=>{
+    let cached=modules.get(stage)??provisional.get(stage)
     if(!cached){
       cached=device.createShaderModule({label:key,code:stage.code})
-      modules.set(stage,cached)
-      cached.getCompilationInfo().then(info=>{
+      if(early)provisional.set(stage,cached)
+      // Async pipeline creation reports compilation failure through its
+      // promise. A speculative descriptor cannot interrupt the walk.
+      if(!early)cached.getCompilationInfo().then(info=>{
+        if(stopped)return
         for(const {type,lineNum,message} of info.messages)if(type==='error')fail(key+' line '+lineNum+' '+message)
-      })
+      },error=>{if(!stopped)fail(error)})
       stats.modules++
     }
+    if(!early)modules.set(stage,cached)
     return cached
   }
   function prepare(p){
@@ -99,7 +134,17 @@ export function programs(gl,device,textures,fail,stats,record){
     }
     const layouts=groups.map(memoLayout)
     p.uniforms=device.createBindGroup({layout:layouts[0],entries})
-    p.layout=device.createPipelineLayout({bindGroupLayouts:layouts})
+    // Only immutable pipeline objects can cross Three program handles.
+    // Offsets, sampled textures, uniforms and vertex bindings stay local.
+    let byFragment=families.get(vert)
+    if(!byFragment)families.set(vert,byFragment=new WeakMap())
+    let family=byFragment.get(frag)
+    if(!family){
+      const layout=device.createPipelineLayout({bindGroupLayouts:layouts})
+      byFragment.set(frag,family={layout,compiled:new Map(),users:0})
+    }
+    family.users++
+    p.family=family
     p.textureLayout=layouts[1]
     p.attributes=vert.attributes
     p.offsets=new Uint32Array(p.blocks.length)
@@ -144,7 +189,8 @@ export function programs(gl,device,textures,fail,stats,record){
   hooks.createWGSLProgram=parameters=>{
     const {key,pair}=library.select(parameters)
     const handle={stages:pair}
-    const p={key,handle,pair,locations:new Map(),pipelines:new Map()}
+    const p={key,handle,pair,locations:new Map(),pipelines:new Map(),
+      both:parameters.doubleSided,flip:parameters.flipSided}
     if(record&&!record.has(key)){
       const [v,f]=pair||[]
       record.set(key,{vert:v?.code,frag:f?.code,known:!!pair})
@@ -169,6 +215,8 @@ export function programs(gl,device,textures,fail,stats,record){
   hooks.getUniformLocation=(handle,name)=>programs.get(handle).locations.get(name)??null
   hooks.deleteProgram=handle=>{
     if(active?.handle===handle)active=null
+    const family=programs.get(handle)?.family
+    if(family&&!--family.users)family.compiled.clear()
     programs.delete(handle)
   }
   for(const type of ['1f','2f','3f','4f','1i','2i','3i','4i','1ui','2ui','3ui','4ui',
@@ -188,20 +236,107 @@ export function programs(gl,device,textures,fail,stats,record){
     }
     return active
   }
-  function pipeline(p,descriptor,key){
-    let hit=p.pipelines.get(key)
-    if(!hit){
-      const [v,f]=p.pair
-      const program={
-        ...descriptor,label:'Auckland '+p.key,layout:p.layout,
-        vertex:{...descriptor.vertex,module:module(v,p.key+' / vertex'),entryPoint:v.entry},
-        fragment:{...descriptor.fragment,module:module(f,p.key+' / fragment'),entryPoint:f.entry}
-      }
-      hit=device.createRenderPipeline(program)
-      p.pipelines.set(key,hit)
-      stats.pipelines++
+  function spec(p,descriptor,early){
+    const [v,f]=p.pair
+    return {
+      ...descriptor,label:'Auckland '+p.key,layout:p.family.layout,
+      vertex:{...descriptor.vertex,module:module(v,p.key+' / vertex',early),entryPoint:v.entry},
+      fragment:{...descriptor.fragment,module:module(f,p.key+' / fragment',early),entryPoint:f.entry}
     }
-    return hit
+  }
+  function pipeline(p,descriptor,key){
+    // This is only reached on the first use of a local draw signature.
+    // The device pipeline ignores non-strip index width and material identity.
+    const table=p.family.compiled
+    const signature=JSON.stringify(descriptor)
+    let entry=table.get(signature)
+    if(!entry?.pipeline){
+      entry={pipeline:device.createRenderPipeline(spec(p,descriptor))}
+      table.set(signature,entry)
+      stats.pipelines++
+    }else if(entry.prepared){
+      for(const stage of p.pair)if(provisional.has(stage))modules.set(stage,provisional.get(stage))
+      stats.warm.used++
+      entry.prepared=false
+    }
+    p.pipelines.set(key,entry.pipeline)
+    return entry.pipeline
+  }
+  // Keep predictions only through the first frame. A time-out, disposal,
+  // or synchronous draw can retire a request before the driver resolves.
+  function release(){
+    cancel?.()
+    for(const {table,signature,entry} of anticipated){
+      if(entry.prepared&&table.get(signature)===entry)table.delete(signature)
+    }
+    anticipated.length=0
+    provisional.clear()
+  }
+  // Three has picked the shader pairs by this point. Compile the
+  // sun-shadowed materials on the actual loaded meshes while workers
+  // are generating the remaining blocks. No changes to scene or GL state.
+  async function prewarm(scene,renderer,preview,format){
+    if(!device.createRenderPipelineAsync||stopped||stats.frames||stats.warm)return
+    const start=performance.now()
+    const counts=stats.warm={started:0,used:0,failed:0,ms:0}
+    // Limit provisional driver allocations in unusually complex districts.
+    const jobs=[],seen=new Set(),budget=64
+    let open=true,timer
+    const timeout=new Promise(resolve=>{
+      cancel=()=>{open=false;resolve()}
+      timer=setTimeout(()=>{counts.timeout=true;cancel()},12000)
+    })
+    async function submit(p,descriptor){
+      const table=p.family.compiled
+      const signature=JSON.stringify(descriptor)
+      if(table.has(signature))return
+      const entry={prepared:true}
+      table.set(signature,entry)
+      anticipated.push({entry,signature,table})
+      counts.started++
+      try{
+        const pipeline=await device.createRenderPipelineAsync(spec(p,descriptor,true))
+        if(open&&table.get(signature)===entry){
+          entry.pipeline=pipeline
+          stats.pipelines++
+        }
+      }catch{
+        if(open)counts.failed++
+        if(table.get(signature)===entry)table.delete(signature)
+      }
+    }
+    try{
+      scene.traverse(mesh=>{
+        const m=mesh.material
+        if(!mesh.isMesh||!m?.visible||seen.has(m)||counts.started>=budget)return
+        const props=renderer.properties.get(m)
+        if(!props.programs)return
+        seen.add(m)
+        for(const {program} of props.programs.values()){
+          if(counts.started>=budget)break
+          const p=programs.get(program)
+          if(!p?.pair?.[1].block?.fields.some(f=>f.name==='solarDisc'))continue
+          try{
+            const buffers=preview(mesh,p.attributes)
+            const descriptor=buffers&&streetState(p,m,buffers,format)
+            if(descriptor)jobs.push(submit(p,descriptor))
+          }catch{counts.failed++}
+        }
+      })
+      await Promise.race([Promise.all(jobs),timeout])
+    }catch{
+      counts.failed++
+    }finally{
+      open=false
+      cancel=null
+      clearTimeout(timer)
+      counts.ms=Math.round(performance.now()-start)
+    }
+  }
+  function dispose(){
+    stopped=true
+    release()
+    uniforms.destroy()
   }
   function reads(p){
     // Consecutive pieces of one material normally share every texture.
@@ -250,5 +385,5 @@ export function programs(gl,device,textures,fail,stats,record){
     cursor=0
     stamp++
   }
-  return {ready,hooks,reads,pipeline,bind,upload,full:()=>cursor+4096>limit,dispose:()=>uniforms.destroy()}
+  return {ready,hooks,reads,pipeline,prewarm,release,bind,upload,full:()=>cursor+4096>limit,dispose}
 }

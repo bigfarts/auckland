@@ -153,27 +153,35 @@ function configure(gl,device,canvas,hdr,flags){
     stats.active=false
     stop()
     encoder=null
+    shaders.dispose()
     mesh.dispose()
     maps.dispose()
     targets.dispose()
-    shaders.dispose()
     device.destroy()
   }
   device.addEventListener('uncapturederror',e=>{
     e.preventDefault()
     fail(e.error)
   })
-  device.lost.then(e=>{if(stats.active)fail('Adapter lost '+e.message)})
+  device.lost.then(e=>{
+    if(!stats.active)return
+    fail('Adapter lost '+e.message)
+    disable()
+  })
   function present(){
     if(!stats.active)return
     try{
       stop()
       targets.present(recording())
       submit()
+      if(!stats.frames)shaders.release()
       stats.frames++
     }catch(err){fail(err)}
   }
   const api={context:gl,stats,record,present,disable,get hdr(){return targets.hdr},setHDR:targets.setHDR,limits:device.limits}
+  if(flags.get('prewarm')!=='0'){
+    api.prewarm=(scene,hdr)=>shaders.prewarm(scene,api.renderer,mesh.preview,hdr?'rgba16float':'rgba8unorm')
+  }
   const attachments={get:key=>key?maps.get(key):targets.screen()}
   api.read=(target,x,y,w,h,data,layer=0,mip=0)=>{
     const handle=target?api.renderer.properties.get(target.texture).__webglTexture:null

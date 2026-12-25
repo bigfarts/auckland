@@ -411,9 +411,8 @@ export function rendererFor(canvas,quality,gpu){
   let pendingPrograms
   function prime(materials){
     if(pendingPrograms){
-      // Three queries uniforms lazily on first use. Doing so mid-frame
-      // synchronizes the CPU with all preceding draws. Resolve linked
-      // programs between batches, while the workers fill in the city.
+      // Uniform reflection is separate from GPU pipeline compilation.
+      // Resolve it between batches while the district workers are busy.
       const start=performance.now()
       for(const program of pendingPrograms){
         if(program.program){
@@ -455,6 +454,7 @@ export function rendererFor(canvas,quality,gpu){
       renderer.setRenderTarget(target)
       scene.environment=blankProbe
       renderer.compile(scene,camera)
+      view.compiling=gpu.prewarm?.(scene,hdr)
       renderer.compile(street,camera,scene)
       filter.compileCubemapShader()
       pendingPrograms=new Set(renderer.info.programs)
