@@ -5,7 +5,7 @@ import {fitLeaf} from './architecture-lintels.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {mappedWall} from './architecture-house-wall.js'
 import {surveyTone} from './architecture-colour.js'
-import {pick,rand,shade,withSeed} from '../mesh.js'
+import {V,pick,rand,shade,withSeed} from '../mesh.js'
 import {shadeEave,recess} from './architecture-recess.js'
 import {clamp,noise,hash,within,nearSegment} from './world.js'
 import {corners,edges,eaveCorners,ridge,roof,fascia,pitchStations,houseWall,housePeak,edgeLevel,eaveDrop} from './roofs.js'
@@ -135,16 +135,32 @@ function boot(b,skin,x,z,c,s,flue){
     }
     return [at(-w,d),at(w,d),at(w,-d),at(-w,-d)]
   }
-  const apron=flue?ring(.286,.286,.009):ring(.601,.51,.009)
+  const apron=flue?ring(.261,.261,.008):ring(.583,.476,.008)
+  const lower=!b.level&&(flue?ring(.264,.264,-.014):ring(.587,.48,-.014))
   const w=flue?.117:.4215,d=flue?.117:.3255
   const knee=ring(w+.032,d+.032,.024)
   const curb=ring(w+.007,d+.007,flue?.074:.124)
   const lap=flue?ring(.061,.061,.086):!b.level&&ring(w-.028,d-.028,.139)
   for(let k=0;k<4;k++){
     const j=(k+1)%4
-    b.face('paint',0x656b6b,apron[k],apron[j],knee[j],knee[k],null,[.81,.81,.34,.34])
-    b.face('paint',0x545957,knee[k],knee[j],curb[j],curb[k],null,[.42,.42,.83,.83])
-    if(lap)b.face('paint',0x7f817b,curb[k],curb[j],lap[j],lap[k],null,[.94,.94,.37,.37])
+    if(lower)b.face('paint',0x393933,lower[k],lower[j],apron[j],apron[k],null,[.23,.23,.59,.59])
+    b.face('plaster',0x525655,apron[k],apron[j],knee[j],knee[k],null,[.93,.84,.29,.38])
+    b.face('plaster',0x525550,knee[k],knee[j],curb[j],curb[k],null,[.36,.32,.76,.87])
+    if(lap)b.face('paint',0x72756f,curb[k],curb[j],lap[j],lap[k],null,[.85,.82,.26,.29])
+  }
+}
+
+function shaftCase(b,h,colour,brick,salt){
+  if(!brick)return b.box(0,h*.5,0,.843,h,.651,colour,'plaster',.29)
+  // Carry the running bond around the stack. Align to the top course
+  // under the projecting coping and use the older firing lots.
+  const batch=b.batch('homeBrick'),first=batch.u.length
+  b.box(0,h*.5,0,.843,h,.651,colour,'homeBrick',.29)
+  const lot={salt:6+(salt%10)}
+  const u=(salt%19)*.038
+  for(const [k,l,r] of [[0,0,.843],[1,1.494,2.337],[2,.843,1.494],[3,2.337,2.988]]){
+    const uv=veneerUV(lot,l+u,r+u,.008-h,.008)
+    for(let j=0;j<8;j++)batch.u[first+8*k+j]=uv[j]
   }
 }
 
@@ -158,16 +174,18 @@ function stackHead(b,h,colour,brick,salt){
     const edge=ring(w,d,y)
     for(let k=0;k<4;k++){
       const j=(k+1)%4
-      b.face('paint',tint,prev[k],prev[j],edge[j],edge[k],null,[low,low,high,high])
+      const fired=brick&&tint===colour
+      const uv=fired?veneerUV({salt:6+salt%10},0,k%2?2*d:2*w,-.087,-.002):null
+      b.face(fired?'homeBrick':'plaster',tint,prev[k],prev[j],edge[j],edge[k],uv,[low,low,high,high])
     }
     prev=edge
   }
   course(.449,.353,h-.209,colour,.39,.76)
-  course(.449,.353,h-.126,colour,.88,.56)
+  course(.449,.353,h-.126,colour,.74,.52)
   if(!b.level)course(.476,.372,h-.104,0x595147,.42,.78)
   course(.476,.372,b.level?h:h-.032,brick&&salt%3?colour:bed,.82,.95)
   if(!b.level)course(.445,.34,h,bed,.91,.87)
-  b.face('paint',bed,...prev,null,[.88,.76,.82,.91])
+  b.face('plaster',bed,...prev,null,[.78,.69,.74,.81])
 }
 
 function clayPot(b,x,y,rise,salt){
@@ -186,18 +204,24 @@ function clayPot(b,x,y,rise,salt){
     const a=k*2*Math.PI/sides
     return [x+width*Math.cos(a),h,-width*Math.sin(a)]
   })
-  let prev=loop(r*1.09,y-.011)
+  // Use a continuous normal along each tapered or rolled surface.
+  // The junctions between them retain their individual edges.
+  let last=r*1.09
+  let prev=loop(last,y-.011)
   function edge(width,h,tone,lo,hi){
     const next=loop(width,h)
+    const sy=last-width,dr=(h-prev[0][1])/width
+    const ns=next.map(([u,,z])=>V((u-x)*dr,sy,z*dr).normalize())
     for(let k=0;k<sides;k++){
       const j=(k+1)%sides
-      b.face('paint',tone,prev[k],prev[j],next[j],next[k],null,[lo,lo,hi,hi])
+      b.face('plaster',tone,prev[k],prev[j],next[j],next[k],null,[lo,lo,hi,hi],[ns[k],ns[j],ns[j],ns[k]])
     }
+    last=width
     prev=next
   }
-  edge(r*.81,lip-.068,clay,.45,.92)
+  edge(r*.81,lip-.068,clay,.31,.72)
   edge(r*.985,lip-.051,clay,.42,.88)
-  edge(r,lip-.01,clay,1,.78)
+  edge(r,lip-.01,clay,.87,.61)
   edge(r*.705,lip,0x684435,.81,.33)
   edge(r*.703,lip-.054,0x3d312c,.48,.15)
   b.disc(x,lip-.054,0,r*.703,0x211d1b,'paint',sides)
@@ -272,7 +296,7 @@ function chimney(b,m,lines,skin,p,dormers){
     const shaft=crown-.177
     const casing=!measured?colour:brick?[0x814b3a,0x935a42,0x834f3c,0x774737][salt%4]:
       [0xa6a092,0xa9a294,0xbeb59e,0x978c7d][salt%4]
-    b.box(0,shaft*.5,0,.843,shaft,.651,casing,brick?'homeBrick':'plaster',.29)
+    shaftCase(b,shaft,casing,brick,salt)
     stackHead(b,crown,casing,brick,salt)
     for(let j=0;j<pots;j++)clayPot(b,.352*(j-(pots-1)*.5),crown,clay,salt+j)
     if(!kind&&seed<.17&&b.level===0){

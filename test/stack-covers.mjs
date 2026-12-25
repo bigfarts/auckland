@@ -75,7 +75,7 @@ for(const [id,i,j,,kind,angle] of stackSites){
     const b=new Inspect(world,m.x-.005,m.z-.005,.01,level,1)
     homes(b)
     const {parts}=b.finish()
-    assert(parts.length>0&&parts.every(({p})=>p.every(Number.isFinite)))
+    assert(parts.length>0&&parts.every(({p,u})=>p.every(Number.isFinite)&&u.every(Number.isFinite)))
     assert.equal(w,width,id+' level '+level)
     assert.equal(lips,level===2?0:pots)
     assert.equal(aerials,Number(kind==='aerial'&&level===0))
