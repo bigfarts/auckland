@@ -1,3 +1,4 @@
+import {pollardPose} from './vegetation-pollard.wgsl.js'
 export const directLambert=`
 fn RE_Direct_Lambert(
     directLight: IncidentLight,
@@ -320,33 +321,7 @@ ${treeNormal}
         windShift = vec3f(1f, 0.35f, 0.46f) * drift;
     }
     if (vertexIn.standLayer - floor(vertexIn.standLayer / 16f) * 16f > 12.5f) {
-        let delta = branchSite - treeFrame[3].xyz;
-        let girth = treeFrame[1][1u];
-        let branchY = max(0f, delta.y / girth);
-        let lower = 1f - smoothstep(4.42f, 9.13f, branchY);
-        let age2 = max(0f, girth - 1.244f);
-        windShift.y -= min(4.48f, branchY) * lower * age2 * 0.74f;
-        let tangent = normalize(treeFrame[0].xz);
-        let phase2 = dot(treeFrame[3].xz, vec2f(2.341f, 1.697f));
-        let along = dot(delta.xz, tangent);
-        let bend = sin(0.611f * along + phase2 + 0.831f * branchY);
-        let shift = 0.404f * bend * smoothstep(0.476f, 3.163f, branchY) * lower;
-        let windShiftValue = windShift.xz + tangent * shift;
-        windShift.x = windShiftValue.x;
-        windShift.z = windShiftValue.y;
-        let side2 = vec2f(-tangent.y, tangent.x);
-        let across = dot(delta.xz, side2);
-        let span = length(delta.xz);
-        let lift2 = 0.439f * smoothstep(1.46f, 3.57f, span) + 0.881f * smoothstep(4.56f, 8.21f, span)
-            + 0.61f * smoothstep(2.41f, 4.73f, span) * (1f - smoothstep(1.22f, 1.42f, girth));
-        let armY = delta.y + windShift.y;
-        windShift.y += lift2 * (1f - smoothstep(3.584f, 7.972f, armY)) * smoothstep(1.06f, 2.02f, armY);
-        let freeEnd = smoothstep(4.437f, 6.44f, delta.y + windShift.y) * lower;
-        let wave = sin(0.463f * along + phase2 * 1.267f - 0.389f * across);
-        let windShiftValue2 = windShift.xz + side2 * (0.388f * wave * freeEnd);
-        windShift.x = windShiftValue2.x;
-        windShift.z = windShiftValue2.y;
-        windShift.y += freeEnd * (0.316f * sin(0.367f * across + phase2 * 0.763f) + 0.166f * wave);
+${pollardPose}
     }
     mvPosition = scene.modelViewMatrix * mvPosition;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
@@ -501,33 +476,7 @@ fn writeVertex() {
         windShift = vec3f(1f, 0.35f, 0.46f) * drift;
     }
     if (vertexIn.standLayer - floor(vertexIn.standLayer / 16f) * 16f > 12.5f) {
-        let delta = branchSite - treeFrame[3].xyz;
-        let girth = treeFrame[1][1u];
-        let branchY = max(0f, delta.y / girth);
-        let lower = 1f - smoothstep(4.42f, 9.13f, branchY);
-        let age = max(0f, girth - 1.244f);
-        windShift.y -= min(4.48f, branchY) * lower * age * 0.74f;
-        let tangent = normalize(treeFrame[0].xz);
-        let phase2 = dot(treeFrame[3].xz, vec2f(2.341f, 1.697f));
-        let along = dot(delta.xz, tangent);
-        let bend = sin(0.611f * along + phase2 + 0.831f * branchY);
-        let shift = 0.404f * bend * smoothstep(0.476f, 3.163f, branchY) * lower;
-        let windShiftValue = windShift.xz + tangent * shift;
-        windShift.x = windShiftValue.x;
-        windShift.z = windShiftValue.y;
-        let side = vec2f(-tangent.y, tangent.x);
-        let across = dot(delta.xz, side);
-        let span = length(delta.xz);
-        let lift = 0.439f * smoothstep(1.46f, 3.57f, span) + 0.881f * smoothstep(4.56f, 8.21f, span)
-            + 0.61f * smoothstep(2.41f, 4.73f, span) * (1f - smoothstep(1.22f, 1.42f, girth));
-        let armY = delta.y + windShift.y;
-        windShift.y += lift * (1f - smoothstep(3.584f, 7.972f, armY)) * smoothstep(1.06f, 2.02f, armY);
-        let freeEnd = smoothstep(4.437f, 6.44f, delta.y + windShift.y) * lower;
-        let wave = sin(0.463f * along + phase2 * 1.267f - 0.389f * across);
-        let windShiftValue2 = windShift.xz + side * (0.388f * wave * freeEnd);
-        windShift.x = windShiftValue2.x;
-        windShift.z = windShiftValue2.y;
-        windShift.y += freeEnd * (0.316f * sin(0.367f * across + phase2 * 0.763f) + 0.166f * wave);
+${pollardPose}
     }
     mvPosition = scene.modelViewMatrix * mvPosition;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
@@ -771,33 +720,7 @@ ${treeNormal}
         windShift = vec3f(1f, 0.35f, 0.46f) * drift;
     }
     if (vertexIn.standLayer - floor(vertexIn.standLayer / 16f) * 16f > 12.5f) {
-        let delta = branchSite - treeFrame[3].xyz;
-        let girth = treeFrame[1][1u];
-        let branchY = max(0f, delta.y / girth);
-        let lower = 1f - smoothstep(4.42f, 9.13f, branchY);
-        let age2 = max(0f, girth - 1.244f);
-        windShift.y -= min(4.48f, branchY) * lower * age2 * 0.74f;
-        let tangent = normalize(treeFrame[0].xz);
-        let phase2 = dot(treeFrame[3].xz, vec2f(2.341f, 1.697f));
-        let along = dot(delta.xz, tangent);
-        let bend = sin(0.611f * along + phase2 + 0.831f * branchY);
-        let shift = 0.404f * bend * smoothstep(0.476f, 3.163f, branchY) * lower;
-        let windShiftValue = windShift.xz + tangent * shift;
-        windShift.x = windShiftValue.x;
-        windShift.z = windShiftValue.y;
-        let side2 = vec2f(-tangent.y, tangent.x);
-        let across = dot(delta.xz, side2);
-        let span = length(delta.xz);
-        let lift2 = 0.439f * smoothstep(1.46f, 3.57f, span) + 0.881f * smoothstep(4.56f, 8.21f, span)
-            + 0.61f * smoothstep(2.41f, 4.73f, span) * (1f - smoothstep(1.22f, 1.42f, girth));
-        let armY = delta.y + windShift.y;
-        windShift.y += lift2 * (1f - smoothstep(3.584f, 7.972f, armY)) * smoothstep(1.06f, 2.02f, armY);
-        let freeEnd = smoothstep(4.437f, 6.44f, delta.y + windShift.y) * lower;
-        let wave = sin(0.463f * along + phase2 * 1.267f - 0.389f * across);
-        let windShiftValue2 = windShift.xz + side2 * (0.388f * wave * freeEnd);
-        windShift.x = windShiftValue2.x;
-        windShift.z = windShiftValue2.y;
-        windShift.y += freeEnd * (0.316f * sin(0.367f * across + phase2 * 0.763f) + 0.166f * wave);
+${pollardPose}
     }
     mvPosition = scene.modelViewMatrix * mvPosition;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
@@ -855,33 +778,7 @@ fn writeVertex() {
         windShift = vec3f(1f, 0.35f, 0.46f) * drift;
     }
     if (vertexIn.standLayer - floor(vertexIn.standLayer / 16f) * 16f > 12.5f) {
-        let delta = branchSite - treeFrame[3].xyz;
-        let girth = treeFrame[1][1u];
-        let branchY = max(0f, delta.y / girth);
-        let lower = 1f - smoothstep(4.42f, 9.13f, branchY);
-        let age = max(0f, girth - 1.244f);
-        windShift.y -= min(4.48f, branchY) * lower * age * 0.74f;
-        let tangent = normalize(treeFrame[0].xz);
-        let phase2 = dot(treeFrame[3].xz, vec2f(2.341f, 1.697f));
-        let along = dot(delta.xz, tangent);
-        let bend = sin(0.611f * along + phase2 + 0.831f * branchY);
-        let shift = 0.404f * bend * smoothstep(0.476f, 3.163f, branchY) * lower;
-        let windShiftValue = windShift.xz + tangent * shift;
-        windShift.x = windShiftValue.x;
-        windShift.z = windShiftValue.y;
-        let side = vec2f(-tangent.y, tangent.x);
-        let across = dot(delta.xz, side);
-        let span = length(delta.xz);
-        let lift = 0.439f * smoothstep(1.46f, 3.57f, span) + 0.881f * smoothstep(4.56f, 8.21f, span)
-            + 0.61f * smoothstep(2.41f, 4.73f, span) * (1f - smoothstep(1.22f, 1.42f, girth));
-        let armY = delta.y + windShift.y;
-        windShift.y += lift * (1f - smoothstep(3.584f, 7.972f, armY)) * smoothstep(1.06f, 2.02f, armY);
-        let freeEnd = smoothstep(4.437f, 6.44f, delta.y + windShift.y) * lower;
-        let wave = sin(0.463f * along + phase2 * 1.267f - 0.389f * across);
-        let windShiftValue2 = windShift.xz + side * (0.388f * wave * freeEnd);
-        windShift.x = windShiftValue2.x;
-        windShift.z = windShiftValue2.y;
-        windShift.y += freeEnd * (0.316f * sin(0.367f * across + phase2 * 0.763f) + 0.166f * wave);
+${pollardPose}
     }
     mvPosition = scene.modelViewMatrix * mvPosition;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
@@ -1277,33 +1174,7 @@ ${shootNormal}
         windShift = vec3f(1f, 0.35f, 0.46f) * drift;
     }
     if (vertexIn.standLayer - floor(vertexIn.standLayer / 16f) * 16f > 12.5f) {
-        let delta = branchSite - treeFrame[3].xyz;
-        let girth = treeFrame[1][1u];
-        let branchY = max(0f, delta.y / girth);
-        let lower = 1f - smoothstep(4.42f, 9.13f, branchY);
-        let age2 = max(0f, girth - 1.244f);
-        windShift.y -= min(4.48f, branchY) * lower * age2 * 0.74f;
-        let tangent = normalize(treeFrame[0].xz);
-        let phase2 = dot(treeFrame[3].xz, vec2f(2.341f, 1.697f));
-        let along = dot(delta.xz, tangent);
-        let bend = sin(0.611f * along + phase2 + 0.831f * branchY);
-        let shift = 0.404f * bend * smoothstep(0.476f, 3.163f, branchY) * lower;
-        let windShiftValue = windShift.xz + tangent * shift;
-        windShift.x = windShiftValue.x;
-        windShift.z = windShiftValue.y;
-        let side2 = vec2f(-tangent.y, tangent.x);
-        let across = dot(delta.xz, side2);
-        let span = length(delta.xz);
-        let lift2 = 0.439f * smoothstep(1.46f, 3.57f, span) + 0.881f * smoothstep(4.56f, 8.21f, span)
-            + 0.61f * smoothstep(2.41f, 4.73f, span) * (1f - smoothstep(1.22f, 1.42f, girth));
-        let armY = delta.y + windShift.y;
-        windShift.y += lift2 * (1f - smoothstep(3.584f, 7.972f, armY)) * smoothstep(1.06f, 2.02f, armY);
-        let freeEnd = smoothstep(4.437f, 6.44f, delta.y + windShift.y) * lower;
-        let wave = sin(0.463f * along + phase2 * 1.267f - 0.389f * across);
-        let windShiftValue2 = windShift.xz + side2 * (0.388f * wave * freeEnd);
-        windShift.x = windShiftValue2.x;
-        windShift.z = windShiftValue2.y;
-        windShift.y += freeEnd * (0.316f * sin(0.367f * across + phase2 * 0.763f) + 0.166f * wave);
+${pollardPose}
     }
     mvPosition = scene.modelViewMatrix * mvPosition;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
@@ -1371,33 +1242,7 @@ fn writeVertex() {
         windShift = vec3f(1f, 0.35f, 0.46f) * drift;
     }
     if (vertexIn.standLayer - floor(vertexIn.standLayer / 16f) * 16f > 12.5f) {
-        let delta = branchSite - treeFrame[3].xyz;
-        let girth = treeFrame[1][1u];
-        let branchY = max(0f, delta.y / girth);
-        let lower = 1f - smoothstep(4.42f, 9.13f, branchY);
-        let age = max(0f, girth - 1.244f);
-        windShift.y -= min(4.48f, branchY) * lower * age * 0.74f;
-        let tangent = normalize(treeFrame[0].xz);
-        let phase2 = dot(treeFrame[3].xz, vec2f(2.341f, 1.697f));
-        let along = dot(delta.xz, tangent);
-        let bend = sin(0.611f * along + phase2 + 0.831f * branchY);
-        let shift = 0.404f * bend * smoothstep(0.476f, 3.163f, branchY) * lower;
-        let windShiftValue = windShift.xz + tangent * shift;
-        windShift.x = windShiftValue.x;
-        windShift.z = windShiftValue.y;
-        let side = vec2f(-tangent.y, tangent.x);
-        let across = dot(delta.xz, side);
-        let span = length(delta.xz);
-        let lift = 0.439f * smoothstep(1.46f, 3.57f, span) + 0.881f * smoothstep(4.56f, 8.21f, span)
-            + 0.61f * smoothstep(2.41f, 4.73f, span) * (1f - smoothstep(1.22f, 1.42f, girth));
-        let armY = delta.y + windShift.y;
-        windShift.y += lift * (1f - smoothstep(3.584f, 7.972f, armY)) * smoothstep(1.06f, 2.02f, armY);
-        let freeEnd = smoothstep(4.437f, 6.44f, delta.y + windShift.y) * lower;
-        let wave = sin(0.463f * along + phase2 * 1.267f - 0.389f * across);
-        let windShiftValue2 = windShift.xz + side * (0.388f * wave * freeEnd);
-        windShift.x = windShiftValue2.x;
-        windShift.z = windShiftValue2.y;
-        windShift.y += freeEnd * (0.316f * sin(0.367f * across + phase2 * 0.763f) + 0.166f * wave);
+${pollardPose}
     }
     mvPosition = scene.modelViewMatrix * mvPosition;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
@@ -1525,33 +1370,7 @@ ${shootNormal}
         windShift = vec3f(1f, 0.35f, 0.46f) * drift;
     }
     if (vertexIn.standLayer - floor(vertexIn.standLayer / 16f) * 16f > 12.5f) {
-        let delta = branchSite - treeFrame[3].xyz;
-        let girth = treeFrame[1][1u];
-        let branchY = max(0f, delta.y / girth);
-        let lower = 1f - smoothstep(4.42f, 9.13f, branchY);
-        let age2 = max(0f, girth - 1.244f);
-        windShift.y -= min(4.48f, branchY) * lower * age2 * 0.74f;
-        let tangent = normalize(treeFrame[0].xz);
-        let phase2 = dot(treeFrame[3].xz, vec2f(2.341f, 1.697f));
-        let along = dot(delta.xz, tangent);
-        let bend = sin(0.611f * along + phase2 + 0.831f * branchY);
-        let shift = 0.404f * bend * smoothstep(0.476f, 3.163f, branchY) * lower;
-        let windShiftValue = windShift.xz + tangent * shift;
-        windShift.x = windShiftValue.x;
-        windShift.z = windShiftValue.y;
-        let side2 = vec2f(-tangent.y, tangent.x);
-        let across = dot(delta.xz, side2);
-        let span = length(delta.xz);
-        let lift2 = 0.439f * smoothstep(1.46f, 3.57f, span) + 0.881f * smoothstep(4.56f, 8.21f, span)
-            + 0.61f * smoothstep(2.41f, 4.73f, span) * (1f - smoothstep(1.22f, 1.42f, girth));
-        let armY = delta.y + windShift.y;
-        windShift.y += lift2 * (1f - smoothstep(3.584f, 7.972f, armY)) * smoothstep(1.06f, 2.02f, armY);
-        let freeEnd = smoothstep(4.437f, 6.44f, delta.y + windShift.y) * lower;
-        let wave = sin(0.463f * along + phase2 * 1.267f - 0.389f * across);
-        let windShiftValue2 = windShift.xz + side2 * (0.388f * wave * freeEnd);
-        windShift.x = windShiftValue2.x;
-        windShift.z = windShiftValue2.y;
-        windShift.y += freeEnd * (0.316f * sin(0.367f * across + phase2 * 0.763f) + 0.166f * wave);
+${pollardPose}
     }
     mvPosition = scene.modelViewMatrix * mvPosition;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,
@@ -1618,33 +1437,7 @@ fn writeVertex() {
         windShift = vec3f(1f, 0.35f, 0.46f) * drift;
     }
     if (vertexIn.standLayer - floor(vertexIn.standLayer / 16f) * 16f > 12.5f) {
-        let delta = branchSite - treeFrame[3].xyz;
-        let girth = treeFrame[1][1u];
-        let branchY = max(0f, delta.y / girth);
-        let lower = 1f - smoothstep(4.42f, 9.13f, branchY);
-        let age = max(0f, girth - 1.244f);
-        windShift.y -= min(4.48f, branchY) * lower * age * 0.74f;
-        let tangent = normalize(treeFrame[0].xz);
-        let phase2 = dot(treeFrame[3].xz, vec2f(2.341f, 1.697f));
-        let along = dot(delta.xz, tangent);
-        let bend = sin(0.611f * along + phase2 + 0.831f * branchY);
-        let shift = 0.404f * bend * smoothstep(0.476f, 3.163f, branchY) * lower;
-        let windShiftValue = windShift.xz + tangent * shift;
-        windShift.x = windShiftValue.x;
-        windShift.z = windShiftValue.y;
-        let side = vec2f(-tangent.y, tangent.x);
-        let across = dot(delta.xz, side);
-        let span = length(delta.xz);
-        let lift = 0.439f * smoothstep(1.46f, 3.57f, span) + 0.881f * smoothstep(4.56f, 8.21f, span)
-            + 0.61f * smoothstep(2.41f, 4.73f, span) * (1f - smoothstep(1.22f, 1.42f, girth));
-        let armY = delta.y + windShift.y;
-        windShift.y += lift * (1f - smoothstep(3.584f, 7.972f, armY)) * smoothstep(1.06f, 2.02f, armY);
-        let freeEnd = smoothstep(4.437f, 6.44f, delta.y + windShift.y) * lower;
-        let wave = sin(0.463f * along + phase2 * 1.267f - 0.389f * across);
-        let windShiftValue2 = windShift.xz + side * (0.388f * wave * freeEnd);
-        windShift.x = windShiftValue2.x;
-        windShift.z = windShiftValue2.y;
-        windShift.y += freeEnd * (0.316f * sin(0.367f * across + phase2 * 0.763f) + 0.166f * wave);
+${pollardPose}
     }
     mvPosition = scene.modelViewMatrix * mvPosition;
     mvPosition = vec4f(mvPosition.xyz + mat3x3f(scene.viewMatrix[0].xyz, scene.viewMatrix[1].xyz,

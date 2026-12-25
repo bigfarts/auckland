@@ -17,7 +17,7 @@ from scipy.spatial import cKDTree
 PROFILES = [(height, lean) for lean in (0, 1, -1) for height in range(3)]
 
 
-def scans(files, frames):
+def scans(files, frames, radius=2.166, low=1.599, high=3.739):
     x, y, z = np.array([row['base'] for row in frames]).T
     samples = [[] for _ in frames]
     seen = set()
@@ -30,8 +30,8 @@ def scans(files, frames):
             if bounds in seen:
                 continue
             seen.add(bounds)
-            use = np.nonzero((x > l-1756003) & (x < r-1755997) &
-                             (z > 5919597-t) & (z < 5919603-b))[0]
+            use = np.nonzero((x > l-1756000-radius) & (x < r-1756000+radius) &
+                             (z > 5919600-t-radius) & (z < 5919600-b+radius))[0]
             if not len(use):
                 continue
             for points in source.chunk_iterator(100000):
@@ -42,7 +42,7 @@ def scans(files, frames):
                 line = np.asarray(points.point_source_id)[mask]
                 for i in use:
                     dx, dy, dz = u-x[i], height-y[i], v-z[i]
-                    within = (dx*dx+dz*dz < 2.166**2) & (dy > 1.599) & (dy < 3.739)
+                    within = (dx*dx+dz*dz < radius**2) & (dy > low) & (dy < high)
                     if within.any():
                         group = np.column_stack([a[within] for a in (dx, dy, dz, line)])
                         samples[i].append(group.astype('f4'))

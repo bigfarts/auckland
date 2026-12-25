@@ -49,3 +49,59 @@ The optional last field after the bough rotation selects the profile.
 Zero retains the old shell. Depth and colour use the same displacement,
 which vanishes below the collar and before the lowest leaf. The ground
 mask, crown orientation, seasonal sprays and distant canopy are unchanged.
+
+## Directional crowns and clearance
+
+The crown survey uses the same three classified Auckland 2024 LAZ tiles,
+attribution and licence above. A stem needs at least five of eight
+bearings with enough returns in **both** training groups. The two groups
+prefer separate flight lines where available. They share the same 12.5 cm
+voxel thinning and held-out 33 cm cells as the fork survey.
+
+The original lower-profile selection used the grid-coordinate phase.
+For the crown and clearance stages, the fine, medium and coarse
+scaffolds use the streamed block's actual viewer-frame phase. Bearings
+are read back in the survey grid after placement. Each accepted stem
+has eight independent directions in two 24-bit words. Each direction
+uses two bits apiece for width, lower height and shoulder height. The
+ranges come from the local canopy envelope. The two independent groups
+must both support an adjustment to branch spread. Where connected crowns
+overlap there may be no evidence for changing width. A point return
+alone cannot establish which branch belongs to which tree.
+
+The clearance pass first raises low arms, then shortens the offending
+side at mapped obstacles. It checks all three levels against footprints
+through roof height with 10 cm horizontal and 18 cm vertical margins,
+mapped walks, verge paths, driveway paths and the existing curb limits.
+The walk test excludes the inner 73 cm occupied by the trunk and allows
+9 cm at a path edge. A lower-only conflict can step up an existing
+profile without displacing a trunk. Six profiles needed this clearance
+step in the original bake. These are vertex tests at rest. Wind gusts
+and the exact surfaces between points are outside their scope.
+
+After preparing the lower survey above, use a separate working directory
+for the crown export. The Python command calls the Node clearance pass
+and writes both vegetation-lobe-survey.js and vegetation-stem-survey.js.
+The optional lower-fork index in the latter incorporates any additional
+walk or building clearance.
+
+```sh
+node scripts/auckland/vegetation-lobes.mjs CROWN_WORK
+python3 scripts/auckland/vegetation-lobes.py CROWN_WORK src/auckland BA31_3250.laz BA31_3750.laz BB32_2141.laz
+node test/vegetation-lobes.mjs
+node test/vegetation-lower-forks.mjs
+node test/vegetation-boughs.mjs
+node test/vegetation-roots.mjs
+node test/vegetation-view.mjs
+```
+
+The three sheets provided 81 clouds, with sufficient directional
+coverage for 70 individual profiles across all six templates. On
+reserved cells the mean symmetric 3D nearest distance fell from 1.053 m
+to 0.938 m. This is the average of the two directed distances, each
+capped at 3 m and averaged equally across trees. It uses every fifteenth
+walking foliage vertex and high-vegetation returns in a fixed region
+around the original crown. The same extent is used for both shapes.
+All 70 improved on this sample. The highest point moved by less than
+9 cm at every fitted site. This measures agreement with surface samples,
+which cannot resolve every hidden limb or confirm individual species.

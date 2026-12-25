@@ -3,6 +3,7 @@
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {district} from '../../test/district.mjs'
+import {toVilla} from '../../src/auckland/archive.js'
 import {District} from '../../src/auckland/batch.js'
 import {measuredStems} from '../../src/auckland/vegetation-measured.js'
 import {stemSurvey} from '../../src/auckland/vegetation-stem-survey.js'
@@ -59,21 +60,26 @@ function smooth(a,b,x){
 // Match the plane wood vertex stage at rest. Sample in world metres
 // relative to the root. Columns 3–5 and 6–7 carry the two independent
 // increments used by lowerFork in the colour and depth passes.
-export function branchSurface({m,base},p){
+export function branchSurface({m,base},p,viewer=false){
   const out=new Float32Array(p.length/3*8)
   const age=Math.max(0,m[5]-1.244),unit=m[5]-.74*age
   const length=Math.hypot(m[0],m[2]),tx=m[0]/length,tz=m[2]/length
-  const f=Math.fround,phase=f(f(f(base[0])*f(2.341))+f(f(base[2])*f(1.697)))
+  // Keep the original grid phase for reproducing the lower-profile
+  // selection. The crown export also checks real building and walk
+  // clearance, so it uses the placed block's viewer-frame phase.
+  const [u,v]=viewer?toVilla(base[0],base[2]):[base[0],base[2]]
+  const f=Math.fround,phase=f(f(f(u)*f(2.341))+f(f(v)*f(1.697)))
   for(let j=0,k=0;j<p.length;j+=3,k+=8){
     const a=p[j],b=p[j+1],c=p[j+2]
     const x=a*m[0]+b*m[4]+c*m[8],z=a*m[2]+b*m[6]+c*m[10]
-    const y=b*m[5]-Math.max(0,b)*.74*age
+    const lower=1-smooth(4.42,9.13,b)
+    const y=b*m[5]-Math.min(4.48,Math.max(0,b))*lower*.74*age
     const span=Math.hypot(x,z),along=x*tx+z*tz,across=z*tx-x*tz
-    const shift=.404*Math.sin(.611*along+phase+.831*b)*smooth(.476,3.163,b)
+    const shift=.404*Math.sin(.611*along+phase+.831*b)*smooth(.476,3.163,b)*lower
     const lift=.439*smooth(1.46,3.57,span)+.881*smooth(4.56,8.21,span)
       +.61*smooth(2.41,4.73,span)*(1-smooth(1.22,1.42,m[5]))
     const arm=y+lift*(1-smooth(3.584,7.972,y))*smooth(1.06,2.02,y)
-    const end=smooth(4.437,6.44,arm),wave=Math.sin(.463*along+phase*1.267-.389*across)
+    const end=smooth(4.437,6.44,arm)*lower,wave=Math.sin(.463*along+phase*1.267-.389*across)
     out[k]=x+shift*tx-.388*wave*end*tz
     out[k+1]=arm+end*(.316*Math.sin(.367*across+phase*.763)+.166*wave)
     out[k+2]=z+shift*tz+.388*wave*end*tx

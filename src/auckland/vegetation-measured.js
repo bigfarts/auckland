@@ -1,5 +1,6 @@
 // Trunks observed between the ground and the first major fork. All
 // offsets in the source records refer to the regional NZTM grid.
+import {measuredLobes} from './vegetation-lobe-survey.js'
 import {stemSurvey} from './vegetation-stem-survey.js'
 
 const stands=new Map()
@@ -12,6 +13,8 @@ for(const [id,list] of Object.entries(stemSurvey)){
     const stem={x,z,h:h*.1,rx:rx*.1,rz:rz*.1,yaw:a*.001,dx:dx*.01,dz:dz*.01}
     if(branchForm!==undefined){
       if(fork)stem.fork=fork
+      const lobes=measuredLobes[Math.round(x*100)+','+Math.round(z*100)]
+      if(lobes)stem.lobes=lobes
       stem.branchForm=branchForm
       stem.branchAngle=angle*(Math.PI/180)
     }

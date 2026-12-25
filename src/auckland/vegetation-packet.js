@@ -63,6 +63,13 @@ function place(data,k,t,form,quality){
     const factor=stone?.718:1
     data[k+1]=(data[k]*t.pitch+data[k+2]*t.roll)*factor
     data[k+9]=(data[k+8]*t.pitch+data[k+10]*t.roll)*factor
+  }else if(t.lobes&&form.startsWith('vault')){
+    // Upright planes have no pitch or roll. Two 24-bit words fit in
+    // the otherwise zero vertical components of their horizontal axes.
+    // The nonzero sentinel makes each slope strictly negative. At most
+    // 2^-20 per component means <10 micrometres over a whole scaffold.
+    data[k+1]=-(t.lobes[0]+1)*2**-44
+    data[k+9]=-(t.lobes[1]+1)*2**-44
   }
   const tint=(t.key%19)*.017-.124
   const grain=stone?.819+t.key%17*.018:.864+t.key%8*.049
