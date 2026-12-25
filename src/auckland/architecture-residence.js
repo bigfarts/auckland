@@ -1199,7 +1199,10 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   finishSpouting(b,water)
   if(shortEaves)eaveStops(b,sides,roofline,shortEaves,projection,p)
   if(voids?.length)for(const ring of voids)courtyard(b,ring,p,low,roofline)
-  if(!folded&&((r===m.r&&source.r[8])||r[13]?.length))chimney(b,m,lines,roofline.setback?.top??roofline,baseFinish,dormers)
+  // A newly built home need not inherit the older street’s conjectural
+  // masonry stack. Retain every surveyed fitting and its original shape.
+  const inferredStack=r===m.r&&source.r[8]&&!(p.shellForm&&p.modern)
+  if(!folded&&(inferredStack||r[13]?.length))chimney(b,m,lines,roofline.setback?.top??roofline,baseFinish,dormers)
   upperReturn(b,m,p,front,low,wallLevel,roofline)
 }
 

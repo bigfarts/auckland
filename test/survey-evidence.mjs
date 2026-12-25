@@ -9,6 +9,7 @@ import {finishes} from '../src/survey/finishes.js'
 import {houseWalls} from '../src/auckland/architecture-house-wall-data.js'
 import {photographs,additionalWalls} from '../src/survey/photos.js'
 import {decodeEvidence,recordedWalls} from '../src/survey/evidence.js'
+import {footprint} from '../src/survey/geometry.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 
 const root=new URL('../',import.meta.url)
@@ -36,10 +37,12 @@ for(const [id,n] of [[3746505,1],[3746514,2],[3747001,1],[4075714,3],[4075722,1]
 observed.set(3965681,2)
 observed.set(3965685,7)
 observed.set(3744017,7)
+observed.set(-948842806,8)
+observed.set(3744280,3)
 const finishesLeft=new Set([...houseWalls,...finishes].map(row=>row[0]))
 const references=new Set(photographs.map(q=>q[0]))
 assert.equal(references.size,photographs.length)
-for(const {id,pages} of additionalWalls)if(pages)references.add(id)
+for(const {id,pages,credit} of additionalWalls)if(pages||credit)references.add(id)
 for(const [id,stamp,,,,,,x,z,u,v] of wallTints){
   const direct=recordedWalls({id,stamp,evidence:{stamp}})
   assert.deepEqual(direct.lines[0],[x/10,z/10,u/10,v/10])
@@ -65,6 +68,16 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
     assert(q&&q.id===r[0],'No current evidence for '+key+' '+r[0])
     assert(q.total>=q.valid&&q.valid>=q.high&&q.pairs>=q.edges)
     assert.equal(q.height==null,q.valid===0)
+    if(r[10]?.length){
+      const f=footprint(r,s)
+      assert(f&&Number.isFinite(f.height))
+      for(const [rise,path] of r[10])if(path.length>=6)assert(f.height+.0001>=rise*.1)
+      if(q.id===-948842806){
+        assert(Math.abs(f.lower-15.9)<.001)
+        assert.equal(f.height,20.5)
+      }
+      if(q.id===-810172303)assert(Math.abs(f.height-178.6)<.001)
+    }
     if(q.agreement==='unknown')assert(q.year===null&&q.iou===null)
     else if(q.agreement==='invalid')assert.equal(q.difference,null)
     else{
@@ -105,7 +118,17 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
       }
       assert.equal(record.lines.length,q.walls)
       assert.equal(record.glass.length,q.windows)
-      if(record.pages){
+      if(record.credit){
+        assert(!record.photo&&!record.pages)
+        assert(record.note&&!/[<>]/.test(record.credit+record.note))
+        if(q.id===-948842806){
+          assert.match(record.credit,/David Straight/)
+          assert.equal(record.lines.length,1)
+          const width=([x,z,u,v])=>Math.hypot(x-u,z-v)
+          assert(Math.abs(width(record.lines[0])-35.96)<.002)
+          assert(record.glass.every(g=>width(g)>3.37&&width(g)<4.1))
+        }
+      }else if(record.pages){
         assert.ok(record.pages.length)
         assert.equal(new Set(record.pages.map(q=>q[1])).size,record.pages.length)
         if(q.id===-1106772411)assert(record.single)

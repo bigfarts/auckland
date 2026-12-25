@@ -106,7 +106,7 @@ The repeated gable pitches intersect a long diagonal roof over the
 garage. One boundary roof continues into a lower return.
 
 **Same-day joins.** This run uses a third camera solution from
-[frames 439–452](https://kartaview.org/details/3590517/445) in the
+frames 439–452 in the
 same sequence on the same date. The pairs below share lighting and
 sometimes a frame. They sample several views of one scene. They do
 not demonstrate that the finishes survived unchanged to 2024. The
@@ -117,10 +117,10 @@ those samples. They do not record weather or time of day.
 
 | Outline | Frames | Datum in m | Interior roof probes | Median / p95 error in cm |
 | --- | --- | --- | --- | --- |
-| 3744360 | [442–445](https://kartaview.org/details/3590517/443) | 20.10 | 390 | 3.1 / 9.0 |
-| 3744361 | [444–446](https://kartaview.org/details/3590517/446) | 20.00 | 384 | 3.0 / 10.2 |
-| 3744362 | [446–448](https://kartaview.org/details/3590517/447) | 20.00 | 391 | 2.8 / 8.8 |
-| 3744363 | [448–450](https://kartaview.org/details/3590517/449) | 19.90 | 384 | 3.1 / 10.0 |
+| 3744360 | 442–445 | 20.10 | 390 | 3.1 / 9.0 |
+| 3744361 | 444–446 | 20.00 | 384 | 3.0 / 10.2 |
+| 3744362 | 446–448 | 20.00 | 391 | 2.8 / 8.8 |
+| 3744363 | 448–450 | 19.90 | 384 | 3.1 / 10.0 |
 
 The table compares fitted pitches to held-out interior samples from
 BA31_3533. Including the 819 probes at 3744017, the walking triangulation
@@ -167,17 +167,17 @@ and the projection of the clear area onto the room and street. The
 surface reflections still respond to the sky. There is no photograph
 or baked lighting in a pane.
 
-* [Frames 443 and 444](https://kartaview.org/details/3590517/444)
+* Frames 443 and 444
   show a pale roller across the visible top of the first high opening
   and a short valance over the sheer below. The model extends the
   roller to the hidden sill. The valance drop is about 12% of the
   lower glazing height.
-* [Frames 445 and 446](https://kartaview.org/details/3590517/446)
+* Frames 445 and 446
   show folds across the exposed part of the second upper window and
   a narrow gathering on the right at ground level.
-* [Frames 447 and 448](https://kartaview.org/details/3590517/448)
+* Frames 447 and 448
   show a light pleated curtain across the third lower window.
-  [Frames 449 and 450](https://kartaview.org/details/3590517/450)
+  Frames 449 and 450
   show the last curtain drawn mostly to the right. Both high windows
   look dark in the visible area, so the model leaves them clear.
 
@@ -189,6 +189,73 @@ too narrow for the paired short-pane audit in
 44 mm as an estimated repeat. The dimensions and paint of the
 furnishings, their state outside the 2020 photographs and the rooms
 behind them are unknown.
+
+## Raked end house on the bend
+
+At `?here=-8605.0258,-1425.6562,-.8154,.1985` the roof of
+3744280 rises above the left shutter. A separate high window and a
+lower opening share the return. This outline previously had one
+archived floor. Two sets of light heads and a deep upper return
+support two floors on the new plan. Its height datum is 20.80 m.
+
+**Same-day joins.** Frames 439–442
+overlap the run above. A local camera fit uses the measured roof edges
+of this house, with the original plan stamp as a guard. The source,
+date, licence and same-day limits are those above. The lower light
+above the garage has a paired check in frames 440 and 441. Each of
+the two narrow lights on the return is 40 cm across. Their outside
+edges agree across frames 439, 440 and 441. Only the three complete
+openings count towards the inspector total.
+
+The narrow check needs an explicit index, a registered undivided
+opening at least 80 cm high and at least three distinct frames.
+Opposing edges must have opposite contrast of at least 18 levels,
+agree in width within 5 cm of each other and of the proposed span,
+and pass the usual head and sill checks. General windows retain the
+48 cm minimum width. The raked light above the garage, the partially
+visible glass behind the terrace, the door and the sidelight remain
+estimates. The plaster sample between 2.96 and 4.41 m above datum
+avoids the bright streak at the upper corner. The canopy, side columns
+and garden piers use that same approximate cream.
+
+The sealed court continues to the foot of the stairs with a left
+turn toward the crossing. The masonry skirt follows the exposed rail.
+The raised walls, two step heights in the screen and clipped strip
+agree with the later returns. Their precise thickness, the metalwork,
+door fittings, paving finish and concealed rear elevations are inferred.
+`test/slope-front.mjs` follows the rise through both approaches on
+16 tracks including offsets up to 1.47 m beside the garage centre.
+It checks the raked opening, narrow panes, roof lights and stair skirt
+in the emitted mesh.
+
+### Roof and area checks
+
+The enclosed plan is 120.96 m². The main pitches and forward returns
+project over 137.09 m². The two curved covers bring the union to
+144.96 m². A low rear cover extends a further 11.03 m², giving
+155.98 m² after rounding. All walls are inside this projection.
+Of the old 165.01 m² ring, 141.61 m² falls within the roof union
+(78.94% intersection over union). The remaining 23.40 m² is mostly
+beside the canopy and stairs (14.87 m²) and along the right flank
+(7.70 m²). All class 6 returns above 2.35 m there fall within
+18 cm of an edge of the surveyed roofs.
+
+The rear cover has no supporting street photograph. In BA31_3533,
+111 of 135 first returns in the building and unclassified groups
+on its exposed area agree to 15.5 cm with a level surface 2.562 m
+above datum. Each of twelve cells contains at least five supporting
+points. The exact pitch, finish and the arrangement of supports are
+unknown. The model extends the lower sheet beneath the main eave to
+the wall. It adds no obstacles on the ground.
+
+The 421 held-out interior probes have median and p95 absolute errors
+of 2.72 and 10.14 cm. All 13 errors above 15 cm remain included.
+Eight at the upper return and four at the garage include vertical
+surfaces well below the roof, raising the mean to
+11.78 cm. Across all six homes 2,789/2,789 probes reach the walking
+roof, with median and p90 errors of 2.57 and 6.86 cm. The packed
+skyline gives 2.69 and 7.03 cm. The prior scene covered 2,762 probes
+with median and p90 errors of 12.14 and 57.40 cm.
 
 ## Replay
 
@@ -208,6 +275,7 @@ node test/architecture-frontages.mjs "$work/frontage-checks.json" "$prior"
 node test/street-cladding.mjs
 node test/covered-rows.mjs
 node test/balcony-rows.mjs
+node test/slope-front.mjs
 node test/house-rooms.mjs
 node test/survey-evidence.mjs
 ```

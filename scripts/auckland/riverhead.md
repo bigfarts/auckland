@@ -137,4 +137,36 @@ per-cover 95th percentile height residual is 11.1 cm across walking
 and packed representations. Two crossing paths per shelter test 1,010
 positions per level. The tests check all five archived spans, the
 preserved identities, shared supports and the separate roof and ground
-surfaces. The playground equipment is outside this measurement.
+surfaces. The playground equipment has a separate check.
+
+## Play frame
+
+The photograph from Pacific Environments shows timber posts, white
+bars with suspended handholds, a green slide, diagonal climbing rails
+and blue rope work. Two of the visible platforms are hexagonal in the
+aerial. Returns from both flights place them at 20.047 and 20.558 m.
+The two lower landings at the ends of the hanging run measure 19.244
+and 19.642 m. The ground below is roughly 18.66 m. The pole tops,
+handholds, rope connections and rounded moulding are estimates.
+This is a walking obstacle. Climbing and moving the equipment are
+outside the simulation.
+
+```sh
+node test/riverhead-play.mjs
+python3 scripts/auckland/riverhead-play.py /path/to/BA31_2122.laz /tmp/frame.json
+node test/riverhead-play.mjs /tmp/frame.json
+```
+
+The optional check uses the same flight sections as the reconstruction.
+It checks agreement with the survey, without measuring construction
+accuracy independently. Across 42 and 38 returns on the large decks
+the respective median vertical discrepancies are 1.0 and 1.6 cm.
+On the smaller landings, 8 and 18 returns give 5.4 and 7.3 cm.
+The slide has 11 surface returns, with a median discrepancy of 3.9 cm
+at close range. The 44 elevated measurements between the small landings
+give a median elevation of 20.971 m. They do not resolve individual
+handle positions, so the test compares only the bar elevation there.
+Seven walking lines check 567 positions at each walking level, including
+clearance under the suspended handles and the nearby shade. A single
+chunk owns the geometry and contacts. It leaves the school and shade
+records and the distant building silhouettes unchanged.

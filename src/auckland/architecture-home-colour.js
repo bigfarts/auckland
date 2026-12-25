@@ -109,23 +109,28 @@ export function infillPaint(p){
   return blend(shell[p.salt>>>2&7],p.trim,.334)
 }
 
+// A later roof observation can change the inferred date of the
+// joinery. Preserve the wall pigment used by the skyline when it does.
+export function modernTrim(m,p){
+  const schemeKey=scheme(m,p.roof)
+  // Group the metal trims and select one supporting colour. Carry
+  // the same cladding around window returns and the entrance soffit.
+  const darkWall=(p.body>>16)<121
+  const trim=schemeKey>>>13&7,choice=schemeKey&7
+  p.frame=blend(dark[trim],p.frame,.166)
+  p.trim=p.frame
+  p.cedar=wood[schemeKey>>>7&7]
+  p.accent=choice<4?p.cedar:choice<6||darkWall?shell[schemeKey>>>19&7]:iron[trim]
+  p.surround=choice<3?p.cedar:choice<5||darkWall?shell[schemeKey>>>9&7]:iron[trim]
+}
+
 export function coordinatedPaint(m,p){
   if(p.shed)return p
   const form=p.period==='villa'?11:p.brick?15:p.bungalow?13:12
   p.body=paintAt(Math.floor(m.x/60),Math.floor(m.z/60),p.body,p.salt%59,form)
-  const schemeKey=scheme(m,p.roof)
-  const individual=hash(p.salt,m.id,2785)
-  if(p.modern){
-    // Group the metal trims and select one supporting colour. Carry
-    // the same cladding around window returns and the entrance soffit.
-    const darkWall=(p.body>>16)<121
-    const trim=schemeKey>>>13&7,choice=schemeKey&7
-    p.frame=blend(dark[trim],p.frame,.166)
-    p.trim=p.frame
-    p.cedar=wood[schemeKey>>>7&7]
-    p.accent=choice<4?p.cedar:choice<6||darkWall?shell[schemeKey>>>19&7]:iron[trim]
-    p.surround=choice<3?p.cedar:choice<5||darkWall?shell[schemeKey>>>9&7]:iron[trim]
-  }else if(p.old){
+  if(p.modern)modernTrim(m,p)
+  else if(p.old){
+    const individual=hash(p.salt,m.id,2785)
     const trim=individual>>>16&7
     const pale=(p.body>>16)>197
     p.trim=blend(p.trim,shell[trim],.406)

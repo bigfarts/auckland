@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {unpackSheet} from '../../src/auckland/archive.js'
+import {domusPoint,domusPlan,domusStreet,domusPost,domusLouvre} from '../../src/auckland/architecture-domus-plan.js'
 import {ridgeOpenings,ridgePoint,ridgeSite} from '../../src/auckland/architecture-ridge-plan.js'
 import {cornerRows} from '../../src/auckland/architecture-corner-rows.js'
 import {shopElevation} from '../../src/auckland/architecture-shop-colours.js'
@@ -60,8 +61,8 @@ const rows=observedFaces.map(([id,stamp])=>{
   const p=photos.get(id)
   assert(p&&p.frames.size,'Missing street reference '+id)
   const frames=[...p.frames].sort((a,b)=>a-b)
-  // Show opposite ends of the observed pass. Give the reverse view
-  // its own link when it resolves an obscured elevation.
+  // Record the frame numbers at both ends of the pass, including a
+  // reverse view when it resolves an obscured elevation.
   let start=frames[0],end=frames.at(-1)
   if(end-start===1)end=start
   const detached=detachedHouses.get(id)
@@ -290,6 +291,27 @@ for(const [id,key,frames,faces] of [
   const sequence=row[2],views=[...new Set([...row.slice(4),...frames])].sort((a,b)=>a-b)
   for(const k of views)assert(sequences[sequence].frames[k]||panels.cameras[sequence].extra[k])
   row.splice(4,row.length-4,...views)
+}
+// Record only the eight Rose Road bays that can be checked in the
+// architect’s front photograph. Several floors occupy the same line.
+{
+  const raw=layer=>{
+    const path=new URL('../../Auckland-data/'+layer+'/-1_0.js',import.meta.url)
+    return gunzipSync(Buffer.from(readFileSync(path,'utf8').split('"')[3],'base64'))
+  }
+  const r=unpackSheet(raw('sheets'),false,raw('roofs')).b.find(domusPlan)
+  assert(r)
+  const slots=[]
+  for(let k=0;k<domusStreet.length-1;k++){
+    if(k===domusLouvre)continue
+    const l=domusStreet[k]+domusPost,h=domusStreet[k+1]-domusPost
+    slots.push([Math.round(l*100),Math.round(h*100)])
+  }
+  assert.equal(slots.length,8)
+  const line=[...domusPoint(domusStreet.at(-1),0),...domusPoint(0,0)].map(mm)
+  extras.push({id:r[0],stamp:structureStamp(r),segments:[[...line,slots]],
+    credit:'Rose Road Apartments · HMOA · David Straight',
+    note:'Eight groups of windows face Rose Road. Four floors overlap in plan. The stair screen between them is excluded. The rear windows are estimates.'})
 }
 // The museum cottages share opening positions with the walk. Do not count
 // doors, the hidden rear extension or the oblique west-facing estimates.

@@ -6,11 +6,11 @@ import {vicinityStamp} from './architecture-passage-stamp.js'
 import {pathBounds} from './world-math.js'
 
 const x=6909.975,z=3822,scale=.075
-const bounds=[[0,[9180,2350,9980,2350,9980,2820,9180,2820]]]
+const bounds=[[0,[9180,2350,10440,2350,10440,2820,9180,2820]]]
 const lots=[320920738,2239409227,1155448872,791866290]
 const cache=new WeakMap()
 function signed(s){
-  if(!s.b||!s.r||!s.a||vicinityStamp(s,bounds,.5)!==2345786698)return false
+  if(!s.b||!s.r||!s.a||vicinityStamp(s,bounds,.5)!==108879377)return false
   const found=[]
   for(const [k,,p] of s.a){
     if(k!==7)continue
@@ -29,7 +29,7 @@ export function villageCourt(s){
 
 function near(b,pad){
   const r=b.size*.5+pad
-  return Math.abs(b.cx-6951)<r+40&&Math.abs(b.cz-3857)<r+29&&
+  return Math.abs(b.cx-6977)<r+68&&Math.abs(b.cz-3853)<r+32&&
     villageCourt(b.region.at(6960,3865))
 }
 
@@ -55,6 +55,11 @@ function lines(x,z,bearing,stations,lo,hi){
   const c=Math.cos(bearing*Math.PI/180),s=Math.sin(bearing*Math.PI/180)
   return stations.map(u=>[x+c*u-s*lo,z+s*u+c*lo,x+c*u-s*hi,z+s*u+c*hi])
 }
+
+// The lower paved court runs under the terrace and meets path
+// 134493421. Keep the observed planted border on either side.
+const lower=[1185,518,1258,473,1265,468,1270,408,1420,312,1436,326,
+  1491,375,1525,392,1314,519,1262,504,1199,541]
 
 const white=[
   ...lines(342,259,44.6,[33,66.5,99,133,166,199.5,232,266.5,299,333],-13,48),
@@ -84,7 +89,7 @@ export function villagePaint(g,ink,b,pad=0,s=null){
     g.stroke()
   }
   const path=s?'#00cf00':'#00e9bf'
-  for(const q of [gardenWalk,porch,front,door])patch(q,path)
+  for(const q of [gardenWalk,porch,front,door,lower])patch(q,path)
   patch(drive,ink.tar)
   patch(turn,ink.tar)
   rules(white,ink.roadWhite)

@@ -232,9 +232,7 @@ https://kartaview.org/details/3590517/137
 https://www.openstreetmap.org/way/44673207
 https://doi.org/10.5069/G9HH6H8T
 
-Stepped terraces on Lone Tree Avenue, Te Atatū Peninsula. KartaView contributor 40982 and Grab, sequence 3590517, frames 439–452 on 22 August 2020. The adapted observations in scripts/auckland/covered-rows.json, scripts/auckland/street-cladding.json, their generated modules, src/auckland/streetscape-yard-survey.js and src/auckland/vegetation-photo-beds.js use CC BY-SA 4.0. Opening checks and estimated repeats are distinguished in scripts/auckland/covered-rows.md. No photographs are distributed. Regional Software Holdings Limited and LINZ, 2024 Auckland classified point cloud BA31_3533, CC BY 4.0. Street alignment © OpenStreetMap contributors, ODbL.
-https://kartaview.org/details/3590517/444
-https://kartaview.org/details/3590517/450
+Stepped terraces and the raked end house on Lone Tree Avenue, Te Atatū Peninsula. KartaView contributor 40982 and Grab, sequence 3590517, frames 439–452 on 22 August 2020. The adapted observations in scripts/auckland/covered-rows.json, scripts/auckland/street-cladding.json, their generated modules, src/auckland/streetscape-yard-survey.js and src/auckland/vegetation-photo-beds.js use CC BY-SA 4.0. Opening checks and estimated repeats are distinguished in scripts/auckland/covered-rows.md. No photographs are distributed. Regional Software Holdings Limited and LINZ, 2024 Auckland classified point cloud BA31_3533, CC BY 4.0. Street alignment © OpenStreetMap contributors, ODbL.
 https://creativecommons.org/licenses/by-sa/4.0/
 https://doi.org/10.5069/G9HH6H8T
 
@@ -1236,8 +1234,12 @@ https://peddlethorp.co.nz/projects/the-foundation-precinct/
 https://kalmar.co.nz/project/the-foundation-the-nathan-residences/
 https://www.thefoundationvillage.co.nz/journal/prime-minister-opens-the-foundation-in-historic-parnell-precinct
 
+Domus, 4–8 Rose Road
+Auckland 2024 laser survey BA31_1000_3750 © RSHL and Auckland Council, Auckland Council 2024–25 urban aerial imagery and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. OpenStreetMap way 948842806 and surrounding roads © OpenStreetMap contributors, ODbL 1.0. The interpretation of the façade, entries and roof uses Herriot Melhuish O’Neill Architects’ project description and David Straight’s photographs. No photographs are reproduced. Further sources and replay in scripts/auckland/domus.md.
+https://www.hmoa.net.nz/commercial/rose-road-apartments/
+
 Riverhead School, School Road
-Auckland 2024 LiDAR © RSHL and Auckland Council, Auckland Council 2024–25 7.5 cm aerial imagery BA31_1000_2122, NZ Building Outlines and parcel geometry © Toitū Te Whenua LINZ, CC BY 4.0. Campus and route references © OpenStreetMap contributors, ODbL 1.0. The two buildings, open gallery, hard courts and stairs interpret laser returns and public project information from Riverhead School, Pacific Environments, MPM and Kumeū Courier. Openings and finishes are estimates. No photographs are reproduced. Sources, site data and checks in scripts/auckland/riverhead.md.
+Auckland 2024 LiDAR © RSHL and Auckland Council, Auckland Council 2024–25 7.5 cm aerial imagery BA31_1000_2122, NZ Building Outlines and parcel geometry © Toitū Te Whenua LINZ, CC BY 4.0. Campus and route references © OpenStreetMap contributors, ODbL 1.0. The teaching blocks, open gallery, courts, stairs, shade structures and play frame interpret survey data and public project information from Riverhead School, Pacific Environments, MPM and Kumeū Courier. Openings and finishes are estimates. No photographs are reproduced. Sources, site data and checks in scripts/auckland/riverhead.md.
 
 Manurewa Central School
 Six classroom blocks and covered walks fitted to the 2024 Auckland laser survey © RSHL and Auckland Council and Auckland Council 2024–25 aerial imagery via LINZ, tile BB32_1000_1327. NZ Building Outlines © LINZ. CC BY 4.0. Derived plans and site references © OpenStreetMap contributors, ways 1062533317–1062533322, ODbL 1.0. School drawings and its grounds map informed the architectural interpretation. No plans or photographs are reproduced. Sources and controls in scripts/auckland/manurewa-central.md.

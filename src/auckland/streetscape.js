@@ -11,6 +11,7 @@ import {forkSigns} from './streetscape-gantries.js'
 import {underpasses} from './streetscape-underpasses.js'
 import {siloPlaza} from './streetscape-plaza.js'
 import {sportsGrounds} from './streetscape-court-kit.js'
+import {riverheadPlay} from './streetscape-riverhead.js'
 import {campusPaths} from './university-levels.js'
 import {campusLampPosts} from './night-lamps-campus.js'
 import {princesDetail} from './streetscape-princes-side.js'
@@ -35,6 +36,7 @@ export function streetscape(b){
   forkSigns(b)
   siloPlaza(b)
   sportsGrounds(b)
+  riverheadPlay(b)
   princesDetail(b)
   barrackWall(b)
   if(b.level<2){

@@ -48,7 +48,7 @@ function facade(f,layer){
   const notes=[]
   if(finish)notes.push('The mapped finish describes the whole building. Individual walls may vary.')
   if(e.windows){
-    if(!recordedWalls(f)?.pages)notes.push('Other window positions are estimates.')
+    if(!recordedWalls(f)?.pages&&!recordedWalls(f)?.credit)notes.push('Other window positions are estimates.')
   }else if(e.walls)notes.push('The photos document the wall finish. Window positions are estimates.')
   else notes.push(finish?'No window positions are linked to photos.':
     'No photos or mapped finishes are linked to this outline. Treat façade details as estimates.')
@@ -58,6 +58,8 @@ function facade(f,layer){
 
 function streetPhotos(f,layer){
   const record=recordedWalls(f)
+  if(record?.credit)return '<div class="source-photos"><span>Photo source</span><span>'+
+    record.credit+'</span></div><p>'+record.note+'</p>'
   if(record?.pages){
     const refs=record.pages.map(([title,url])=>'<a href="'+url+
       '" target="_blank" rel="noopener noreferrer">'+title+'</a>')
@@ -137,6 +139,7 @@ function observations(f,coords,layer){
       row('Building ID',f.id)+(dates?.details||'')+
       (addition?row('Adjoins LINZ building',addition.host):'')+
       (measured?.way?row('OSM way','<a href="https://www.openstreetmap.org/way/'+measured.way+'">'+measured.way+'</a>'):'')+
+      (f.lower!=null?row('Main outline',f.lower.toFixed(1)+' m'):'')+
       (e.modified?row('LINZ edit year',e.modified):'')+
       (e.iou==null?'':row('Area overlap',e.iou.toFixed(4)+' / 1'))+
       row('Valid grid cells',e.total?number(e.valid)+' of '+number(e.total):'—')+
@@ -166,7 +169,7 @@ export function describe(f,pages,failed,address,layer){
   }
   const body=el('record')
   body.innerHTML='<dl class="metrics">'+metric('Footprint',number(Math.round(f.area)),'m²')+
-    metric('Model height',f.height>0?f.height.toFixed(1):'—',f.height>0?'m':'')+'</dl>'
+    metric(f.lower!=null?'Highest tier':'Model height',f.height>0?f.height.toFixed(1):'—',f.height>0?'m':'')+'</dl>'
   if(e)body.insertAdjacentHTML('beforeend',observations(f,coords,layer))
   else{
     const text=document.createElement('p')

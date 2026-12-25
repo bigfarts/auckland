@@ -10,6 +10,7 @@ import {noise,pathBounds} from '../src/auckland/world.js'
 import {previousCentre} from '../src/auckland/architecture-placement.js'
 import {clearRoofs} from '../src/auckland/architecture-stack-data.js'
 import {extraRoofs} from '../src/auckland/architecture-stack-extra.js'
+import {datedStyle} from '../src/auckland/architecture-interval.js'
 import {stackRecords,continuousRoof} from '../src/auckland/architecture-stack-survey.js'
 import {solarPage,roofArrays} from '../src/auckland/architecture-solar.js'
 import {measuredSides} from '../src/auckland/architecture-street-cladding.js'
@@ -58,9 +59,9 @@ function checkMesh(m,x,z,tv,extension,stepped){
     const before=draw(m,x,z,level)
     page.set(m.id,stamp)
     const after=draw(m,x,z,level)
-    if(stepped){
-      // A newer stepped survey owns the whole roof. It must already be
-      // free of guessed fittings without consulting the old exclusion.
+    if(stepped||datedStyle(m)==='recent'){
+      // A newer stepped survey or a documented change from open ground
+      // already precludes the guessed stack without this older veto.
       assert.equal(before.stacks,0)
       assert.equal(before.aerials,0)
       assert(before.triangles>0)

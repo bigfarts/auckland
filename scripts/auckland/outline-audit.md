@@ -17,10 +17,17 @@ The map uses the walking viewer's decoded exterior rings and internal courtyards
 On the façade layer, green lines trace the photographed walls of buildings
 with measured windows. Blue lines mark walls with surface evidence alone.
 White strokes show window spans in plan. Several storeys can coincide.
-Select a building to see the source pages, including [KartaView frames](street-cladding.md),
+Select a building for the source credit. The atlas shows sequence and
+frame numbers for [KartaView](street-cladding.md) as text. The Rose Road
+spans use David Straight’s photographs for HMOA. Other sources include
 [angled views](oblique-fronts.md) and [museum photographs](https://bigfarts.github.io/auckland/survey.html?here=-1970,1179&id=3965685&layer=street&scale=11).
 The atlas fetches no street imagery. Trims, paint, hidden openings and
 repeated bays can still be estimates.
+
+The highest tier is the tallest recorded mass above the building datum,
+including a setback above a lower podium. The survey record gives the
+height of the main outline in that case. Antennas, spires and other
+landmark details can project above the mapped tiers.
 
 The finish records join closed OpenStreetMap building polygons to the
 current archive by overlap. A single candidate must share more than 78%

@@ -21,6 +21,7 @@ for(const mutate of [
   v=>v.b.find(q=>q[0]===-169263485759)[1][0]++,
   v=>v.b.find(q=>q[0]===3971014)[1][0]++,
   v=>v.r.find(q=>q[0]===98991079)[7][0]++,
+  v=>v.r.find(q=>q[0]===134493421)[7][0]++,
   v=>v.a[19][2][0]++,
   v=>v.a.push([7,'',v.a[21][2]])
 ]){
@@ -75,6 +76,9 @@ try{
     const asphalt=(x,z)=>tar.some(q=>within(q,x,z))
     for(const p of [[316,363],[495,505],[851,635],[740,697],[620,654]])assert(asphalt(...p))
     for(const p of [[660,513],[527,393],[180,327],[260,247],[914,527],[834,367]])assert(!asphalt(...p))
+    const court=patches.filter(q=>q[0]===(size?'#00e9bf':'#00cf00')).map(q=>q[1])
+    assert(court.some(q=>within(q,1345,420)))
+    assert(!court.some(q=>within(q,1232,468)))
     assert.equal(strokes.length,size?1:2)
     const [ink,width,white]=strokes[0]
     assert.equal(ink,size?deck.roadWhite:'#ffed00')

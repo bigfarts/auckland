@@ -117,6 +117,19 @@ def fit(row, points, perimeter=None):
     sub = points[np.sum((points[:,:2]-[x,z])**2, axis=1) < 30**2]
     u, w = ((sub[:,:2]-[x,z]) @ A).T
     y = sub[:,2]-row['datum']
+    # Open shade roofs can be too light for the building-only class.
+    # Confirm broad support in the exposed area, including unclassified
+    # first returns. Keep low returns in those classes in the denominator.
+    for index, l, r, a, d in row.get('overhangChecks', []):
+        (x0, x1, z0, z1), planes = row['roofs'][index]
+        assert x0 <= l < r <= x1 and z0 <= a < d <= z1 and len(planes) == 1
+        h, dx, dz = planes[0]
+        area = (u > l) & (u < r) & (w > a) & (w < d)
+        first = area & np.isin(sub[:, 3], [1, 6]) & (sub[:, 4] == 1)
+        good = first & (np.abs(y-h-dx*u-dz*w) < .155)
+        cells = np.histogram2d(u[good], w[good], bins=(4, 3), range=((l, r), (a, d)))[0]
+        assert cells.min() >= 3 and good.sum() >= .75*first.sum()
+        print(row['id'], 'overhang', index, good.sum(), '/', first.sum(), 'smallest cell', int(cells.min()))
     mask = (sub[:,3]==6) & (sub[:,4]==1)
     u, w, y = u[mask], w[mask], y[mask]
     roofs = row['roofs']
@@ -338,6 +351,8 @@ def check_windows(row, photos, wings):
         if checks is None:
             continue
         assert len(checks) == len(panel['windows']) and not panel.get('reverse')
+        narrow = panel.get('narrow', [])
+        assert set(narrow).issubset(range(len(checks))) and len(set(narrow)) == len(narrow)
         f, start = panel['face'], panel.get('start', 0)
         a, b = row['path'][f], row['path'][(f+1) % len(row['path'])]
         if panel.get('slats'):
@@ -347,7 +362,7 @@ def check_windows(row, photos, wings):
             l, r, low, high, bars, rails = box
             light = [l-start, r-start, low, high, [x-start for x in bars], rails]
             samples.verify_windows(wall, sequence, [photos], frames, [light],
-                                   registered=True, visible=True, jamb_channels=channels)
+                                   registered=True, visible=True, jamb_channels=channels, narrow=i in narrow)
             if panel.get('segment') and panel['segment'][0] == i:
                 check_segment(samples, wall, sequence, photos, frames, light, *panel['segment'][1:])
             if panel.get('slats'):

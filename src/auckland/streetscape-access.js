@@ -48,6 +48,7 @@ import {attachedCandidate,attachedPlan} from './architecture-attached.js'
 import {hasEntry,recordedRow} from './architecture-entrances.js'
 import {attachedLinks,lobbyCandidate,lobbyLinks,terraceWalks} from './streetscape-attached.js'
 import {fireStationDrives,stationDrive} from './architecture-public-drives.js'
+import {domusCut} from './architecture-domus-grounds.js'
 import {shopAprons,customerAprons,hallAccess,hallAprons,upperApproach} from './streetscape-hardstand.js'
 import {awateaApproach} from './architecture-awatea-plan.js'
 import {landingPlan,landingCourt,landingCuts} from './architecture-te-tiki-plan.js'
@@ -1013,7 +1014,7 @@ export function accessPaths(b,padMetres=0){
     const lot=frontagePlan(b,m)
     // Only the kerb needs this interval. Never paint an extra path
     // through the house or count it as an opening in a garden fence.
-    const cut=!lot&&doorCuts.get(m)
+    const cut=!lot&&(doorCuts.get(m)||domusCut(m.r))
     if(cut&&Math.abs(cut.ax-b.cx)<r+12&&Math.abs(cut.az-b.cz)<r+12)
       (paths.garageCuts??=[]).push(cut)
     let links=lot?(lot.allPaths||lot.paths):rowWalks(b,m)

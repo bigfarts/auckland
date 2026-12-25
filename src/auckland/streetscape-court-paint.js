@@ -81,6 +81,25 @@ function volleyball(g,q){
   })
 }
 
+// Four independent sides, from the positive long axis round to
+// the negative short axis. Keep the shallow rim inside the measured
+// perimeter. No rink count, markings or net are inferred.
+function bowlingGreen(g,q){
+  const {left:l,back:w,length,width}=q
+  g.fillStyle=q.ink
+  g.fillRect(-l,-w,length,width)
+  // Use the same material slot along the narrow ditch so that
+  // filtered edges never blend through marked court paint.
+  g.fillStyle='rgb(14,190,243)'
+  const d=.24+.16
+  for(let i=0;i<4;i++){
+    const strip=q.rim>>(i*2)&3
+    if(!strip)continue
+    if(i%2)g.fillRect(-l,i===1?w-d:-w,length,d)
+    else g.fillRect(i===0?l-d:-l,-w,d,width)
+  }
+}
+
 export function sportPaving(g,b,pad){
   const list=[...courts(b.region,b.cx,b.cz,b.size*.5+pad)]
   if(!list.length)return
@@ -89,8 +108,14 @@ export function sportPaving(g,b,pad){
   g.save()
   g.setLineDash([])
   for(let pass=0;pass<2;pass++)for(const q of list){
+    if(!pass&&q.ink)continue
     g.save()
     g.transform(q.tx,q.tz,-q.tz,q.tx,q.x,q.z)
+    if(q.ink){
+      bowlingGreen(g,q)
+      g.restore()
+      continue
+    }
     g.fillStyle=style(q.colour)
     if(!pass)g.fillRect(-q.left,-q.back,q.left+q.right,q.back+q.front)
     else{

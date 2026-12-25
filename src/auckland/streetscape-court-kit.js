@@ -6,7 +6,7 @@
 // School combination goals: https://www.stratasports.co.nz/product/primary-reversible-basketball-netball-tower/
 import {groundAt} from './streetscape-height.js'
 import {basket} from './streetscape-plaza.js'
-import {courts,courtPosition,playingSize,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE} from './streetscape-courts.js'
+import {courts,courtPosition,playingSize,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,BOWLS} from './streetscape-courts.js'
 
 const white=0xd4d6cf,steel=0x8d9692,black=0x263737
 const road=r=>!(r.flags&6)&&(r.k<=14||r.k===16||r.k===17||r.k===21)
@@ -81,7 +81,7 @@ function endPlan(b,q,side){
   return {q,x,z,u,ax,az,side,base,basketball,combo,shared}
 }
 
-export function* courtKits(b){
+export function* courtKits(b,withBanks=false){
   for(const q of courts(b.region,b.cx,b.cz,b.size*.5+1.8)){
     if(q.kind&(BASKET|NETBALL)){
       for(const side of q.kind&SINGLE?[1]:[-1,1]){
@@ -92,7 +92,9 @@ export function* courtKits(b){
         const kit=endPlan(b,q,side)
         if(kit)yield kit
       }
-    }else if(b.covers(q.x,q.z)){
+    }else if(q.kind===BOWLS){
+      if(withBanks&&q.rim&&b.covers(q.x,q.z))yield {q,bank:true}
+    }else if(q.kind&(TENNIS|VOLLEY)&&b.covers(q.x,q.z)){
       const kit=netPlan(b,q,q.kind&TENNIS?TENNIS:VOLLEY)
       if(kit)yield kit
     }
@@ -172,8 +174,42 @@ function courtNet(b,kit){
     }else for(const sign of [-1,1])b.hit(sign*half,0,.16,.16)
   })
 }
+// Model a low bank only along sides with a verified outer strip.
+// World Bowls, Performance Standards for Flat Green Bowls Surfaces,
+// The Ditch / The Bank. The 23 cm step is traversable on foot.
+function greenBanks(b,q){
+  const corners=[[1,-1],[1,1],[-1,1],[-1,-1]]
+  const side=i=>q.rim>>(2*(i&3))&3
+  const colours=[0,0x404d47,0x8d9085,0x255f62]
+  const tops=[0,0x717970,0xbab9ae,0x408281]
+  for(let i=0;i<4;i++){
+    const tone=side(i)
+    if(!tone)continue
+    const [ax,az]=corners[i],[bx,bz]=corners[(i+1)&3]
+    const n=Math.ceil((i%2?q.length:q.width)/(b.level?4:1.94))
+    const section=t=>{
+      const u=ax+(bx-ax)*t,v=az+(bz-az)*t
+      const at=d=>courtPosition(q,u*(q.left-d),v*(q.back-d))
+      const [x,z]=at(.16),[X,Z]=at(0)
+      const h=groundAt(b,(x+X)*.5,(z+Z)*.5)
+      return [[x,h-.12,z],[x,h+.23,z],[X,h+.23,Z],[X,h-.12,Z]]
+    }
+    let a=section(0)
+    if(!side(i-1))b.face('paint',colours[tone],...a)
+    for(let j=1;j<=n;j++){
+      const c=section(j/n)
+      b.face('paint',colours[tone],a[0],c[0],c[1],a[1],null,[.47,.47,1,1])
+      b.face('paint',tops[tone],a[1],c[1],c[2],a[2])
+      b.face('paint',colours[tone],a[2],c[2],c[3],a[3],null,[1,1,.56,.56])
+      a=c
+    }
+    if(!side(i+1))b.face('paint',colours[tone],...a.reverse())
+  }
+}
+
 export function sportsGrounds(b){
-  for(const kit of courtKits(b)){
+  for(const kit of courtKits(b,true)){
+    if(kit.bank){greenBanks(b,kit.q);continue}
     if(kit.net){courtNet(b,kit);continue}
     const {q,ax,az,side,base,basketball,combo,shared}=kit
     const angle=Math.atan2(-q.tx*side,-q.tz*side)

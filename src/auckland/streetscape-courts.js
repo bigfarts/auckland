@@ -1,10 +1,11 @@
 // Open-air sport surfaces. One record per physical pitch, even where
 // the source supplies coincident outlines for different games. Paving,
 // the nets and goals, and planting clearance share the same footprint.
+import greens from './streetscape-green-survey.js'
 import pages from './streetscape-court-survey.js'
 import {nearSegment} from './world.js'
 
-export const TENNIS=1,NETBALL=2,BASKET=4,VOLLEY=8,SINGLE=16
+export const TENNIS=1,NETBALL=2,BASKET=4,VOLLEY=8,SINGLE=16,BOWLS=64
 const cells=new WeakMap(),checked=new WeakMap(),empty=[]
 const margin=33
 
@@ -63,9 +64,9 @@ function clear(w,q){
   return true
 }
 function unpack(s){
-  const raw=pages[s.i*32768+s.j]
-  if(!raw)return empty
-  const bytes=Uint8Array.from(atob(raw),c=>c.charCodeAt(0))
+  const key=s.i*32768+s.j,raw=pages[key],lawn=greens[key]
+  if(!raw&&!lawn)return empty
+  const bytes=Uint8Array.from(atob(raw||'')+atob(lawn||''),c=>c.charCodeAt(0))
   const v=new DataView(bytes.buffer),list=[]
   for(let i=0;i<bytes.length;i+=18){
     const id=v.getUint32(i,true)
@@ -73,6 +74,16 @@ function unpack(s){
     const length=v.getUint16(i+8,true)*.01,width=v.getUint16(i+10,true)*.01
     const turn=v.getUint16(i+12,true)*Math.PI/32768,tx=Math.cos(turn),tz=Math.sin(turn)
     const kind=bytes[i+14],colour=bytes[i+15],ends=v.getUint16(i+16,true)
+    // Outdoor greens store their four independently observed edge
+    // colours and turf pigment in place of a court's extra run-off.
+    if(kind===BOWLS){
+      const left=length*.5,back=width*.5,radius=Math.hypot(left,back)
+      const mottled=ends>>15
+      const red=10+Math.round((ends&63)*.5)+18*mottled
+      const ink='rgb('+red+','+(190+(ends>>6&31))+','+(242+(ends>>11&15))+')'
+      list.push({id,x,z,tx,tz,kind,length,width,left,right:left,front:back,back,radius,ink,rim:colour})
+      continue
+    }
     const right=length*.5+(ends&15)*.32,front=width*.5+((ends>>4)&15)*.32
     const left=length*.5+((ends>>8)&15)*.32,back=width*.5+(ends>>12)*.32
     const radius=Math.hypot(Math.max(left,right),Math.max(back,front))

@@ -24,15 +24,41 @@ function edge(b,q){
     b.face('paint',tile,G(seat),H(seat),wall(d,seat),wall(a,seat))
     b.face('paint',cap,E(lip),F(lip),H(lip),G(lip))
     if(!b.level)b.line(...E(lip),...F(lip),.027,.176,cap,'metal')
+    if(i===1)end(a,c,d,f)
+    if(i===n)end(d,f,a,c)
     a=d;c=f
   }
-  for(const [p,g] of [[x,-z],[l,-r]]){
-    const k=p===x?1:-1
-    const w=p+.072*k
-    b.box(w,(seat+low)*.5,(g+deep)*.5,.144,seat-low,g-deep,colour,'plaster')
-    b.box(w,(lip+seat)*.5,(g+deep)*.5,.144,lip-seat,g-deep,colour,'plaster')
-    if(!b.level)b.box(w,lip+.007,(g+deep)*.5,.164,.023,g-deep+.01,cap,'metal')
+  // The soffit and tiled floor already span the entire width. Close
+  // only the exposed sides and upstands, sharing the last arc segment.
+  function end(p,g,d,f){
+    const k=Math.sign(d-p),j=p+k*Math.min(.144,Math.abs(d-p))
+    const h=g+(f-g)*(j-p)/(d-p)-.14
+    function side(tint,A,B,C,D){
+      if(k>0)b.face('plaster',tint,A,B,C,D)
+      else b.face('plaster',tint,D,C,B,A)
+    }
+    side(colour,[p,low,g],[p,lip,g],[p,lip,deep],[p,low,deep])
+    side(colour,[j,seat,deep],[j,lip,deep],[j,lip,h],[j,seat,h])
+    side(cap,[p,lip,g-.14],[j,lip,h],[j,lip,deep],[p,lip,deep])
+    if(!b.level)b.box((p+j)*.5,lip+.007,(g+deep)*.5,Math.abs(p-j)+.02,.023,g-deep+.01,cap,'metal')
   }
+}
+
+// Closed masonry beside the steps continues under the landing.
+// Its sloping head is measured separately from the walkable treads.
+function stairSkirt(b,{skirt,back,colour},grade){
+  const [l,r,toe,landing,y,h]=skirt
+  const base=Math.min(grade(l,toe),grade(r,toe),grade(l,back),grade(r,back))-.19
+  const side=[.53,.53,.96,.96]
+  const face=(a,c,d,e)=>b.face('plaster',colour,a,c,d,e,null,side)
+  face([l,base,-toe],[r,base,-toe],[r,y,-toe],[l,y,-toe])
+  face([r,base,-back],[l,base,-back],[l,h,-back],[r,h,-back])
+  for(const [p,q,u,v] of [[toe,landing,y,h],[landing,back,h,h]]){
+    face([l,base,-q],[l,base,-p],[l,u,-p],[l,v,-q])
+    face([r,base,-p],[r,base,-q],[r,v,-q],[r,u,-p])
+    b.face('plaster',colour,[l,u,-p],[r,u,-p],[r,v,-q],[l,v,-q])
+  }
+  if(b.level<2)b.hit((l+r)*.5,-(toe+back)*.5,r-l,back-toe)
 }
 
 export function balconyRuns(b,section,datum,p){
@@ -42,6 +68,7 @@ export function balconyRuns(b,section,datum,p){
     for(const q of section.balconies){
       edge(b,q)
       if(!q.terrace)continue
+      if(q.skirt)stairSkirt(b,q,grade)
       const {back,low,columns,colour}=q
       const [left,right,front,h,rail]=q.terrace
       const base=Math.min(...[left,right].map(t=>grade(t,front)))-.28

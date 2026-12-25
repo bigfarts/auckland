@@ -9,6 +9,7 @@ import {completedCampbell} from './architecture-campbell-mass.js'
 import {nearCampbell} from './architecture-campbell-plan.js'
 import {pot,albanBox,campbellBoxes,empireBoxes,graftonBeds,ficklingBeds} from './vegetation-entry-boxes.js'
 import {nathanPlants} from './architecture-nathan-grounds.js'
+import {domusPlants} from './architecture-domus-grounds.js'
 import {spanPlants} from './architecture-span-plan.js'
 import {awateaPlants} from './architecture-awatea-grounds.js'
 import {ridgeBeds} from './architecture-ridge-gardens.js'
@@ -62,6 +63,7 @@ export function gardenAccents(site,place){
   graftonBeds(b)
   ficklingBeds(b)
   nathanPlants(b,pot)
+  domusPlants(b,pot)
   spanPlants(b,pot)
   awateaPlants(b,pot)
   kawanaPlants(b,pot)

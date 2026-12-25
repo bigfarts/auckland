@@ -1,5 +1,6 @@
 // 221 Abbotts Way. The source checks, levels and limits of the room
 // evidence are in scripts/auckland/village-wings.md.
+import * as T from '../../vendor/three/three.module.js'
 import {surfaceFacets,drawSurveyRoof} from './architecture-roof-survey.js'
 import {wallSpans} from './architecture-survey-shell.js'
 import {facade} from './architecture-survey-wall.js'
@@ -30,6 +31,18 @@ function guard(w,l,r,y){
   for(let i=1;i<n;i++){
     const x=l+(r-l)*i/n,d=i%6?.013:.023
     w.fill(x-d,x+d,y+.117,y+.942,offset,rail,'paint')
+  }
+}
+
+// Adjacent rail sections have the same setback, but meet at the
+// intersection of the two offset faces, not at the slab vertices.
+function terraceRail(b,p,run,y){
+  if(b.level===3)return
+  for(const [i,e] of run.entries()){
+    const join=a=>a?-.237*(e.nz*a.nx-e.nx*a.nz)/(1+e.nx*a.nx+e.nz*a.nz):0
+    const w=facade(b,e,p,.285),l=join(run[i-1]),r=e.w+join(run[i+1])
+    guard(w,l,r,y)
+    if(i&&b.level<2)w.bar(l,y,l,y+1.008,.048,.045,rail)
   }
 }
 
@@ -156,6 +169,129 @@ function terraceLights(w,width,low,top,n,doors){
   }
 }
 
+// The roof of the recessed wing is a continuation of the cafe deck.
+// Cut the green panels out of the surface. Stacked colour decals here
+// would collapse onto the slab after skyline quantisation.
+function upperCourt(b,lines,pt,top){
+  const edge=lines.slice(2,13).map(e=>[e.x,e.z])
+  const turf=[
+    [[60.39,-18.5],[64.75,-18.5],[67.85,-15.27],[67.85,-10.55],[64.73,-10.55]],
+    [[77.67,-15.35],[83.91,-15.35],[87.8,-19.39],[92.81,-14.5],[88.90,-10.53],[77.67,-10.53]],
+    [[90.86,-22.02],[94.88,-26.19],[99.24,-21.95],[95.19,-17.8]],
+    [[59.46,-12.68],[62.69,-7.29],[62.69,-2.85],[59.46,-2.85]],
+    [[66.25,-7.05],[79.71,-7.05],[79.71,-2.76],[66.25,-2.76]]
+  ].map(q=>q.map(([u,v])=>pt(u,v)))
+  const plate=(outer,inner,y,colour,up=true)=>{
+    const all=[outer,...inner].flat()
+    const vec=q=>q.map(([x,z])=>new T.Vector2(x,z))
+    const at=i=>[all[i][0],y,all[i][1]]
+    for(const [i,j,k] of T.ShapeUtils.triangulateShape(vec(outer),inner.map(vec))){
+      const tri=up?[at(i),at(k),at(j)]:[at(i),at(j),at(k)]
+      b.face('plaster',colour,...tri,null,tri.flatMap(([x,,z])=>[x*.57,z*.57]))
+    }
+  }
+  plate(edge,[],top-.32,stone,false)
+  plate(edge,turf,top,0xbaaaa1)
+  for(const ring of turf)plate(ring,[],top,0x727d56)
+}
+
+function pier(w,x,foot,top,slabs){
+  const column=(low,high,d,tone)=>{
+    w.band(x-d,x+d,low,high,d,-d,tone)
+    w.poly([[x+d,low],[x-d,low],[x-d,high],[x+d,high]],tone,-d)
+  }
+  column(foot,top+1.144,.394,cream)
+  column(top+1.144,top+1.254,.467,stone)
+  if(!w.far)for(const y of slabs){
+    column(y-.444,y-.32,.467,rim)
+    column(y-.32,y-.261,.443,stone)
+  }
+}
+
+function gardenFixtures(b,plane,top){
+  // Dark transverse screen runs, at the positions of the raised
+  // returns on the two long sides of the path and across the turf.
+  const box=(u,v,x,z,rise,depth,colour,base=top)=>{
+    const w=plane(u,v,x,z),d=w.e.w
+    w.band(0,d,base,base+rise,depth,-depth,colour)
+    w.poly([[d,base],[0,base],[0,base+rise],[d,base+rise]],colour,-depth)
+  }
+  for(const [a,f,c,d] of [
+    [60.69,-17.82,64.55,-10.84],[59.26,-13.02,62.79,-7.52],
+    [65.08,-10.47,68.05,-10.47],[77.87,-10.43,86.36,-10.43],
+    [66.92,-7.32,73.48,-7.32],[75.04,-7.32,79.81,-7.32],
+    [88.44,-19.64,94.98,-13.25],[91.09,-21.63,94.61,-18.13],
+    [97.08,-21.75,101.52,-17.41],[95.91,-16.91,99.51,-13.46]
+  ]){
+    const n=Math.ceil(Math.hypot(a-c,f-d)/2.74)
+    const t=i=>[a+(c-a)*i/n,f+(d-f)*i/n]
+    for(let j=0;j<n;j++)box(...t(j+.04),...t(j+.96),1.03,.128,0x465c58)
+  }
+  if(b.level>=2)return
+  for(const [u,v] of [[71.28,-12.54],[74.72,-14.35],[75.56,-11.93]]){
+    box(u-.88,v,u+.88,v,.397,.307,0x8e7f70)
+  }
+  // Low returns and the orthophoto locate the groups. The individual
+  // chairs and table construction are estimates at the walking level.
+  for(const [u,v,w] of [[65.22,-14.31,0],[70.81,-4.13,0],[76.31,-5.28,0],
+    [87.41,-15.46,.775],[95.8,-21.6,.775]]){
+    const at=(a,d,t)=>[u+a*Math.cos(t)-d*Math.sin(t),v+a*Math.sin(t)+d*Math.cos(t)]
+    box(...at(-.104,0,w),...at(.104,0,w),.649,.097,rail)
+    box(...at(-.491,0,w),...at(.491,0,w),.067,.471,0xd2c5b3,top+.649)
+    if(b.level)continue
+    for(let j=0;j<4;j++){
+      const a=w+j*Math.PI*.5
+      box(...at(-.187,.79,a),...at(.187,.79,a),.442,.169,0x827c71)
+      box(...at(-.187,.961,a),...at(.187,.961,a),.555,.045,0xaf9e86,top+.345)
+    }
+  }
+}
+
+function easternGallery(b,lines,site,p,pt,plane,top){
+  const {base}=p,{posts,inset}=site.east
+  upperCourt(b,lines,pt,top)
+  for(const e of lines.slice(6,12)){
+    const w=facade(b,e,p)
+    w.fill(0,e.w,top-.32,top,0,rim)
+    if(!w.far)w.band(0,e.w,top-.116,top+.012,.051,-.008,stone)
+  }
+  terraceRail(b,p,lines.slice(6,14),top)
+  for(const [u,v] of posts){
+    const turn=u>84
+    pier(plane(u,v,u+1,turn?v+1:v),0,base-1.49,top,[top])
+  }
+  // The lower wall is recessed behind the open arcade. Ground hits
+  // extend more than a metre past the lip at the middle court.
+  for(let j=0;j<inset.length-2;j+=2){
+    const w=plane(...inset.slice(j,j+4)),r=w.e.w
+    const floor=base+(j>=8?2.53:1.95)
+    w.fill(0,r,base-1.51,floor,0,rim)
+    terraceLights(w,r,floor,top-.32,Math.max(1,Math.round(r/3.42)),j===4)
+  }
+  // A sloping return between the bank and the low court. Use a
+  // retaining face below the measured lip instead of burying glazing.
+  const level=u=>base+2.37-.064*(u-48)
+  const on=(u,v,h)=>{const [x,z]=pt(u,v);return [x,h,z]}
+  const path=[[46,-15.12],[48.4,-17.52],[58.95,-17.53],[58.95,-19.21],[47.4,-19.21],[45.95,-16.2]]
+  const at=([u,v])=>on(u,v,level(u))
+  for(let i=1;i<path.length-1;i++)b.face('paint',stone,at(path[1]),at(path[i+1]),at(path[(i+2)%path.length]))
+  for(let i=2;i<path.length;i++){
+    const a=path[i],c=path[(i+1)%path.length]
+    const floor=base-1.51
+    b.face('paint',rim,on(...a,floor),on(...c,floor),at(c),at(a))
+    if(b.level>=2||i===2)continue
+    const w=plane(...a,...c)
+    const left=level(a[0]),right=level(c[0])
+    w.bar(0,left+.978,w.e.w,right+.978,.012,.05,rail)
+    const n=Math.ceil(w.e.w/(b.level?.39:.162))
+    for(let j=1;j<n;j++){
+      const x=w.e.w*j/n,y=left+(right-left)*j/n
+      w.fill(x-.016,x+.016,y,y+.978,.012,rail,'paint')
+    }
+  }
+  gardenFixtures(b,plane,top)
+}
+
 // A terrace inferred as a small separate pitched house from above.
 // Its ends follow the returns of the three-storey building behind it.
 // The two balcony slabs share the same open front and four piers.
@@ -165,6 +301,10 @@ export function villageTerrace(b,m,site,lines){
   const p={base,body:cream,material:'plaster',salt:61}
   const pt=(u,v)=>[m.s.x+origin[0]+c*u-t*v,m.s.z+origin[1]+t*u+c*v]
   const plane=(u,v,x,z)=>facade(b,edges([pt(u,v),pt(x,z)])[0],p)
+  easternGallery(b,lines,site,p,pt,plane,top)
+  // The cafe has its own lower slab. Recover its original return for
+  // the soffit and keep the join at the upper walking level open.
+  lines=edges([...lines.slice(0,3),...lines.slice(12)].map(e=>[e.x,e.z]))
   for(const y of [middle,top]){
     const at=({x,z},height)=>[x,height,z]
     // Fan from the right hand return. The left end is concave.
@@ -173,13 +313,13 @@ export function villageTerrace(b,m,site,lines){
       b.face('paint',0xb8a9a0,at(a,y),at(d,y),at(f,y))
       b.face('paint',stone,at(f,y-.32),at(d,y-.32),at(a,y-.32))
     }
-    for(const e of lines.slice(2,5)){
+    for(const e of lines.slice(y===top?3:2,5)){
       const w=facade(b,e,p)
       w.fill(0,e.w,y-.32,y,0,rim)
       if(w.far)continue
       w.band(0,e.w,y-.116,y+.012,.051,-.008,stone)
-      guard(facade(b,e,p,.285),0,e.w,y)
     }
+    if(y===middle)terraceRail(b,p,lines.slice(2,5),y)
   }
   // The wall underneath is set back. Do not seal the walking strip
   // between the piers and the glazing with a floor-to-ceiling panel.
@@ -199,19 +339,7 @@ export function villageTerrace(b,m,site,lines){
   terraceLights(wall,wall.e.w,floor,middle-.32,7,true)
   terraceLights(wall,wall.e.w,middle,top-.32,7,false)
   const w=plane(46,front,23,front)
-  for(const u of piers){
-    const x=46-u
-    const column=(low,high,d,tone)=>{
-      w.band(x-d,x+d,low,high,d,-d,tone)
-      w.poly([[x+d,low],[x-d,low],[x-d,high],[x+d,high]],tone,-d)
-    }
-    column(base-1.49,top+1.144,.394,cream)
-    column(top+1.144,top+1.254,.467,stone)
-    if(!w.far)for(const y of [middle,top]){
-      column(y-.444,y-.32,.467,rim)
-      column(y-.32,y-.261,.443,stone)
-    }
-  }
+  for(const u of piers)pier(w,46-u,base-1.49,top,[middle,top])
   // Two transverse dividers and the low furniture between them are
   // visible in the aerial and in both flight lines.
   const stand=(u,v,d,length,h,colour)=>{

@@ -144,7 +144,7 @@ export function gardenWall(b,e,lo,hi,s,join,scoria){
   const pier=screen?.pier??(stone?.293:brick?.23:block?.278:.273)
   const id=stone?'aggregate':brick?'homeBrick':block?'archBlock':'plaster'
   const depth=stone&&s.boards?.thickness
-  const w=depth||(stone?.226:brick?.211:block?.191:.197)
+  const w=depth||(plain&&kind==='wall'&&s.boards.thickness)||(stone?.226:brick?.211:block?.191:.197)
   // Mortar belongs to the bed behind each stone. At block scale
   // retain the average face colour when the relief is omitted.
   const paint=stone?(!b.level&&s.boards?.mortar)||shade(col,.761):col

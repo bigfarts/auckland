@@ -105,7 +105,7 @@ The separate inferred house −169263485759 is the front terrace.
 The 2024–25 image on BA32_1000_4315 shows the pale tiled surface,
 furniture and four pier caps. The Sto photograph facing the pond
 shows the open gallery, balusters, doors and piers. The slab now
-meets three actual segments of 3971014. Its 201.44 m² outline
+meets three actual segments of 3971014. Its 201.44 m² cafe wing
 encloses the old 115.26 m² survey rectangle. The new profile
 preserves the old ID and datum. The measured upper slab is 5.74 m
 above the main building datum, 6.04 m above the terrace datum.
@@ -143,12 +143,13 @@ main roof controls above. All single class 6 returns 35 cm or more
 inside the corresponding footprint count, including returns on
 rails and furniture. On 1,759 common rays the absolute error
 decreases by over 10 cm on 1,226 walking rays and increases by
-over 10 cm on 111. The walking mesh uses 1,858 triangles, down
-from 7,136. The block mesh uses 696 triangles, up from 82.
+over 10 cm on 111. The face counts below include the new
+garden beyond the cafe. This original footprint accounts for
+1,858 walking and 696 block triangles before adding that wing.
 
 | Mean absolute error in metres | Walking | Block | Packed |
 | --- | --- | --- | --- |
-| Original, 1,759 rays | 0.315 | 0.314 | 0.311 |
+| Original, 1,759 rays | 0.314 | 0.314 | 0.311 |
 | Revised, same rays | 0.105 | 0.115 | 0.121 |
 | Full revised deck, 2,734 rays | 0.148 | 0.156 | 0.163 |
 
@@ -200,3 +201,64 @@ rules, 24 have a mean brightness advantage above 20 on the 8-bit
 scale. The partly obscured southwest separator has 7.3. Both
 yellow rules have a red-green versus blue contrast gain above 12.
 These are source alignment checks on the imagery used for tracing.
+
+## Upper garden above the bowling green approach
+
+The 201.44 m² cafe adjoins another 845.28 m² of upper terrace.
+The supplement follows the three short adjoining walls and
+terminates on the diagonal eastern wing. The registered plan totals
+1,046.72 m², with unchanged ID, original source footprint, access
+lane and addresses. All three meshes share the terrace edge. The
+walking surface of the upper garden is exterior scenery. The lower
+arcade remains open beside the paved court and the path round the
+bowling green. The sloping western lip is solid.
+
+The 2024–25 vertical imagery and laser line 2492 locate the broken
+perimeter, green panels, screen runs, groups of furniture and 14
+pier caps. The additional perimeter was checked on line 2392. Its
+139 cap hits have median centres within 36 cm of their assigned
+posts. The largest median height difference is 6.4 cm. The 31
+hits on the slope have a 5.7 cm median absolute error. Under the
+middle bays the open floor carries 63 hits beyond the edge. Exact
+wall setbacks, windows, column sections, handrails, the continuation
+into deep shadow and movable objects are estimates.
+
+The elevated surface was partly classified as vegetation. Of the
+2,597 single class 5 returns on the reserved line, 2,289 lie
+between 5.59 m and 5.84 m over the main datum. The exterior
+surface is green in parts of the photo, with little evidence for
+tree crowns. The revised footprint rules out four false stems.
+Two more are explicitly rejected at their original cells and
+heights while the gallery registration is current. The latter
+would otherwise shift onto the path. Lower plantings in the
+border follow 13 measured clusters at ground level. The forms
+and number of individual plants within each group are estimated.
+
+```sh
+node test/village-terrace.mjs
+node test/village-drive.mjs
+python scripts/auckland/village-terrace.py CL2_BA32_2024_1000_4315.laz CL2_BA32_2024_1000_4215.laz
+```
+
+The extra replay uses every single return except noise classes
+7 and 18 at least 35 cm inside the new wing on flight 2392. It
+retains 120 observations below 3 m and 103 above 7.1 m. The line
+is a check of new geometry within one campaign. Both lines had
+already informed the shared cafe height. The original archive
+covers none of these 6,248 rays in any of the three meshes.
+
+| Absolute error, 6,248 new rays | Walking | Block | Packed |
+| --- | --- | --- | --- |
+| Mean, m | 0.305 | 0.304 | 0.301 |
+| Median, m | 0.041 | 0.041 | 0.036 |
+| 95th percentile, m | 1.016 | 1.016 | 1.011 |
+
+The cafe and upper garden together use 5,922 walking and 2,282
+block triangles, compared with 7,244 and 82 on the original
+inferred house at this revision. The two signatures for the old
+shed and arrival paving now refer to the expanded ring. The latter
+also checks the footpath beside the new ground paving. The walk
+test samples the arcade, 1,711 points along that path, all 18
+pier centres and the area of the upward-facing surface including
+the green panels. Regenerate the 5_3 canopy corrections after
+changing the footprint or its registered planting.

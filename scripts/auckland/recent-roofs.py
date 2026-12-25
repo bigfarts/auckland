@@ -96,6 +96,8 @@ def proposals(rows, key, record, current, dem, stats):
         if u - a < 35 or v - b < 35 or (u-a)*(v-b) > 110000:
             continue
         r, c = (b+v)//20, (a+u)//20
+        if ok[r, c]:
+            stats["valid_centres"] += 1
         if high[r,c] and high[r-1,c] and high[r,c-1] and high[r+1,c] and high[r,c+1]:
             continue
         poly = sh.Polygon(list(zip(xs, zs)))
@@ -152,10 +154,13 @@ def main():
                 continue
             current, dem = grids.grids((src, window), args.current / "dem")
             stats["pages"] += 1
+            covered = stats["valid_centres"]
             found = set()
             for row in proposals(rows, key, record, current, dem, stats):
                 dst.write(json.dumps(row, separators=(",", ":")) + "\n")
                 found.add(row[1])
+            if stats["valid_centres"] > covered:
+                stats["residential_pages"] += 1
             if args.controls and found:
                 checks = Counter()
                 for row in rows:

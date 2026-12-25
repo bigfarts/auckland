@@ -537,6 +537,29 @@ fn groundTexture(xz: vec2f, tint: vec3f) -> vec3f {
         constructed = 1f;
         hardstand = 1f;
         let family = (ids.z * 255f - 72f) / 16f;
+        // The final court slot stores a surveyed green. The channels
+        // encode green brightness and the red and blue differences.
+        // World-space grain and a mottled nap continue across sheets.
+        if (family > 10.58f && family < 11.32f) {
+            let mask = ids * 255f;
+            let g = 100f + 5.25f * (mask.y - 190f);
+            let mottled = step(27.5f, mask.x);
+            let rgb = vec3f(g + 22f - 2f * (mask.x - 18f * mottled), g, g - 8f - 4.6f * (mask.z - 242f));
+            let pigment = pow(max(rgb + vec3(14.025f), vec3(0f)) / 269.025f, vec3(2.4f));
+            let p = mat2x2f(vec2f(0.847998f, -0.529999f), vec2f(0.529999f, 0.847998f)) * xz;
+            let tuft = flecks(p * 0.423f) - 0.5f;
+            let spread = flecks(xz * 0.094f) - 0.5f;
+            let close = 1f - smoothstep(0.008f, 0.062f, max(length(dpdx(xz)), length(dpdy(xz))));
+            let pile = flecks(p * vec2f(29.43f, 46.21f)) - 0.5f;
+            let grain = flecks(xz * 5.04f) - 0.5f;
+            let wear = 0.103f * spread + 0.084f * tuft + 0.096f * grain;
+            let nap = 1f + wear * (1f + 1.93f * mottled) + 0.376f * pile * close;
+            landSlope = relief(p * 0.853f + vec2f(tuft, spread) * 0.106f, 1f) * (0.071f + 0.173f * close);
+            landRoughness = 0.914f + 0.062f * grain;
+            // Convert the sunlit photograph to diffuse reflectance
+            // before applying the current sky and solar exposure.
+            return pigment * nap * 0.315f;
+        }
         var pigment2: vec3f;
         if (family < 0.5f) {
             pigment2 = vec3f(0.072f, 0.079f, 0.078f);

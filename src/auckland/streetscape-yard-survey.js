@@ -259,6 +259,21 @@ const surveys=new Map([
   // The four doors open onto the same covered walk. Paired street
   // views and the 2024 crest returns locate the open stone passages.
   // The footpath is a separate mapped way. No dropped kerb here.
+  // The tar court spans both thresholds. The turn at the foot
+  // of the stairs follows its splayed outer end onto the crossing.
+  [3744280,{
+    sheet:[-8,-2],stamp:2905456598,road:44084488,gate:[-1.866,-1.09],
+    threshold:[1.43,3.62],links:[[44084488,2611915190]],
+    crossing:[-1.872,-1.217,-1.807,-8.41,2.941,tar,3.026],
+    drives:[[-2.218,5.212,-2.218,-1.362,2.594,tar]],
+    side:[[.063,-.416,2.671,-.416,.62,tar]],
+    walkTone:tar,walk:[[1.43,-.364,.648],[.039,-1.43,.657]],
+    screens:[[.337,.275,.745,.275,.251,1],[2.112,.362,2.555,.362,.33,1],
+      [2.52,.246,3.122,.246,-.102],[3.084,.271,3.605,.271,.326,1],
+      [3.56,.159,4.708,.159,-.133],[4.681,.251,5.175,.251,.331,1]],
+    gateSpec:{wall:0xdac89a,post:0xdac89a,depth:.41},
+    garden:[[3.534,.533,4.676,.523,1.483,.516]]
+  }],
   // Screened terraces. The stairs lead to the side of each aggregate
   // drive. Crossing the hedge directly would miss the actual passage.
   [3744360,{
@@ -672,7 +687,7 @@ export function surveyedYard(world,m,f){
   const walls=(q.walls||[]).map(([a,h,d,k,kind,height,col,boards])=>({...segment(a,h,d,k),kind,height,col,boards}))
   for(const [a,h,d,k,crest,post] of q.screens??[]){
     walls.push({...segment(a,h,d,k),kind:'wall',crest:m.r[2]*.1+crest,
-      col:post?q.gateSpec.post:q.gateSpec.wall,boards:{plain:true}})
+      col:post?q.gateSpec.post:q.gateSpec.wall,boards:{plain:true,thickness:post?q.gateSpec.depth:null}})
   }
   // A later mapped building supersedes the detached garden enclosure.
   let shed=q.shed

@@ -56,13 +56,19 @@ export function footprint(r,s){
   const base=shed?.floor??shop?.base??r[2]*.1
   // The original highest point remains in the archive for registration.
   // The atlas reports the crest of the roof that is actually drawn.
-  const height=stand?standPeak(stand):shed?shed.peak-base:store?Math.max(...store.h):section?.stepped?sectionPeak(section.sections.roofs):
+  const lower=stand?standPeak(stand):shed?shed.peak-base:store?Math.max(...store.h):section?.stepped?sectionPeak(section.sections.roofs):
     section?.sections.peakHeight??shop?.crest??baySurvey(s,r)?.peak??recoverRoof(r)[4]*.1
+  // In a stepped plan the principal outline can be a low podium.
+  // Each upper ring carries its own height above the same base.
+  let height=lower
+  for(const [rise,ring] of r[10]||[]){
+    if(ring?.length>=6&&rise*.1>height)height=rise*.1
+  }
   const moved=placement(r)
   const offset=moved&&{dx:moved.dx,dz:moved.dz}
   return {id,kind:r[6],offset,stamp:structureStamp(r),name:landmark(null,null,id)?.name??((stand||ridgeSite(r))&&r[9]||undefined),owner:s.i+'_'+s.j,
     ...pathBounds(path),path,holes,area:Math.max(0,area(path)-holes.reduce((n,q)=>n+area(q),0)),
-    height,base}
+    height,base,lower:height>lower+.04?lower:undefined}
 }
 
 export function locate(items,x,z,pad=0){

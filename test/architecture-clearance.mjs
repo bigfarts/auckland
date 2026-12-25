@@ -15,6 +15,7 @@ import {schoolSource,rewaBlocks,rewaBlock} from '../src/auckland/architecture-re
 import {kawana} from '../src/auckland/architecture-kawana-plan.js'
 import {roofIdentity} from '../src/auckland/roof-levels.js'
 import {formerNathan,nathanID} from '../src/auckland/architecture-nathan-plan.js'
+import {domusFormer,domusPlan} from '../src/auckland/architecture-domus-plan.js'
 import {formerSites,originalStamp} from '../src/auckland/architecture-renewed.js'
 import {groundPlans} from '../src/auckland/architecture-ground-data.js'
 import {plazaPlans} from '../src/auckland/architecture-plaza-data.js'
@@ -134,6 +135,14 @@ for(const [key,ids] of Object.entries(reviewed)){
       const r=original.find(q=>q[0]===id)
       assert.equal(originalStamp(r),stamp)
       nested.push([id,structureStamp(r)])
+    }
+  }
+  if(key==='-1_0'){
+    assert.equal(live.b.filter(domusPlan).length,1)
+    for(const [id,stamp] of domusFormer){
+      const source=original.find(q=>q[0]===id)
+      assert.equal(originalStamp(source),stamp,'Different Rose Road source '+id)
+      nested.push([id,structureStamp(source)])
     }
   }
   const retired=new Map([...prior,...nested].map(q=>[q[0],q[1]]))

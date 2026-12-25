@@ -28,6 +28,7 @@ export const photographs=[
   [3728310,1314846987,3592545,"2019-11-17",51,100],
   [3728313,3006329483,3592545,"2019-11-17",32],
   [3744017,3115657200,3590517,"2020-08-22",137,30],
+  [3744280,2905456598,3590517,"2020-08-22",442,439],
   [3744360,2256764087,3590517,"2020-08-22",445,442],
   [3744361,991474699,3590517,"2020-08-22",446,444],
   [3744362,1636818461,3590517,"2020-08-22",448,446],
@@ -156,6 +157,7 @@ export const additionalWalls=[
   {"id":3728273,"stamp":1565319330,"segments":[[-9114,-503.1,-9108.3,-510.3,[]]]},
   {"id":3728307,"stamp":465602772,"segments":[[-9098.2,-573.2,-9093.2,-573.6,[]]]},
   {"id":4073266,"stamp":885064718,"segments":[[16684,4474.9,16683.1,4483.7,[]]]},
+  {"id":-948842806,"stamp":2367369557,"segments":[[-215.133,179.226,-251,181.81,[[19,359],[396,778],[815,1197],[1234,1616],[1652,2036],[2331,2716],[2753,3140],[3177,3578]]]],"credit":"Rose Road Apartments · HMOA · David Straight","note":"Eight groups of windows face Rose Road. Four floors overlap in plan. The stair screen between them is excluded. The rear windows are estimates."},
   {"id":3965685,"stamp":3500157889,"segments":[[-1971.7181701807174,1187.007294943404,-1964.1670931572708,1183.1483267152405,[[175.3,288.7],[635.7,737.5]]],[-1964.1670931572708,1183.1483267152405,-1970.8429261651906,1170.0853196475564,[[321.7,414.1],[587.8,684.2],[913.6,1010.2],[1158.9,1228.3]]],[-1970.8429261651906,1170.0853196475564,-1973.4635416934927,1171.4245818522127,[[66.7,170.7]]]],"pages":[["Front","https://commons.wikimedia.org/wiki/File:Front,_Engineer%27s_Cottage,_MOTAT.jpg"],["Side","https://commons.wikimedia.org/wiki/File:Side_view,_Engineer%27s_Cottage,_MOTAT.jpg"]],"note":"The photos locate windows on the front, side and part of the rear wall. Two windows seen at a steep angle are omitted from this count."},
   {"id":3965681,"stamp":2004984231,"segments":[[-1950.49975915257,1172.0693288124942,-1956.7058310566056,1175.1010478829132,[[119.7,228.1],[468.4,576.8]]]],"pages":[["Front","https://commons.wikimedia.org/wiki/File:Willow_Cottage,_MOTAT,_frontal.jpg"],["Side","https://commons.wikimedia.org/wiki/File:Willow_Cottage,_MOTAT,_from_right.jpg"]],"note":"The two front windows are visible behind the veranda. The other walls are partly hidden."}
 ]

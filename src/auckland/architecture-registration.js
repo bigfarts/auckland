@@ -27,6 +27,7 @@ import {lowerWings} from './architecture-lower-wings.js'
 import {daldySpan,replaceDaldy} from './architecture-daldy-plan.js'
 import {grahamSpan} from './architecture-party-plan.js'
 import {nathanSpans} from './architecture-nathan-plan.js'
+import {domusSpans} from './architecture-domus-plan.js'
 import {slabOutlook} from './architecture-slab-additions.js'
 import {mill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
@@ -154,6 +155,7 @@ export function registeredBuildings(i,j,p,n,size,prior){
       return school===groups?groups:applyRanges(playgroundSpans,i,j,p,n,size,school,true,true)
     }
     if(i===10&&j===15)return applyRanges(schoolSpans,i,j,p,n,size,groups,true,true)
+    if(i===-1&&j===0)return applyRanges(domusSpans,i,j,p,n,size,groups,true,true)
     return groups
   }
   const full=applyRanges(nathanSpans,i,j,p,n,size,rest,true)

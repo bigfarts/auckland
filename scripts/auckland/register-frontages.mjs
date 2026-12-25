@@ -175,7 +175,7 @@ function covering(row,o){
 
 function trace(row,walls,paint){
   const groups=new Map()
-  for(const {face,windows,inferred,door,garage,start=0,reverse,estimated,viewPairs,...extra} of row.faces){
+  for(const {face,windows,inferred,door,garage,start=0,reverse,estimated,viewPairs,narrow,...extra} of row.faces){
     const e=walls[face],s=reverse?-1:1
     const p=row.path[face],q=row.path[(face+1)%walls.length]
     const length=Math.hypot(p[0]-q[0],p[1]-q[1])
@@ -188,6 +188,11 @@ function trace(row,walls,paint){
       f[4]?.map(z=>cm(s*z)).sort((a,b)=>a-b)??[],f[5]?.length>1?f[5].map(cm):f[5]?.length?cm(f[5][0]):null]
     const o={x,y:cm(row.datum),windows:windows.map(light),...extra}
     assert(Math.abs(length-e.w)<.14)
+    for(const i of narrow??[]){
+      const [l,r,low,high,posts,bars]=windows[i]
+      assert(viewPairs&&new Set(viewPairs[i][0]).size>=3&&r-l>=.36&&r-l<.48)
+      assert(!reverse&&!posts.length&&!bars.length&&high-low>=.8)
+    }
     if(o.turnDeck){
       const [turn,depth,station,span,count,run,rail,side]=o.turnDeck
       assert(side==null||Math.abs(side)===1)
@@ -207,8 +212,14 @@ function trace(row,walls,paint){
       assert(windows.concat(inferred??[])[i]&&gap>.04&&gap<.3&&rise>.06&&rise<.4)
     }
     if(o.porchDepth!=null){
-      assert(door&&row.arcade&&!o.veranda&&!reverse&&o.porchDepth>1&&o.porchDepth<3.8)
-      assert(Math.abs(row.path[face][1]-o.porchDepth-row.arcade.front)<.25)
+      assert(door&&!o.veranda&&!reverse&&o.porchDepth>1&&o.porchDepth<3.8)
+      if(row.arcade)assert(Math.abs(row.path[face][1]-o.porchDepth-row.arcade.front)<.25)
+      else{
+        const [u,w]=row.path[face],station=u+(door[0]+door[1])*.5
+        assert(row.path[(face+1)%row.path.length][1]===w)
+        assert(row.balconies.some(({front,back})=>front[0]<station&&station<front[4]&&
+          Math.abs(back-w)<.08&&w-o.porchDepth>Math.max(front[1],front[5])))
+      }
     }
     if(o.arch){
       const [k,jamb,sill,head,rise]=o.arch
@@ -242,8 +253,10 @@ function trace(row,walls,paint){
       const [index,fall]=o.fallLight
       const slot=o.secondary[index]
       assert(!reverse&&slot&&slot[5].length===0&&slot[6]==null)
-      slot[4]-=cm(fall)
-      assert(fall>.08&&slot[4]>slot[2]+15)
+      // The same rake can descend towards either jamb. The source
+      // height is always the taller of the two jambs.
+      slot[fall>0?4:3]-=cm(Math.abs(fall))
+      assert(Math.abs(fall)>.08&&Math.min(slot[3],slot[4])>slot[2]+15)
       slot[5]=null
       delete o.fallLight
     }
@@ -423,13 +436,20 @@ for(const [key,ids] of Object.entries(keys)){
     const sections={base,roofs,joints,portico,pipes,rear,trim,frame,rim:input.rim,underlap:input.underlap,
       dormers:input.dormers,stack:input.stack,mast:input.mast,rakes:input.rakes,piers:input.piers,heads:input.heads}
     if(input.balconies){
-      for(const {front,back,low,lip,seat,colour,columns,terrace} of input.balconies){
+      for(const {front,back,low,lip,seat,colour,columns,terrace,skirt} of input.balconies){
         const [u,w,a,d,l,r]=front
         assert(front.length===6&&u<a&&a<l&&[w,d,r].every(x=>x<back))
         assert(low>2.24&&low+.13<seat&&seat<lip&&lip<input.wall)
         assert(surface.some(q=>q[4].some(([,kind,tint])=>kind==='p'&&tint===colour)))
+        if(skirt)assert(terrace)
         if(terrace){
           const [left,right,edge,h,rail]=terrace
+          if(skirt){
+            const [a,b,toe,landing,foot,head]=skirt
+            assert(skirt.length===6&&a<b&&b-a>.1&&b-a<.75)
+            assert(toe<edge&&landing>edge&&landing<back&&foot<head&&Math.abs(head-h)<.15)
+            assert(columns.some(([x,z,w])=>x+w*.5>a&&x-w*.5<b&&z>toe&&z<landing))
+          }
           assert(left<right&&edge<w&&back>edge&&h>0&&rail>.82&&rail<1.27)
           assert(columns?.length&&columns.every(([x,z,t])=>x>u&&x<l&&z<back&&z>w&&t>.12&&t<.65))
         }

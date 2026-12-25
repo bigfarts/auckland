@@ -247,6 +247,25 @@ try{
       assert.match(await summary.textContent(),/Engineer/)
       if(phone)await page.locator('#expand').tap()
       await capture(phone?'cottage-phone':'cottage')
+      for(const [location,id,source,spans,label] of [
+        ['-234,190',-948842806,'HMOA · David Straight','1 wall · 8 windows','rose'],
+        ['-8598,-1436',3744280,'KartaView 3590517 · frames 442, 439','3 walls · 3 windows','raked']
+      ]){
+        views.search='here='+location+'&id='+id+'&layer=street&scale=11'
+        await page.goto(views.href)
+        await ready()
+        await record.locator('.source-photos').waitFor({state:'attached'})
+        const text=await record.textContent()
+        assert(text.includes(source)&&text.includes(spans),text)
+        if(label==='rose'){
+          assert.match(text,/Highest tier20\.5/)
+          assert.match(text,/Main outline15\.9 m/)
+        }
+        assert.equal(await record.locator('.source-photos a').count(),0)
+        if(phone)await page.locator('#expand').tap()
+        await capture(label+(phone?'-phone':''))
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      }
       for(const [location,id,caption,reading,label] of [
         ['11218.5,10778',-173272698458,'2016–17 survey','-0.14 m','ground'],
         ['4331.05,-4578.4',3832354,'1938 as the start year','339460481','year']

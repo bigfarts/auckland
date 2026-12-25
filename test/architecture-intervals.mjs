@@ -18,10 +18,19 @@ import {withSeed} from '../src/mesh.js'
 import {District} from '../src/auckland/batch.js'
 import {district} from './district.mjs'
 
+// The farthest walk tier reduces a masonry stack to a single shaft.
+// Check the placed primitive, including its registered roof position.
+class House extends District{
+  box(x,y,z,w,h,d,...rest){
+    if(this.level===2&&w===.843&&d===.651)this.shaft=this.worldPoint(x,y+h*.5,z)
+    super.box(x,y,z,w,h,d,...rest)
+  }
+}
 const all=process.argv.includes('--all')
 const {world,area,get}=district()
 const total={surface:0,tag:0,changed:0,doors:0,meshes:0,triangles:0}
 const seen=new Set(),stages={},missing=[]
+const trims=new Set(),stains=new Set(),surrounds=new Set()
 for(const [key,source] of Object.entries(intervalPages)){
   const s=get(key)
   const bytes=Buffer.from(source,'base64')
@@ -63,13 +72,26 @@ for(const [key,source] of Object.entries(intervalPages)){
     const seed=hash(m.x,m.z,id),colour=roofColour(r[5])
     let base
     withSeed(seed,()=>base=finishes(m,housePeriod(null,m),colour))
+    const snapshot={...base}
     const live=datedDetails(original,base,m)
+    assert.deepEqual(base,snapshot)
+    if(q.style==='recent'){
+      const again=datedDetails(original,base,m)
+      for(const k of ['cedar','frame','trim','accent','surround']){
+        assert(Number.isInteger(live[k])&&live[k]>0&&live[k]<=0xffffff)
+        assert.equal(live[k],again[k])
+      }
+      assert.equal(live.trim,live.frame)
+      trims.add(live.trim)
+      stains.add(live.cedar)
+      surrounds.add(live.surround)
+    }
     assert.equal(live.shellForm,base)
     assert.equal(live.eraStyle||live.period,q.style)
     for(const k of ['body','material','skin','roof','id','salt','pavilion'])assert.equal(live[k],base[k],k)
     stages[q.style]=(stages[q.style]||0)+1
     total.changed++
-    const regression=id===-173272698458||id===3832354
+    const regression=id===-173272698458||id===3832354||id===-158189157921||id===5213454
     if(!all&&!regression&&stages[q.style]>4&&total.changed%43)continue
     area(m.x,m.z,125)
     const path=corners(r[1],s),lines=edges(path)
@@ -77,8 +99,16 @@ for(const [key,source] of Object.entries(intervalPages)){
     const prior=front()
     if(prior)total.doors++
     for(const level of [0,1,2]){
-      const b=new District(world,m.x-.01,m.z-.01,.02,level,1)
+      const b=new House(world,m.x-.01,m.z-.01,.02,level,1)
       withSeed(seed,()=>residence(b,m,path,lines,r[2]*.1,null,colour))
+      if(level===2&&q.style==='recent'){
+        if(!r[13]?.length)assert(!b.shaft,'Conjectural stack on a modern roof '+id)
+        if(id===5213454)assert(b.shaft,'Missing surveyed stack')
+        if(b.shaft){
+          assert(Math.abs(b.shaft.x-s.x-r[13][1]*.1)<1e-6)
+          assert(Math.abs(b.shaft.z-s.z-r[13][2]*.1)<1e-6)
+        }
+      }
       const {parts}=b.finish()
       assert(parts.length)
       if(id===-173272698458)assert(!parts.some(q=>q.id==='balustrade'),'Unobserved glass balcony')
@@ -93,6 +123,7 @@ for(const [key,source] of Object.entries(intervalPages)){
   }
 }
 assert.deepEqual(missing,[])
+assert(trims.size>=8&&stains.size>=6&&surrounds.size>=16)
 assert(total.changed>1700&&total.surface>5300&&total.tag>600&&total.doors)
 assert.equal(seen.size,total.surface+total.tag)
 if(all)assert.equal(total.meshes,3*total.changed)

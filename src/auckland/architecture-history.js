@@ -1,6 +1,7 @@
 // Evidence describes the same plan in several surveys. It cannot certify
 // the age of today's walls, extensions, paint or individual windows.
 import {translatedSource} from './architecture-placement.js'
+import {modernTrim} from './architecture-home-colour.js'
 import {datedStyle} from './architecture-interval.js'
 import {historyPages} from './architecture-history-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
@@ -102,9 +103,8 @@ export function datedDetails(m,base,live=m){
     p.frame=p.salt%5?p.trim:0x405047
   }
   if(modern){
-    p.frame=p.trim=[0x364044,0x454743,0x333436,0x26272a][p.salt%4]
-    p.cedar=p.accent=0x926747
-    p.surround=p.salt%3?p.frame:p.cedar
+    p.frame=[0x364044,0x454743,0x333436,0x26272a][p.salt%4]
+    modernTrim(m,p)
   }
   return p
 }

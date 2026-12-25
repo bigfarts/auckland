@@ -1,6 +1,7 @@
 // Survey returns describe a canopy, sometimes directly above a footpath.
 // Find the nearest place its trunk can emerge without moving the canopy
 // with it. Use the same planned gate paths and pavement widths as the walk.
+import {eastRimReturn} from './architecture-span-plan.js'
 import {planterPalms,raisedPalmReturn} from './vegetation-island-palms.js'
 import {fittedAvenues} from './vegetation-measured-rows.js'
 import {candidates,trunkSize} from './vegetation-species.js'
@@ -358,7 +359,7 @@ export function* resolvedTrees(site,pad=0,withPits=true){
     // An existing Jellicoe Street peak is registered to the tree well below.
     if(t.key===1839231754&&Math.abs(x-666.5)<2&&Math.abs(z+1726.5)<2)continue
     if(t.key===1293995519&&Math.abs(x-638.5)<2&&Math.abs(z+1736.5)<2)continue
-    if(raisedPalmReturn(t)||onSharedStreet(t)||freyReturn(t)||terraceReturn(t)||stationReturn(t,b)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
+    if(eastRimReturn(t,world)||raisedPalmReturn(t)||onSharedStreet(t)||freyReturn(t)||terraceReturn(t)||stationReturn(t,b)||falsePeak(t)||nonTreeReturn(x,z,t.h)||onHarbour(x,z)||inWellesleyCut(x,z,.307))continue
     const owned=x>=b.cx-r&&x<b.cx+r&&z>=b.cz-r&&z<b.cz+r
     const y=b.ground(x,z)
     // The western airfield also spans a low tidal inlet on the survey.

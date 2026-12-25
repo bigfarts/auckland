@@ -13,7 +13,7 @@ reported dates from evidence that a roof appeared between surveys.
   These 1 m surface models were supplied by Auckland Council via LINZ
   under CC BY 4.0. The northern producer was Aerial Surveys and the
   southern producer was AAM NZ. The [manifest](recent-surveys.json)
-  pins the file checksums of 51 northern and 34 southern images.
+  pins the file checksums of 146 northern and 66 southern images. Fourteen grid extents occur in both surveys.
 * Both parts of the [2024 Auckland surface and terrain survey](roof-primary.md)
   via LINZ. The comparison uses the cached metre grids from
   `street-surveys.py`, NZTM2000, with elevations in NZVD2016.
@@ -23,8 +23,10 @@ reported dates from evidence that a roof appeared between surveys.
 
 ## Checks on individual buildings
 
-The comparison tests 512,974 residential candidates on 1,581 pages with
-some earlier data. A site needs a complete footprint with at least
+The centres of 513,522 eligible residential plans have valid terrain and
+surface readings on 2,553 pages. The count uses the middle cell of
+each plan’s bounding box after the sheet and size checks. The decision
+uses the actual outline. A site needs a complete footprint with at least
 48 sampled cell centres and 25 cells at least 80 cm inside its walls.
 A single earlier collection must cover all of it. In any overlap, use
 the higher earlier return and reject cells where the heights disagree
@@ -38,9 +40,9 @@ interior test rejects old roofs and isolated high obstructions. At least
 rising more than 2.28 m. The 2024 median height must exceed 2.68 m.
 Check compatibility with both the wall and peak of the active model.
 
-This yields 5,546 observations. As a control, repeat each accepted
+This yields 6,100 observations. As a control, repeat each accepted
 sampling mask 14 m north, south, east and west, retaining its original
-datum. Of the 21,943 masks that still fit inside their sheet, 87 pass.
+datum. Of the 24,132 masks that still fit inside their sheet, 88 pass.
 Displacement can land on a similar house next door. This check measures
 sensitivity to alignment and cannot establish a false positive rate.
 
@@ -53,12 +55,19 @@ and uses the dated record. An OpenStreetMap start year can refer to
 a use or opening. Only an explicit residential type without conflicting
 uses and with a compatible form can influence an entrance.
 
-6,163 records match a sheet, building ID, base, outline and use class.
-Only 1,761 newer and 19 explicitly dated homes change their detailing.
+6,717 records match a sheet, building ID, base, outline and use class.
+Only 2,082 newer and 19 explicitly dated homes change their detailing.
 Keep the supplied roof, wall finish, shutter or photo observations,
 measured openings, access, inferred floor count and eave profile.
-Changing window and door style must not add a balcony. Construction
-year remains uncertain where a building was moved, enlarged or rebuilt.
+Changing window and door style must not add a balcony. When the earlier
+style estimate conflicts with the roof history, the modern trim uses
+the same local palette as other newer homes. The measured roof tone
+when available and the surrounding block guide the choice of aluminium
+and timber tones. These details are estimates. The old random draw for
+a masonry chimney no longer runs on the newly classified modern homes.
+An existing roof fixture reading retains its original treatment.
+
+Construction year remains uncertain where a building was moved, enlarged or rebuilt.
 The survey cannot describe work since its flights.
 
 ## Reproduce

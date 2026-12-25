@@ -172,7 +172,8 @@ def warm_jamb(reference, source, photos, frames, x, sill, head):
         raise ValueError('Inconsistent warm return')
 
 
-def verify_windows(row, source, photos, frames, boxes, registered=False, visible=False, jamb=None, jamb_channels=None):
+def verify_windows(row, source, photos, frames, boxes, registered=False, visible=False,
+                   jamb=None, jamb_channels=None, narrow=False):
     """Check both views of the traced frame and each internal bar."""
     if len(set(frames)) < 2 or not boxes:
         raise ValueError('Incomplete window observations')
@@ -199,8 +200,17 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
         # A repeat can be checked against one visible light. It does
         # not enter the inventory of complete windows.
         minimum = .36 if visible else (.42 if high_light else .55)
+        # A tall narrow sidelight can retain a legible clear area, even
+        # with little daylight between the two bands of reveal. Require
+        # three separate observations and the full outside jambs. This
+        # opt-in is unavailable to inferred, divided or partial checks.
+        if narrow:
+            if (not registered or not visible or len(boxes) != 1 or len(set(frames)) < 3
+                    or jamb is not None or jamb_channels is not None or len(box) != 6
+                    or posts or rails or not .36 <= right-left < .48 or head-sill < .8):
+                raise ValueError('Insufficient narrow-window observations')
         if (left-last < .28 or head-sill < minimum
-                or right-left < .48 or min(np.diff([left, *posts, right])) < .25):
+                or (right-left < .48 and not narrow) or min(np.diff([left, *posts, right])) < .25):
             raise ValueError('Invalid or overlapping apertures')
         last = right
         reference = row
@@ -239,6 +249,7 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
                 raise ValueError('Inconsistent edge polarity on a proposed repeat')
             return q[k], strength
 
+        sides = []
         for x in ([left, right] if jamb is None else [[left, right][jamb]]):
             if warm and x == right:
                 warm_jamb(reference, source, photos, frames, right, sill, head)
@@ -249,7 +260,14 @@ def verify_windows(row, source, photos, frames, boxes, registered=False, visible
                 band = jamb_channels[int(x == right)] if jamb_channels else None
                 if band not in (None, 0, 1, 2):
                     raise ValueError('Invalid jamb channel')
-                edge(grey if band is None else colour[..., band].astype(float), x-left)
+                sides.append(edge(grey if band is None else colour[..., band].astype(float), x-left))
+        if narrow:
+            (a, da), (b, db) = sides
+            widths = b-a
+            if (np.min(abs(da)) < 18 or np.min(abs(db)) < 18 or np.max(da*db) >= 0
+                    or np.ptp(widths) > 5 or np.min(widths) < 35
+                    or np.max(abs(widths-100*(right-left))) > 5):
+                raise ValueError('Narrow jambs disagree')
         for x in posts:
             if not half:
                 edge(grey, x-left)
