@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {district} from './district.mjs'
+import {ridgeSite} from '../src/auckland/architecture-ridge-plan.js'
 import {historyPages} from '../src/auckland/architecture-history-data.js'
 import {streetPlans} from '../src/auckland/architecture-street-openings.js'
 import {translatedSource} from '../src/auckland/architecture-placement.js'
@@ -82,8 +83,16 @@ if(all){
   const data=gunzipSync(Buffer.from(raw.split('"')[3],'base64'))
   const r=JSON.parse(data.subarray(-data.readUInt32LE(16))).b.find(q=>q[0]===3657548)
   assert.equal(roofHistory({s,r}),3)
+  // The registered survey of Engineer's Cottage supersedes the dated
+  // plan. Reuse neither its era estimate nor its inferred joinery.
+  const museum=get('-2_0')
+  const cottage=museum.b.find(q=>q[0]===3965685)
+  const registration=ridgeSite(cottage)
+  assert(registration)
+  assert.equal(roofHistory({s:museum,r:registration.prior}),1)
+  assert.equal(roofHistory({s:museum,r:cottage}),undefined)
   assert.equal(translated,2)
-  assert.deepEqual(counts,[0,1916,2984,758,402,836])
+  assert.deepEqual(counts,[0,1915,2984,758,402,836])
 }
 assert(meshes>=3&&doors>0)
 console.log({pages:selected.length,counts,styles,doors,meshes,faces,translated})

@@ -33,8 +33,10 @@ entrance and use 594 measured planes on 115 sheets.
   the projecting roof and canopy at two offsets from the wall. Require
   at least 1.95 m clear height and reject losses over 1 mm below 2.11 m.
   This physical check excluded 347 further houses.
-* The retained group has 12 garages and 170 treads. Its 891 landing
-  and tread checks, 3,336 horizontal panel checks across two levels and
+* The [garden crossing survey](closed-drives.md) subsequently removed
+  one speculative shutter from both the control and the fitted home.
+  The retained group now has 11 garages and 170 treads. Its 891 landing
+  and tread checks, 3,312 horizontal panel checks across two levels and
   overhead probes pass. The lowest overhead probe is 1.961 m. These
   checks sample the walk and visible geometry. They do not validate the
   dimensions of a real doorway from a street photograph.

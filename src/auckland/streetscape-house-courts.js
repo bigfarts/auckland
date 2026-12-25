@@ -1,5 +1,6 @@
 // A surface in the private front garden does not imply a driveway,
 // parking space, kerb crossing or any change to an existing entrance.
+import aprons from './streetscape-shared-apron-data.js'
 import links from './streetscape-step-link-data.js'
 import interior from './streetscape-inner-court-data.js'
 import pages from './streetscape-house-court-data.js'
@@ -11,26 +12,45 @@ export function houseSurfaceStamp(wall,road){
   return h>>>0
 }
 
-function decode(s,payload,allowPatio){
+// A shared apron depends on both participating houses. A single house
+// can also have two converging approaches to one continuous surface.
+export function sharedApronStamp(wall,road,other){
+  let h=houseSurfaceStamp(wall,road)
+  for(const v of [other[0],other[6],structureStamp(other)])h=Math.imul(h^v,16777619)
+  return h>>>0
+}
+
+function decode(s,payload,allowPatio,shared=false){
   if(!payload)return empty
   const data=Uint8Array.from(atob(payload),c=>c.charCodeAt(0))
-  if(data.length%28)return empty
+  const size=shared?32:28
+  if(data.length%size)return empty
   const view=new DataView(data.buffer),out=[]
-  for(let i=0;i+28<=data.length;i+=28){
+  for(let i=0;i+size<=data.length;i+=size){
     // Bind the wall and any mapped way. A clipped way may occur
     // more than once on its sheet. The full polyline distinguishes it.
     const signed=view.getInt32(i,true),id=Math.abs(signed),way=view.getUint32(i+4,true)
     const stamp=view.getUint32(i+8,true),walls=s.b.filter(r=>r[0]===id)
     if(walls.length!==1)continue
+    let peer
+    if(shared){
+      const target=view.getUint32(i+28,true)
+      const matches=target===id?walls:s.b.filter(r=>r[0]===target)
+      if(matches.length!==1)continue
+      peer=matches[0]
+    }
     if(way){
-      const streets=s.r.filter(r=>r[0]===way&&houseSurfaceStamp(walls[0],r)===stamp)
+      const streets=s.r.filter(r=>r[0]===way&&stamp===(shared?
+        sharedApronStamp(walls[0],r,peer):houseSurfaceStamp(walls[0],r)))
       if(streets.length!==1)continue
     }else if(!allowPatio||houseSurfaceStamp(walls[0])!==stamp)continue
     const p=[]
     for(let j=0;j<8;j++)p.push(view.getInt16(i+12+j*2,true)*.1)
     const a=Math.min(p[0],p[2],p[4],p[6]),b=Math.min(p[1],p[3],p[5],p[7])
     const c=Math.max(p[0],p[2],p[4],p[6]),d=Math.max(p[1],p[3],p[5],p[7])
-    out.push({a,b,c,d,p,id,way,chip:signed<0})
+    const surface={a,b,c,d,p,id,way,chip:signed<0}
+    if(shared)surface.peer=peer[0]
+    out.push(surface)
   }
   return out
 }
@@ -47,7 +67,9 @@ function courts(s){
     const paths=decode(s,links[key],false)
     let list=!front.length?inner:inner.length?front.concat(inner):front
     if(paths.length)list=list.length?list.concat(paths):paths
-    all={front,inner,paths,list}
+    const common=decode(s,aprons[key],false,true)
+    if(common.length)list=list.length?list.concat(common):common
+    all={front,inner,paths,common,list}
     cache.set(s,all)
   }
   return all
@@ -55,6 +77,7 @@ function courts(s){
 export const houseCourts=s=>courts(s).front
 export const innerCourts=s=>courts(s).inner
 export const stepLinks=s=>courts(s).paths
+export const sharedAprons=s=>courts(s).common
 
 // A few inferred border plants would stand in the new concrete. Query
 // this block only, leaving canopy returns and root locations untouched.

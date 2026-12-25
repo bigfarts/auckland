@@ -6,9 +6,11 @@ import {renewedPages} from './architecture-renewed-data.js'
 import {residualPages} from './architecture-residual-data.js'
 import {neighboursPages} from './architecture-neighbours-data.js'
 import {passagePages} from './architecture-passage-data.js'
-import {passageStamp,bindPassageStep} from './architecture-passage-stamp.js'
+import {rebuiltPages} from './architecture-rebuilt-data.js'
+import {pitchStamp} from './architecture-hips.js'
+import {passageStamp,bindPassageStep,vicinityStamp} from './architecture-passage-stamp.js'
 import {applyFlatSheds} from './architecture-eaves.js'
-import {structureStamp} from './architecture-plan-stamp.js'
+import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
 import {shapeHash} from './architecture-clearance.js'
 import {readRegistration} from './architecture-infill.js'
 
@@ -47,22 +49,27 @@ function page(source){
   return cache.get(source)
 }
 
-// These replaced lots have their surviving dwellings in the base
-// sheet already. Only retire the old pair, together. The two plan
-// signatures, named street, neighbours and addresses gate the walk.
-// Both unoccupied source spans must also match in the packed page.
+// The surviving buildings are in the sheet already. Only retire each
+// group together after checking its plans, street, neighbours and
+// addresses. Each unused source span must still match the packed page.
 const formerCourts={
   '2_-6':[199327,261681,[
     [[3902377,3649964417,97535,66,1870958065,2786128520],
      [3902379,3188691351,97601,107,2257299276,1180572992]],
     [],false,[816877008,2698126077,4162469063]
+  ]],
+  // No named street through the village. Match its actual service
+  // lane and include the terrace in a wider five metre context check.
+  '5_3':[225173,297243,[
+    [[3970141,159345300,32556,29,2059626442,755708058]],[],false,
+    [98991079,3878714869,937216928,5]
   ]]
 }
 
 export function formerSites(i,j){
   const key=i+'_'+j
   const records=[]
-  for(const source of [renewedPages[key],passagePages[key],formerCourts[key]]){
+  for(const source of [renewedPages[key],passagePages[key],formerCourts[key],rebuiltPages[key]]){
     const data=page(source)
     if(data)for(let k=2;k<data.length;k++)records.push(...data[k][0])
   }
@@ -88,6 +95,41 @@ export function installPassages(i,j,objects){
   replaceSites(objects.b,formerCourts[key],objects)
 }
 
+// An old survey and a strip inferred from the new roof can occupy the
+// same redevelopment. Require every old member and all surrounding
+// plans, streets and addresses before changing any part of that site.
+export function installRebuilt(i,j,objects,hasRoof){
+  const page=rebuiltPages[i+'_'+j]
+  if(!page||!objects.r||!objects.d)return
+  const rows=objects.b,updates=[]
+  next:for(let k=2;k<page.length;k++){
+    const [previous,houses,context]=page[k]
+    if(houses.length<previous.length||houses.some(r=>rows.some(q=>q[0]===r[0])))continue
+    const old=[]
+    for(const [id,shape,,,,full,bare,colour] of previous){
+      const found=rows.filter(r=>r[0]===id)
+      const r=found[0]
+      if(found.length!==1||r[9]||r[10]?.length||r[11]?.length||r.length>13||
+         r[5]!==colour||structureStamp(r)!==shape||pitchStamp(r)!==(hasRoof?full:bare))continue next
+      old.push(r)
+    }
+    if(vicinityStamp(objects,[...old,...houses],3)!==context)continue
+    updates.push([old,houses])
+  }
+  // Preserve the slot of every unrelated building. Any additional
+  // houses follow all the original slots and own their mapped way IDs.
+  for(const [old,houses] of updates)for(let k=0;k<houses.length;k++){
+    const r=copyPlan(houses[k])
+    developments.add(r)
+    if(k<old.length)rows[rows.indexOf(old[k])]=r
+    else rows.push(r)
+  }
+}
+
+export function rebuiltOutlook(i,j,p,n,size,prior){
+  return appendOutlook(rebuiltPages[i+'_'+j],p,n,size,prior)
+}
+
 function replaceSites(rows,data,objects){
   if(!data)return
   const source=new Map(rows.map(r=>[r[0],r]))
@@ -100,7 +142,11 @@ function replaceSites(rows,data,objects){
     if(houses.some(r=>source.has(r[0])))continue
     if(objects){
       const old=previous.map(([id])=>source.get(id))
-      if(passageStamp(objects,old,houses,stamp)!==stamp[2])continue
+      const [way,lane,context,pad]=stamp
+      if(pad){
+        if(!objects.r?.some(r=>r[0]===way&&laneStamp(r)===lane)||
+           vicinityStamp(objects,old,pad)!==context)continue
+      }else if(passageStamp(objects,old,houses,stamp)!==context)continue
     }
     for(const [id] of previous)replacements.set(id,[])
     const group=houses.map((r,index)=>{

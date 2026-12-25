@@ -502,8 +502,9 @@ ${Shading.distanceFade}
     }
     let roomBits = floor(fragmentIn.roomData.y + 0.5f);
     let rollerCode = floor(roomBits / 32f);
-    let measuredSlats = rollerCode > 33f;
-    let measuredShade = rollerCode > 0f && !measuredSlats;
+    let measuredSlats = rollerCode > 33f && rollerCode < 74f;
+    let measuredShade = rollerCode > 0f && rollerCode <= 33f;
+    let measuredDrape = rollerCode >= 74f;
     let floorResult = roomBits - rollerCode * 32f;
     let openSash = floorResult >= 16f;
     let typeM = floorResult - floor(floorResult / 16f) * 16f;
@@ -574,8 +575,8 @@ ${Shading.distanceFade}
     colour = mix(colour, vec3f(0.016f, 0.011f, 0.008f), vec3(floorHit));
     let NdotL = dot(outM, scene.sunVector);
     let condition = (sashM || typeM == 2f) && !doorM && opening.x > 0.82f && opening.y > 0.83f;
-    let oldNet = condition && dye > 0.893f;
-    let vertical = !measuredShade && metalM && doorM && dye > 0.663f && dye <= 0.904f;
+    let oldNet = condition && !measuredDrape && dye > 0.893f;
+    let vertical = rollerCode == 0f && metalM && doorM && dye > 0.663f && dye <= 0.904f;
     let dyeValue = dye < 0.271f;
     var condition2 = dyeValue;
     if (!dyeValue) {
@@ -583,8 +584,8 @@ ${Shading.distanceFade}
         let condition3 = oldNetValue && (!doorM || metalM);
         condition2 = condition3 && dye > 0.904f;
     }
-    let venetian = measuredSlats || (condition2 && !measuredShade);
-    let roller = measuredShade || (dye < 0.394f && !venetian);
+    let venetian = measuredSlats || (condition2 && rollerCode == 0f);
+    let roller = measuredShade || (dye < 0.394f && !venetian && !measuredDrape);
     var choice: f32;
     if (venetian) {
         choice = 0.078f;
@@ -742,10 +743,19 @@ ${Shading.distanceFade}
                     // Each panel hangs from its own gathers. The pull at
                     // the hem, broad folds and fine pleats should not be a
                     // mirrored copy of the cloth on the other rail.
-                    let drawCentre = 0.123f * (dye - 0.616f) + 0.097f * (seed - 0.5f);
+                    var drawCentre = 0.123f * (dye - 0.616f) + 0.097f * (seed - 0.5f);
+                    var centreM = -0.027f + 0.507f * weave;
+                    if (measuredDrape) {
+                        // Match both edges of the gap used by roomApertures.
+                        // A continuous sheer has no direct opening.
+                        let pair = select(rollerCode - 74f, 84f, rollerCode >= 243f);
+                        let left = floor(pair / 13f);
+                        let right = pair - 13f * left;
+                        drawCentre = (left + right) / 24f - 0.5f;
+                        centreM = (right - left) / 24f;
+                    }
                     let hand = sign(cloth.x - drawCentre);
                     let pulled = abs(cloth.x - drawCentre) + (0.032f + 0.024f * hand * seed) * (1f - gather);
-                    let centreM = -0.027f + 0.507f * weave;
                     uncovered.x = drawCentre - centreM;
                     uncovered.z = drawCentre + centreM;
                     let seam2 = phase * (pulled - centreM) * (1f + 0.073f * cloth.y + 0.052f * hand);
@@ -763,7 +773,26 @@ ${Shading.distanceFade}
                     fold = 0.783f + 0.163f * pleats * fall + fine * (0.223f * wave2 - 0.117f * wave2 * wave2)
                         - 0.16f * hem3;
                     fabric = smoothstep(centreM - aa.x, centreM + aa.x, pulled);
-                    if (dye < 0.627f) {
+                    if (measuredDrape) {
+                        linen = vec3f(0.506f, 0.491f, 0.447f);
+                        // No phantom panel beyond an uncovered jamb at grazing angles.
+                        if (centreM <= 0f) {
+                            fabric = 1f;
+                        } else if ((uncovered.x < -0.499f && hand <= 0f)
+                                || (uncovered.z > 0.499f && hand >= 0f)) {
+                            fabric = 0f;
+                        }
+                        if (rollerCode >= 243f) {
+                            let draw = (cloth.y - 0.5f + (rollerCode - 242f) / 32f) * opening.y;
+                            let band = smoothstep(-pix, pix, draw);
+                            let hem = 1f - smoothstep(0.007f, 0.009f + pix, abs(draw - 0.016f));
+                            through = 0.187f;
+                            fabric = mix(0.742f, 1f, band);
+                            fold = mix(fold, 0.939f - 0.292f * hem, band);
+                            foldSun = mix(foldSun, 1f, band);
+                            linen = mix(vec3f(0.347f, 0.343f, 0.321f), vec3f(0.639f, 0.631f, 0.603f), vec3(band));
+                        }
+                    } else if (dye < 0.627f) {
                         let sheer = st.x + ray.x * 0.062f / opening.x;
                         let gathers = sheer * opening.x * (24.7f + 6.3f * seed) + 1.14f * fall;
                         let thread = 1f - smoothstep(0.009f, 0.026f, aa.x * opening.x);

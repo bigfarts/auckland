@@ -148,6 +148,31 @@ function checkBlind(pitch,frames,row){
   assert(new Set(frames).size>=2&&frames.every(f=>row.frames.includes(f)))
 }
 
+// The photographs can establish a window treatment even when a
+// balcony rail hides the sill. Keep those observations separate from
+// the stronger paired-edge checks for complete openings and slats.
+function covering(row,o){
+  if(o==null)return null
+  const {frames,roller,sheer,estimatedSlats,curtains}=o
+  assert(Object.keys(o).length===2&&new Set(frames).size>=2)
+  assert(frames.every(f=>row.frames.includes(f)))
+  if(roller!=null){
+    assert(Number.isFinite(roller)&&roller>=0&&roller<=1)
+    return {roller}
+  }
+  if(sheer!=null){
+    assert(Number.isFinite(sheer)&&sheer>=1/32&&sheer<=12/32)
+    return {sheer}
+  }
+  if(estimatedSlats!=null){
+    checkBlind(estimatedSlats,frames,row)
+    return {slats:estimatedSlats}
+  }
+  const [l,r]=curtains
+  assert(curtains.length===2&&curtains.every(Number.isFinite)&&0<=l&&l<=r&&r<=1)
+  return {curtains}
+}
+
 function trace(row,walls,paint){
   const groups=new Map()
   for(const {face,windows,inferred,door,garage,start=0,reverse,estimated,viewPairs,...extra} of row.faces){
@@ -206,6 +231,22 @@ function trace(row,walls,paint){
         assert(h>=windows[i][2]&&h<=windows[i][3])
     }
     if(inferred)o.secondary=inferred.map(light)
+    if(o.coverings){
+      assert(!o.slats&&!o.whiteBlinds&&!reverse&&!o.arch)
+      assert(o.coverings.length===windows.length+(inferred?.length||0))
+      o.coverings=o.coverings.map(c=>covering(row,c))
+    }
+    // A raked transom belongs to the same inferred fanlight as its
+    // hidden lower jamb. Keep it out of the complete-window tally.
+    if(o.fallLight){
+      const [index,fall]=o.fallLight
+      const slot=o.secondary[index]
+      assert(!reverse&&slot&&slot[5].length===0&&slot[6]==null)
+      slot[4]-=cm(fall)
+      assert(fall>.08&&slot[4]>slot[2]+15)
+      slot[5]=null
+      delete o.fallLight
+    }
     if(door){
       o.door=[...horizontal(door),...door.slice(2,5).map(cm),door[5]]
       if(estimated)o.estimated=true
@@ -381,6 +422,20 @@ for(const [key,ids] of Object.entries(keys)){
     })
     const sections={base,roofs,joints,portico,pipes,rear,trim,frame,rim:input.rim,underlap:input.underlap,
       dormers:input.dormers,stack:input.stack,mast:input.mast,rakes:input.rakes,piers:input.piers,heads:input.heads}
+    if(input.balconies){
+      for(const {front,back,low,lip,seat,colour,columns,terrace} of input.balconies){
+        const [u,w,a,d,l,r]=front
+        assert(front.length===6&&u<a&&a<l&&[w,d,r].every(x=>x<back))
+        assert(low>2.24&&low+.13<seat&&seat<lip&&lip<input.wall)
+        assert(surface.some(q=>q[4].some(([,kind,tint])=>kind==='p'&&tint===colour)))
+        if(terrace){
+          const [left,right,edge,h,rail]=terrace
+          assert(left<right&&edge<w&&back>edge&&h>0&&rail>.82&&rail<1.27)
+          assert(columns?.length&&columns.every(([x,z,t])=>x>u&&x<l&&z<back&&z>w&&t>.12&&t<.65))
+        }
+      }
+      sections.balconies=input.balconies
+    }
     if(input.arcade){
       const {roof,posts,front,sill,beam,rails,crosses,drain}=input.arcade
       const [[l,r,a,d],pitch]=roofs[roof]
@@ -531,6 +586,14 @@ for(const [key,ids] of Object.entries(keys)){
       assert(kind==='w'&&mm>=100&&mm<=225)
       return [j,l,r,a,b,x,y,[body,mm],!!partial]
     })
+    if(input.upperCoverings){
+      assert(input.upperCoverings.length===sections.dormers.length)
+      for(const [k,c] of input.upperCoverings.entries())if(c){
+        const q=sections.dormers[k]
+        assert(!q[10]&&!q[11])
+        q[12]=covering(input,c)
+      }
+    }
     const traceRows=perimeter?[]:trace(input,walls,paint)
     const surfaces=new Set(input.walls.map(w=>w[0]))
     const extraFaces=traceRows.filter(([k,row])=>!surfaces.has(k)&&row.some(o=>o.windows.length)).length

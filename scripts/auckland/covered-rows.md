@@ -95,6 +95,101 @@ The test follows all four approaches in both directions, on centre and
 19 cm to either side. It checks the paving connection, every exposed
 stone face, clearance from hedge meshes, and step heights.
 
+## Stepped terraces along Lone Tree Avenue
+
+Four separate outlines (3744360–3744363) meet a bend in the same
+suburb. Try `?here=-8594.2768,-1423.9243,-1.4608,.0905` and
+`?here=-8574.9958,-1411.2763,-.9386,.1882`. Each has its own
+wall ring, roof planes and street registration. The leading house is
+about 3.6 m closer to the street than the other three in the row frame.
+The repeated gable pitches intersect a long diagonal roof over the
+garage. One boundary roof continues into a lower return.
+
+**Same-day joins.** This run uses a third camera solution from
+[frames 439–452](https://kartaview.org/details/3590517/445) in the
+same sequence on the same date. The pairs below share lighting and
+sometimes a frame. They sample several views of one scene. They do
+not demonstrate that the finishes survived unchanged to 2024. The
+five areas of wallboard and four of pale render use approximate
+colour balance based on a shaded white blind and brighter trim.
+The calibration names `overcast` and `evening` describe light on
+those samples. They do not record weather or time of day.
+
+| Outline | Frames | Datum in m | Interior roof probes | Median / p95 error in cm |
+| --- | --- | --- | --- | --- |
+| 3744360 | [442–445](https://kartaview.org/details/3590517/443) | 20.10 | 390 | 3.1 / 9.0 |
+| 3744361 | [444–446](https://kartaview.org/details/3590517/446) | 20.00 | 384 | 3.0 / 10.2 |
+| 3744362 | [446–448](https://kartaview.org/details/3590517/447) | 20.00 | 391 | 2.8 / 8.8 |
+| 3744363 | [448–450](https://kartaview.org/details/3590517/449) | 19.90 | 384 | 3.1 / 10.0 |
+
+The table compares fitted pitches to held-out interior samples from
+BA31_3533. Including the 819 probes at 3744017, the walking triangulation
+covered 2,368/2,368 points with median / p90 absolute errors of
+2.52 / 6.75 cm. The packed skyline gave 2.65 / 6.81 cm. Before fitting,
+2,341 points had coverage with errors of 11.68 / 60.08 cm. These are
+vertical tests of exposed surfaces. They cannot prove the position of
+a recessed wall or the depth of a balcony.
+
+Two complete openings had suitable paired edge checks. Frames 442–443
+locate the lower sash directly above the first shutter. Frames 448–449
+locate the wide lower window behind the last railing. All other openings
+use partial observations and repeated spacing. The model infers the
+angled head, screens hiding the upper sills, entry details, shutter
+panels and concealed sides. The balcony lips use quadratic arcs with
+separate deck surfaces and an inset rear edge. The return depth,
+rail gaps, joints, cap profiles and canopy thickness are approximate.
+
+Frames 444–450 show aggregate slabs, side landings and clipped gardens.
+The route to each staircase turns off the slab beside the shutter.
+The driveway crossing joins the seal of OpenStreetMap way 44084488.
+Ten short wall runs and 15 clipped strips follow the photographs and
+changes of height in the later scan. In front of the second home,
+three separate raised crowns have 2024 upper returns near 22 m on
+the survey datum, with the paths near 19.5 m. The additional shrubs
+and strap plants approximate the silhouettes. The species, individual
+shoots and exact paving shade are unknown. The yard and planting
+observations in `src/auckland/streetscape-yard-survey.js` and
+`src/auckland/vegetation-photo-beds.js` share the licence above.
+
+`test/balcony-rows.mjs` checks both edges of all eight screens at
+three detail levels, both directions on each approach and garage
+slab, and both 18 cm offsets beside the centre. The test uses emitted
+obstacles, stair heights and planted geometry. It checks clearance
+along the turn and verifies that the crossings reach road level.
+
+### Window treatments
+
+The open portion of each curtain is stored as fractional left and
+right edges of the visible glass, rounded to twelfths in the renderer.
+A pair of equal values describes a closed curtain. Clear glass gets
+the interval 0 to 1. These controls set the fabric behind the glass
+and the projection of the clear area onto the room and street. The
+surface reflections still respond to the sky. There is no photograph
+or baked lighting in a pane.
+
+* [Frames 443 and 444](https://kartaview.org/details/3590517/444)
+  show a pale roller across the visible top of the first high opening
+  and a short valance over the sheer below. The model extends the
+  roller to the hidden sill. The valance drop is about 12% of the
+  lower glazing height.
+* [Frames 445 and 446](https://kartaview.org/details/3590517/446)
+  show folds across the exposed part of the second upper window and
+  a narrow gathering on the right at ground level.
+* [Frames 447 and 448](https://kartaview.org/details/3590517/448)
+  show a light pleated curtain across the third lower window.
+  [Frames 449 and 450](https://kartaview.org/details/3590517/450)
+  show the last curtain drawn mostly to the right. Both high windows
+  look dark in the visible area, so the model leaves them clear.
+
+The lower sash above the first garage shows horizontal slats. On its
+rectified centre the dominant pitch is 43.6 mm in frame 444. Weaker
+peaks occur at 45.0 and 44.2 mm in frames 442 and 445. The light is
+too narrow for the paired short-pane audit in
+[street-cladding.md](street-cladding.md). The record therefore marks
+44 mm as an estimated repeat. The dimensions and paint of the
+furnishings, their state outside the 2020 photographs and the rooms
+behind them are unknown.
+
 ## Replay
 
 Use the dependencies from [house-frontages.md](house-frontages.md), a
@@ -112,5 +207,7 @@ cmp "$work/covered.js" src/auckland/architecture-covered-row-data.js
 node test/architecture-frontages.mjs "$work/frontage-checks.json" "$prior"
 node test/street-cladding.mjs
 node test/covered-rows.mjs
+node test/balcony-rows.mjs
+node test/house-rooms.mjs
 node test/survey-evidence.mjs
 ```

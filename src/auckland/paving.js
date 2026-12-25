@@ -1,4 +1,6 @@
+import {villagePaint,villageRules} from './architecture-village-drive.js'
 import {bankPaint} from './architecture-landing-office.js'
+import {riverGround} from './architecture-riverhead-ground.js'
 import {rewaGround} from './architecture-rewa-ground.js'
 import {millPaint} from './architecture-mahunga-mill-yard.js'
 import {oxideApproach} from './architecture-pergola.js'
@@ -319,6 +321,7 @@ export function raster(b,size,groundHeight=null){
   const court=courtNear(b,pad)
   if(court)courtPaint(g,court)
   ridgePaving(g,b)
+  riverGround(g,b,pad)
   rewaGround(g,b,pad)
   sportPaving(g,b,pad)
   if(b.level<2)stationBed(g,b,PATH)
@@ -395,6 +398,7 @@ export function raster(b,size,groundHeight=null){
   ngaohoPaint(g,b)
   druryMarkings(g,b,pad,deck)
   bankPaint(g,deck,b,pad)
+  villagePaint(g,deck,b,pad)
   millPaint(g,deck,b,pad)
   campusPaving(g,b,pad)
   glennPaving(g,b,pad)
@@ -641,6 +645,7 @@ export function paving(b){
   if(level<2&&b.ox<=3492&&b.ox+size>3360&&b.oz<=4438&&b.oz+size>4415)oxideApproach(b,height)
   if(level<2)ngaohoBays(b,(q,col,h)=>streetPanel(b,height,step,q,col,h))
   if(level<2)parkingRows(b,height)
+  villageRules(b,(q,col,h)=>streetPanel(b,height,step,q,col,h))
   if(level<2)schoolStairs(b)
   if(silverdaleNear(b.cx,b.cz,b.size*.5))silverdaleMesh(b)
   if(depotNear(b.cx,b.cz,b.size*.5))depotMesh(b)

@@ -74,5 +74,6 @@ for(const [key,text] of Object.entries(entryFaces)){
   assert(!previous(i,j,altered,n,size).some(t=>t.r?.[0]===r[0]&&t.r[12]?.[0]===r[12][0]))
 }
 assert.equal(results.length,ids.size)
-assert.deepEqual([ids.size,planes,garages,treads,stairs,panels],[127,594,12,170,891,3336])
+// The closed-drive survey retires one inferred shutter on both plans.
+assert.deepEqual([ids.size,planes,garages,treads,stairs,panels],[127,594,11,170,891,3312])
 console.log({houses:ids.size,planes,garages,treads,stairs,panels,minimum,probes})

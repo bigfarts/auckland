@@ -33,7 +33,14 @@ export function spanPlants(b,pot){
 }
 
 export function villageAccess(m,x,z,r){
-  const port=spanSite(m.r)?.village?.port
+  const site=spanSite(m.r)
+  if(site?.terrace){
+    const {origin,axis:[c,t],front,piers,recess}=site.terrace
+    const a=x-m.s.x-origin[0],b=z-m.s.z-origin[1]
+    const u=a*c+b*t,v=b*c-a*t-front
+    return v<recess-r-.08&&!piers.some(p=>Math.max(Math.abs(u-p),Math.abs(v))<.467+r)
+  }
+  const port=site?.village?.port
   if(!port)return false
   const {o,axis:[c,t],posts}=port
   const a=x-m.s.x-o[0],b=z-m.s.z-o[1]

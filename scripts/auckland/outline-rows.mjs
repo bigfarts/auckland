@@ -24,6 +24,7 @@ import {ridgeSite} from '../../src/auckland/architecture-ridge-plan.js'
 import {siloSurvey} from '../../src/auckland/architecture-silo-plan.js'
 import {tankSurvey} from '../../src/auckland/architecture-tank-plan.js'
 import {landingPlan} from '../../src/auckland/architecture-te-tiki-plan.js'
+import {riverheadBlock,riverShade} from '../../src/auckland/architecture-riverhead-plan.js'
 import {rewaBlock} from '../../src/auckland/architecture-rewa-plan.js'
 import {kawana} from '../../src/auckland/architecture-kawana-plan.js'
 import {mill} from '../../src/auckland/architecture-mahunga-mill-plan.js'
@@ -62,7 +63,7 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})
     const link=r[6]===11&&airlink(raw)
     const fitted=cargo||ridgeSite(raw)||bandSite(raw)||span||id===-329287762&&mahunga.unit(raw)||id===4076293&&mill.unit(raw)||
-      key==='10_15'&&rewaBlock(raw)||key==='-1_-5'&&kawana.unit(raw)||bin||tankSurvey(raw)||r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||storagePlan(raw)||link&&!link.partial||
+      key==='-12_-10'&&(riverheadBlock(raw)||riverShade(raw))||key==='10_15'&&rewaBlock(raw)||key==='-1_-5'&&kawana.unit(raw)||bin||tankSurvey(raw)||r[12]?.length||bays||folded||pavilionSurvey(raw)?.awning||boatSurvey(raw)||storagePlan(raw)||link&&!link.partial||
       cover?.slope||cover?.vault
     const shape=stepped?2:fitted?1:0
     page.push([id,structureStamp(raw),r[6],r[2],r[3],peak,shape,+named,ring(path),holes])

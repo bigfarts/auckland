@@ -28,12 +28,19 @@ export function roomCoordinates(b,from,m,win){
     const gap=u[i+1]===-2
     // Above the sash bit, zero keeps the generated furnishing, 1–33
     // describe the hem of a roller in 1/32 steps and 34–73 the repeat
-    // of fully lowered Venetian slats in mm. Stay below 2^24 even at
-    // the odd U endpoint. Partial-width panes need their fractional UVs.
+    // of fully lowered Venetian slats in mm. 74–242 store two curtain
+    // edges in twelfths of the clear width, measured from the left.
+    // 243–254 store a short valance over a full sheer in 1/32 steps.
+    // Stay below 2^24 even at the odd U endpoint. Partial-width panes
+    // need their fractional UVs.
     let blind=0
     if(u[i]===0&&u[i+2]===1){
       if(win.roller!=null)blind=1+Math.round(32*Math.max(0,Math.min(1,win.roller)))
       else if(win.slats>=24&&win.slats<=63)blind=10+Math.round(win.slats)
+      else if(win.curtains){
+        const [l,r]=win.curtains
+        if(l>=0&&r<=1&&l<=r)blind=74+13*Math.round(l*12)+Math.round(r*12)
+      }else if(win.sheer>=1/32&&win.sheer<=12/32)blind=242+Math.round(32*win.sheer)
     }
     for(let j=i;j<i+8;j+=2){
       u[j]+=room+(gap?32768:0)+65536*blind

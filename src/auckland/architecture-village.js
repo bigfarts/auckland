@@ -145,6 +145,88 @@ function mainWindows(w,r,a,h,n,door){
   }
 }
 
+function terraceLights(w,width,low,top,n,doors){
+  for(let j=0;j<n;j++){
+    const l=width*j/n,r=width*(j+1)/n
+    const margin=(r-l)*.5-(doors?.698:.785)
+    w.fill(l,l+margin,low,top)
+    w.fill(r-margin,r,low,top)
+    w.window(l+margin,r-margin,low,low+2.206,{sill:low+(doors?.047:.784),top,lights:2,
+      depth:.18,sash,trim:stone,room:true,door:doors,seed:w.p.salt+j})
+  }
+}
+
+// A terrace inferred as a small separate pitched house from above.
+// Its ends follow the returns of the three-storey building behind it.
+// The two balcony slabs share the same open front and four piers.
+export function villageTerrace(b,m,site,lines){
+  const {origin,axis:[c,t],front,piers,recess}=site
+  const base=m.r[2]*.1+.3,top=base+site.deck,middle=base+site.middle
+  const p={base,body:cream,material:'plaster',salt:61}
+  const pt=(u,v)=>[m.s.x+origin[0]+c*u-t*v,m.s.z+origin[1]+t*u+c*v]
+  const plane=(u,v,x,z)=>facade(b,edges([pt(u,v),pt(x,z)])[0],p)
+  for(const y of [middle,top]){
+    const at=({x,z},height)=>[x,height,z]
+    // Fan from the right hand return. The left end is concave.
+    for(let i=3;i<=6;i++){
+      const a=lines[2],d=lines[i%6],f=lines[(i+1)%6]
+      b.face('paint',0xb8a9a0,at(a,y),at(d,y),at(f,y))
+      b.face('paint',stone,at(f,y-.32),at(d,y-.32),at(a,y-.32))
+    }
+    for(const e of lines.slice(2,5)){
+      const w=facade(b,e,p)
+      w.fill(0,e.w,y-.32,y,0,rim)
+      if(w.far)continue
+      w.band(0,e.w,y-.116,y+.012,.051,-.008,stone)
+      guard(facade(b,e,p,.285),0,e.w,y)
+    }
+  }
+  // The wall underneath is set back. Do not seal the walking strip
+  // between the piers and the glazing with a floor-to-ceiling panel.
+  const cut=e=>{
+    const v=c*(e.z-m.s.z-origin[1])-t*(e.x-m.s.x-origin[0])
+    const d=(front+recess-v)/(-c*e.nx-t*e.nz)
+    return {point:[e.x+d*e.nz,e.z-d*e.nx],d}
+  }
+  const left=cut(lines[1]),right=cut(lines[4])
+  const wall=facade(b,edges([left.point,right.point])[0],p)
+  // Short exposed return before the main entrance cuts diagonally back.
+  const end=facade(b,lines[4],p)
+  end.fill(right.d,end.e.w,base-1.51,middle-.32)
+  end.fill(right.d,end.e.w,middle,top-.32)
+  const floor=base-.31
+  wall.fill(0,wall.e.w,base-1.51,floor,0,rim)
+  terraceLights(wall,wall.e.w,floor,middle-.32,7,true)
+  terraceLights(wall,wall.e.w,middle,top-.32,7,false)
+  const w=plane(46,front,23,front)
+  for(const u of piers){
+    const x=46-u
+    const column=(low,high,d,tone)=>{
+      w.band(x-d,x+d,low,high,d,-d,tone)
+      w.poly([[x+d,low],[x-d,low],[x-d,high],[x+d,high]],tone,-d)
+    }
+    column(base-1.49,top+1.144,.394,cream)
+    column(top+1.144,top+1.254,.467,stone)
+    if(!w.far)for(const y of [middle,top]){
+      column(y-.444,y-.32,.467,rim)
+      column(y-.32,y-.261,.443,stone)
+    }
+  }
+  // Two transverse dividers and the low furniture between them are
+  // visible in the aerial and in both flight lines.
+  const stand=(u,v,d,length,h,colour)=>{
+    const a=plane(u,v,u,v+length)
+    a.band(0,length,top,top+h,d,-d,colour)
+    a.poly([[length,top],[0,top],[0,top+h],[length,top+h]],colour,-d)
+  }
+  for(const u of [30.99,40.18]){
+    stand(u,-12.64,.139,3.79,1.064,0x405555)
+    if(b.level<2)stand(u+(u<35?-.45:.45),-12.47,.245,3.48,.462,0x8d7768)
+  }
+  if(b.level<2)for(const u of [34.78,35.97,37.15])stand(u,-11.95,.29,2.16,.397,0x9f8270)
+  return true
+}
+
 function outer(b,p,roof,e,i,site){
   const {base}=p,w=facade(b,e,p)
   for(const g of wallSpans(roof,e,base+9)){
@@ -168,14 +250,11 @@ function outer(b,p,roof,e,i,site){
         }
       }else if(tower&&i>=54&&i<=61)course(w,l,r,floor,low,site.raised[i])
       else if(i===65){
-        // Cafe gallery and the open terrace in front of the rooms.
-        const n=6
-        for(let j=0;j<n;j++){
-          const x=l+(r-l)*j/n,u=l+(r-l)*(j+1)/n
-          w.fill(x,x+.19,floor,low)
-          loggia(w,x+.19,u-.19,floor,low,3,false)
-          w.fill(u-.19,u,floor,low)
-        }
+        // Top rooms along the back of the cafe terrace. Keep the
+        // lower wall closed even if the outlying deck changes survey.
+        const sill=base+5.74
+        w.fill(l,r,floor,sill)
+        terraceLights(w,r-l,sill,low,8,true)
       }else if(i===66||i===67||i===76)mainWindows(w,r,floor,low,Math.max(1,Math.round(r/3.22)),false)
       else rooms(w,l,r,floor,low,tower?5:Math.round((low-floor)/3.02))
     }

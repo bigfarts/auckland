@@ -1,5 +1,5 @@
 // Run with node scripts/auckland/survey-photos.mjs [--check].
-// Link to the source photographs without shipping the images or requesting
+// Identify source photographs without shipping the images or requesting
 // anything from the provider when the user opens a survey page.
 import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'

@@ -33,6 +33,14 @@ export const islandPalms=[
   [348,-17992,61,'fan'],
   // BA32_1000_3605
   [2365,-651,39,'fan'],
+  // BA32_1000_4315. The cafe drive has five narrow arching crowns.
+  // Optional pairs after the radii are the measured shaft offset from
+  // the original cell and crown offset from the shaft, both in metres.
+  [6929,3840,44,'plume',2.71,2.71],
+  [6923,3846,50,'plume',2.78,2.78,.30,.42,.27,-.01],
+  [6949,3851,55,'plume',2.78,2.78,-.26,.24,.18,-.08],
+  [6959,3860,58,'plume',3.40,3.40,-.74,.11,.28,-.01],
+  [6978,3861,42,'plume',2.64,2.64,0,.37,-.14,0],
   // BA32_1000_4320
   [9224,4303,34,'plume'],
   // BA32_1000_4336. Pruned feather palm behind the stepped screen.
@@ -139,8 +147,8 @@ export function islandPalm(t){
 export function islandCrown(t){
   const row=palmRow(t)
   if(!row)return
-  const [,,,form,rx=t.rx,rz=t.rz]=row
-  return {...t,kind:4,form,rx,rz,tagged:true}
+  const [,,,form,rx=t.rx,rz=t.rz,u=0,v=0,dx=t.dx,dz=t.dz]=row
+  return {...t,x:t.x+u,z:t.z+v,dx,dz,kind:4,form,rx,rz,tagged:true}
 }
 
 // Waddon Place. Fit the shafts to the 2024 airborne laser returns

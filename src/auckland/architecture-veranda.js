@@ -422,10 +422,11 @@ export function gableJoin(b,p,section,roof,base,elevation){
     const top=u=>a+(c-a)*u/w,cut=[]
     const yaw=Math.atan2(U[2]-V[2],V[0]-U[0])
     b.at(U[0],base,U[2],yaw,()=>{
-      for(const [,l,r,low,h,x,rail,,,half,peak,slats] of rows){
+      for(const [,l,r,low,h,x,rail,,,half,peak,slats,covering] of rows){
         const bar=Array.isArray(x)?x.map(u=>u-t):x-t
         const q={l:l-t,r:r-t,a:low,c:h,d:h,bar,rail,overRoof:true,slats}
         if(half)q.postHalf=half
+        if(covering)Object.assign(q,covering)
         if(peak){
           // A ridge can split this joint into several narrow panels.
           // Cut the two slopes wherever they overlap and draw the sash

@@ -259,6 +259,56 @@ const surveys=new Map([
   // The four doors open onto the same covered walk. Paired street
   // views and the 2024 crest returns locate the open stone passages.
   // The footpath is a separate mapped way. No dropped kerb here.
+  // Screened terraces. The stairs lead to the side of each aggregate
+  // drive. Crossing the hedge directly would miss the actual passage.
+  [3744360,{
+    sheet:[-8,-2],stamp:2256764087,road:44084488,gate:[7.87,-5.24],
+    threshold:[4.08,-1.28],links:[[44084488,2611915190]],
+    crossing:[7.89,-4.42,8.34,-13.80,1.841,aggregate],
+    drives:[[7.525,.249,7.525,-4.58,2.392,aggregate]],
+    walkTone:aggregate,walk:[[4.19,-4.39,.611],[6.59,-4.55,.66]],
+    walls:[[.19,-4.1,.21,-5.42,'wall',.788,0xd9caa8,{plain:true}],
+      [.22,-5.4,2.802,-6.568,'wall',.425,0xd9caa8,{plain:true}],
+      [2.802,-6.568,3.636,-6.53,'wall',.901,0xd9caa8,{plain:true}],
+      [3.636,-6.53,5.132,-6.496,'wall',.428,0xd9caa8,{plain:true}]],
+    garden:[[.51,-4.385,2.75,-4.524,1.38,.881],[1.33,-5.11,2.86,-5.97,1.18,.656],
+      [3.05,-6.08,5.377,-6.007,.891,.634],[5.63,-7.39,5.795,-8.916,.797,.97]]
+  }],
+  [3744361,{
+    sheet:[-8,-2],stamp:991474699,road:44084488,gate:[7.69,-5.34],
+    threshold:[4.08,-1.28],links:[[44084488,2611915190]],
+    crossing:[7.8,-5.12,7.85,-13.53,1.941,aggregate],
+    drives:[[7.522,.218,7.522,-5.23,2.379,aggregate]],
+    walkTone:aggregate,walk:[[4.13,-4.62,.61],[6.137,-4.65,.632]],
+    walls:[[.125,-3.96,.13,-5.12,'wall',.918,0xd8caa6,{plain:true}],
+      [2.759,-3.92,3.253,-3.92,'wall',1.542,0xd8caa6,{plain:true}]],
+    garden:[[.39,-4.695,2.44,-4.901,.989,.758],[1.42,-5.863,3.167,-6.17,.863,.874],
+      [1.67,-8.91,3.48,-9.264,.826,.975]]
+  }],
+  [3744362,{
+    sheet:[-8,-2],stamp:1636818461,road:44084488,gate:[7.57,-5.74],
+    threshold:[4.08,-1.28],links:[[44084488,2611915190]],
+    crossing:[7.66,-4.83,7.48,-12.16,2.086,aggregate,2.279],
+    drives:[[7.522,.215,7.522,-4.99,2.384,aggregate]],
+    side:[[4.53,-4.898,5.713,-8.868,.757,aggregate]],
+    walkTone:aggregate,walk:[[4.095,-4.95,.613],[6.27,-5.14,.703]],
+    walls:[[.084,-4.063,.092,-5.097,'wall',.847,0xdfcfa7,{plain:true}],
+      [2.784,-3.93,3.254,-3.93,'wall',1.509,0xdfcfa7,{plain:true}]],
+    garden:[[.327,-4.24,2.86,-4.29,1.824,.718],[.15,-5.165,2.81,-5.205,.881,.817],
+      [.276,-5.713,.59,-8.28,.859,.724],[.714,-8.983,4.461,-8.99,.859,.872]]
+  }],
+  [3744363,{
+    sheet:[-8,-2],stamp:3668231989,road:44084488,gate:[7.68,-5.67],
+    threshold:[4.08,-1.28],links:[[44084488,2611915190]],
+    crossing:[7.68,-5.024,7.651,-12.156,1.934,aggregate],
+    drives:[[7.522,.214,7.522,-5.178,2.372,aggregate]],
+    walkTone:aggregate,walk:[[4.181,-5.09,.61],[6.148,-5.246,.731]],
+    walls:[[.167,-3.931,.152,-4.698,'wall',.998,0xe4d4ac,{plain:true}],
+      [2.704,-3.93,3.23,-3.93,'wall',1.541,0xe4d4ac,{plain:true}]],
+    garden:[[.346,-4.365,2.834,-4.376,1.59,.782],
+      [.243,-5.218,.22,-8.003,1.068,.722],[.283,-8.674,5.133,-8.669,1.19,1.003],
+      [5.011,-6.477,5.013,-8.129,1.082,.824]]
+  }],
   [3744017,{
     sheet:[-8,-2],stamp:3115657200,road:44673207,gate:[5.016,-2.024],
     clearance:[5.016,-2.024,5.016,-11,.47],walkTone:tar,walkway:1221420185,

@@ -1,6 +1,7 @@
 // Evidence describes the same plan in several surveys. It cannot certify
 // the age of today's walls, extensions, paint or individual windows.
 import {translatedSource} from './architecture-placement.js'
+import {datedStyle} from './architecture-interval.js'
 import {historyPages} from './architecture-history-data.js'
 import {structureStamp} from './architecture-plan-stamp.js'
 import {characterDetails} from './architecture-character.js'
@@ -80,14 +81,22 @@ export function historicalStyle(m,p,era){
 // Keep the roof, chimney evidence, cladding colour and access plan from
 // the original draws. Decide the street-facing woodwork and glazing
 // afterwards so a dated opening cannot change the distant shell.
-export function datedDetails(m,base){
-  const style=historicalStyle(m,base,roofHistory(m))
+export function datedDetails(m,base,live=m){
+  const era=roofHistory(m)
+  const style=era?historicalStyle(m,base,era):datedStyle(live)
   if(!style)return base
   const modern=style==='recent',bungalow=style==='bungalow'
   const old=style==='villa'||bungalow
   const period=old?style:modern?'modern':base.brick?'brick':'bevel'
   const p={...base,...characterDetails(m,period),period,modern,old,bungalow,
     eraStyle:old?null:style}
+  // Ground-to-roof change can inform joinery. It says nothing about
+  // eave widths, extra storeys or an overhanging deck. Keep the form
+  // used to place the roof and outline before dating the openings.
+  if(!era){
+    p.shellForm=base
+    p.pavilion=base.pavilion
+  }
   if(old){
     p.trim=[0xebe9d9,0xf0efe6,0xe9e8df][p.salt%3]
     p.frame=p.salt%5?p.trim:0x405047

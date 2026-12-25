@@ -3,7 +3,7 @@
 // Register one exact span per building, regardless of how many of those
 // sources changed. Never discover a building from its new centre.
 import {baySpans} from './architecture-open-bays-data.js'
-import {renewOutlook,passageOutlook} from './architecture-renewed.js'
+import {renewOutlook,passageOutlook,rebuiltOutlook} from './architecture-renewed.js'
 import {siloDirect,siloRanges} from './architecture-silo-plan.js'
 import {inferenceRanges} from './architecture-inferred-data.js'
 import {ridgeSpans} from './architecture-ridge-plan.js'
@@ -30,6 +30,7 @@ import {nathanSpans} from './architecture-nathan-plan.js'
 import {slabOutlook} from './architecture-slab-additions.js'
 import {mill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
+import {riverheadSpans,playgroundSpans} from './architecture-riverhead-plan.js'
 import {schoolSpans} from './architecture-rewa-plan.js'
 import {kawana} from './architecture-kawana-plan.js'
 import {storageRanges} from './coastal-storage-data.js'
@@ -140,13 +141,18 @@ export function registeredBuildings(i,j,p,n,size,prior){
     const front=i===0&&j===-1?applyRanges(grahamSpan,i,j,p,n,size,rest,true):rest
     const slabs=slabOutlook(i,j,p,n,size,front)
     const reviewed=applyRanges(inferenceRanges[i+'_'+j],i,j,p,n,size,slabs,true)
-    const groups=applyRanges(inferredGroups[i+'_'+j],i,j,p,n,size,reviewed,true)
+    const rebuilt=rebuiltOutlook(i,j,p,n,size,reviewed)
+    const groups=applyRanges(inferredGroups[i+'_'+j],i,j,p,n,size,rebuilt,true)
     if(i===-2&&j===0)return applyRanges(ridgeSpans,i,j,p,n,size,groups,true)
     if(i===3&&j===8){
       const neighbour=applyRanges(mahunga.spans,i,j,p,n,size,groups,true,true)
       return applyRanges(mill.spans,i,j,p,n,size,neighbour,true,true)
     }
     if(i===-1&&j===-5)return applyRanges(kawana.spans,i,j,p,n,size,groups,true,true)
+    if(i===-12&&j===-10){
+      const school=applyRanges(riverheadSpans,i,j,p,n,size,groups,true,true)
+      return school===groups?groups:applyRanges(playgroundSpans,i,j,p,n,size,school,true,true)
+    }
     if(i===10&&j===15)return applyRanges(schoolSpans,i,j,p,n,size,groups,true,true)
     return groups
   }

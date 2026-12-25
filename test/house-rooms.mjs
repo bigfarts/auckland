@@ -79,6 +79,9 @@ for(const {fragment} of finishSources('Auckland domestic casements')){
   assert.match(fragment,/let floorResult = roomBits - rollerCode \* 32f/)
   assert.match(fragment,/let roller = measuredShade \|\|/)
   assert.match(fragment,/let measuredSlats = rollerCode > 33f/)
+  assert.match(fragment,/let measuredDrape = rollerCode >= 74f/)
+  assert.match(fragment,/let left = floor\(pair \/ 13f\)/)
+  assert.match(fragment,/centreM = \(right - left\) \/ 24f/)
   assert.match(fragment,/let venetian = measuredSlats \|\|/)
   assert.match(fragment,/pitchM = \(rollerCode - 10f\) \* 0\.001f/)
   assert.match(fragment,/let ramp = stop \* \(stop - vec2f\(coverage\)\)/)
@@ -227,5 +230,35 @@ for(const [roller,slats] of [[null],[0],[.78],[1],[null,24],[null,46],[null,63]]
     assert.equal(emit[7],1-steps/32)
   }
 }
+
+// Exercise both asymmetric jambs and every supported continuous sheer.
+// The unit test uses a width of 2.4 m across z, making one code step
+// exactly 20 cm in the coordinate of the projected night aperture.
+function projection(treatment,expected){
+  const cell=new District(null,0,0,60,0,1)
+  cell.face('housePane',0xffffff,[0,1,0],[0,1,2.4],[0,3,2.4],[0,3,0],[0,0,1,0,1,1,0,1])
+  roomCoordinates(cell,0,{id:p.id,modern:true},{x:1,y:2,...treatment})
+  const {u,p:xyz}=cell.finish().parts.find(t=>t.id==='housePane')
+  assert.equal(Math.fround(u[0]+1),u[2])
+  assert.equal((u[0]/2-1)%32768,tenant)
+  assert.equal((u[0]/2-1)>>15,expected)
+  return roomApertures({children:[{
+    name:'Auckland housePane',geometry:{attributes:{position:{array:xyz},uv:{array:u}}},
+    matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}
+  }]})
+}
+for(let l=0;l<=12;l++)for(let r=l;r<=12;r++){
+  const emit=projection({curtains:[l/12,r/12]},74+l*13+r)
+  if(l===r)assert(!emit.length)
+  else{
+    assert.equal(emit.length,8)
+    assert.equal(emit[3],tenant%1024)
+    assert(Math.abs(emit[2]-.1*(l+r))<.00001)
+    assert(Math.abs(emit[6]-.1*(r-l))<.00001)
+    assert.equal(emit[1],2)
+    assert.equal(emit[7],1)
+  }
+}
+for(let i=1;i<=12;i++)assert(!projection({sheer:i/32},242+i).length)
 
 console.log({memory,image,encoded:file.length})

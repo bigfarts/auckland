@@ -1,3 +1,4 @@
+import {siteInterval} from '../auckland/architecture-interval.js'
 import {recordedWalls} from './evidence.js'
 import {coordinateText} from '../auckland/coordinates.js'
 import {interior,nearby} from './geometry.js'
@@ -70,13 +71,29 @@ function streetPhotos(f,layer){
   const source=record?.photo
   if(!source)return ''
   const {sequence,date,frames}=source
-  const links=frames.map(n=>'<a href="https://kartaview.org/details/'+sequence+'/'+n+
-    '" target="_blank" rel="noopener noreferrer" aria-label="Open KartaView frame '+n+' in a new tab">Frame '+n+'</a>')
+  const reference='KartaView '+sequence+' · '+(frames.length===1?'frame ':'frames ')+frames.join(', ')
   const when=new Date(date+'T00:00:00Z').toLocaleDateString('en-NZ',{
     day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
   const note=layer==='street'?'<p>'+(f.evidence.windows?'Green':'Blue')+' lines mark photographed walls.'+
     (f.evidence.windows?' Zoom in to see the window spans in white. Floors overlap in plan.':'')+'</p>':''
-  return '<div class="source-photos"><span>'+when+'</span>'+links.join('')+'</div>'+note
+  return '<div class="source-photos"><span>'+when+'</span><span>'+reference+'</span></div>'+note
+}
+
+function chronology(f){
+  if(f.evidence.stamp!==f.stamp)return
+  const q=siteInterval(f.owner,f.id,f.stamp,f.kind)
+  if(!q)return
+  if(q.year)return {
+    summary:'<p>OpenStreetMap lists '+q.year+' as the start year. This can refer to the building or its use.</p>',
+    details:row('Dated OSM way',q.way)
+  }
+  const range=q.band===2?'2016–17':'2016–18'
+  return {
+    summary:'<p>In the '+range+' survey this site was near ground level. A roof covered the footprint by 2024. The exact construction year is unknown.</p>',
+    details:row(range+' median',q.before.toFixed(2)+' m')+row('2024 median',q.after.toFixed(1)+' m')+
+      row('Interior cells checked',number(q.interior)),
+    note:'<p>Both medians use heights relative to the 2024 ground surface. Earthworks and survey differences can put the earlier reading below zero.</p>'
+  }
 }
 
 function observations(f,coords,layer){
@@ -101,7 +118,7 @@ function observations(f,coords,layer){
     e.agreement==='different'?'The model differs from the linked LINZ outline.':
     e.agreement==='invalid'?'The model has a valid footprint. The linked LINZ outline could not be measured, so no gap or overlap is shown.':
     'No comparable LINZ outline is linked.'
-  const front=facade(f,layer)
+  const front=facade(f,layer),dates=chronology(f)
   const reference=e.landmark?'<p>The 3D viewer adds landmark geometry to the mapped plan.</p>':''
   return (layer==='street'?front:'')+section('Laser survey · 2024',laser,'<p>'+readings+'</p>'+
     (addition&&!addition.r[10].length?'<p>The terrain model follows the upper slab here. Its height above ground understates the drop to the footway.</p>':'')+
@@ -110,19 +127,20 @@ function observations(f,coords,layer){
       (measured?row('Compared with',source[e.source]+date):'')+
       (moved?row('Adjusted by',moved):'')+
       (e.difference==null?'':row('Max. sampled gap',e.difference.toFixed(2)+' m'))+'</dl>'+
+      (dates?.summary||'')+
       (e.agreement==='invalid'?'<p>'+sourceNote+'</p>':'')+
       (moved?'<p>Laser roof edges and aerial photos support a shift of the whole building.'+
         (layer==='outline'?' The dashed line shows its previous position.':'')+'</p>':''))+
     reference+(layer==='street'?'':front)+
     '<details><summary>Survey record'+icon('down')+'</summary>'+
       (e.agreement==='invalid'?'':'<p>'+sourceNote+'</p>')+'<dl class="rows">'+
-      row('Building ID',f.id)+
+      row('Building ID',f.id)+(dates?.details||'')+
       (addition?row('Adjoins LINZ building',addition.host):'')+
       (measured?.way?row('OSM way','<a href="https://www.openstreetmap.org/way/'+measured.way+'">'+measured.way+'</a>'):'')+
       (e.modified?row('LINZ edit year',e.modified):'')+
       (e.iou==null?'':row('Area overlap',e.iou.toFixed(4)+' / 1'))+
       row('Valid grid cells',e.total?number(e.valid)+' of '+number(e.total):'—')+
-      '</dl><p class="coordinates">'+coords+'</p></details>'
+      '</dl>'+(dates?.note||'')+'<p class="coordinates">'+coords+'</p></details>'
 }
 
 function summary(caption,name,location,link){

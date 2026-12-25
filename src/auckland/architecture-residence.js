@@ -435,7 +435,7 @@ function visibleReturn(b,e,p,layout){
 // street entry and level landing on a crossfall. Side rooms fall in small
 // groups, leaving unglazed service and party-wall sections between groups.
 function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party=null,exposed=false,eaves=null){
-  const storey=(high-bottom)/rows,detail=!b.level
+  const storey=(high-bottom)/rows,detail=!b.level,form=p.shellForm??p
   const door=main?layout.door:null,wing=layout?.wing
   const garage=main?layout.garage||layout.service:
     wing&&e.x===wing.front.x&&e.z===wing.front.z?wing.garage:null
@@ -461,7 +461,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
     // A daylight survey may count two levels where the eaves are low.
     // Cap the porch at the first floor, clear of an upper balustrade.
     result.steps={...steps,room,canopy:steps.canopy&&room>(p.cottage?2.31:2.404)}
-    if(p.old&&result.steps.canopy){
+    if(p.old&&form.old&&result.steps.canopy){
       const villa=p.period==='villa',width=steps.r-steps.l
       const wide=width>9.82
       const upstairs=rows>=2&&width>4.193&&room>2.813
@@ -558,8 +558,8 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       // Allow for the deck joists below the first floor and a full
       // door head with casing underneath. Avoid inventing a sliding
       // balcony door on a short upper wall.
-      const outdoor=!partial&&street&&j===1&&width>3.657&&!old&&!splitGarage&&(!p.lowEaves||storey>2.55)&&
-        (p.rowDeck??noise(reference.cx,reference.cz,p.id+78))<(p.modern?.69:.22)&&
+      const outdoor=!partial&&street&&j===1&&width>3.657&&!old&&!form.old&&!splitGarage&&(!p.lowEaves||storey>2.55)&&
+        (p.rowDeck??noise(reference.cx,reference.cz,p.id+78))<(form.modern?.69:.22)&&
         Math.max(grade(x-spanDeck*.5,1.083),grade(x+spanDeck*.5,1.083))<y-.467&&
         vacant(x,spanDeck,1.103)&&vacant(x,spanDeck,.433)
       if(outdoor){
@@ -974,7 +974,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const period=layout?.period||housePeriod(b.region,m)
   const baseFinish=finishes(m,period,roofColour)
   const source=facadeModel(m)
-  const p=datedDetails(source,baseFinish)
+  const p=datedDetails(source,baseFinish,m)
   const origin=placement(m.r)
   if(origin)for(const e of lines)e.seedEdge=placementEdge(origin,e)
   p.neighbours=layout?.neighbours
@@ -1009,7 +1009,8 @@ export function residence(b,m,outline,lines,low,under,roofColour){
     roofline.eaveCover.outline=rimPlan
   }
   rooftopSolar(b,m,roofline)
-  const dormers=raisedEnds(b,m,p,roofline)
+  const form=p.shellForm??p
+  const dormers=raisedEnds(b,m,form,roofline)
   if(!tiers&&!cap&&under==null&&classroomWing(b,m,lines,low,roofline))return upperReturn(b,m,p,layout?.front,low,wallLevel)
   let steps=full&&layout?stepPlan(b.region,m,layout):null
   const sides=roofline.sides??wallLines
@@ -1021,7 +1022,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const g=front?b.ground(front.cx,front.cz)-low:0
   const desired=steps?.y??clamp(.327,g+.199,g+.782)
   const floor=p.shed?Math.min(g+.04,.119):Math.min(principal-1.916,desired)
-  const stack=houseStoreys(p,r,wallLevel,principal,floor,drop,source===m?r:source.r)
+  const stack=houseStoreys(form,r,wallLevel,principal,floor,drop,source===m?r:source.r)
   const {rows:groundFloors,room}=stack
   p.lowEaves=stack.recovered||stack.raised!==Infinity
   // A gable end can carry the full entry above its lower eaves. Keep
@@ -1029,7 +1030,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   // behind the jambs instead of covering a recessed fanlight.
   const gableEntry=steps&&groundFloors===1&&principal-steps.y<2.326&&steps.room>principal-steps.y+.142
   const groundSteps=steps?{...steps,room:gableEntry?steps.room:Math.min(room,Math.max(steps.room,principal-steps.y))}:null
-  const projection=surveyedProjection(r)??(p.modern?.209:p.shed?.14:p.craft?.508:p.cottage?.453:p.old?.366:.392)
+  const projection=surveyedProjection(r)??(form.modern?.209:form.shed?.14:form.craft?.508:form.cottage?.453:form.old?.366:.392)
   if(insetWalls&&roofline.style)joinReturns(wallLines,p.pavilion?.576:projection)
   if(tiers)closeTier(b,roofline,low,p,roofline.style?projection:.088)
   const finish=gableFinish(p,low)

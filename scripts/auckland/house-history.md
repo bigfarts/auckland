@@ -3,7 +3,7 @@
 A house in a new subdivision can sit beside an original farm dwelling.
 A suburb-wide estimate gives the two much the same age. An outline
 matching a much earlier flight is a reason to reconsider that estimate.
-This process changes joinery and entrance treatment on 6,897 eligible
+This process recorded joinery and entrance treatments for 6,897 eligible
 dwellings across 510 walking sheets. The registered wall plan, surveyed
 dimensions, roof colour, coverings, chimney evidence and entrance
 coordinates remain in use.
@@ -50,7 +50,9 @@ translations in group 3 retain their original observations. The walking
 finishes already used that source frame. Survey lookups also recognise
 it after the [position checks](offset-survey.md). The original group 3
 count includes outline 3657548, since removed to clear a street on
-sheet `-8_-6`. That observation remains inactive.
+sheet `-8_-6`. The original group 1 count includes 3965685, now modelled from
+the [measured Engineer’s Cottage](ridge-sections.md). Both older observations
+remain inactive, leaving 6,895 active matches.
 
 ## Controls and limitations
 

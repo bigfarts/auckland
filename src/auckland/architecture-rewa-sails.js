@@ -2,6 +2,7 @@
 // fit to laser returns at the indicated origin, in campus coordinates.
 // The bowed outlines follow the measured edges and the vertical aerial.
 import {frame} from './architecture-frame.js'
+import {V} from '../mesh.js'
 import {schoolAxes,schoolPoint} from './architecture-rewa-plan.js'
 
 const supports=[[.31,18.44],[8.97,17.72],[8.63,26.29],[2.84,24.19],
@@ -16,7 +17,42 @@ const cloths=[
 ]
 
 export function schoolShades(b){
-  const f=frame(b,schoolAxes,0),n=b.level===0?7:b.level===1?5:4
+  fittedShade(b,schoolAxes,schoolPoint,36,supports,cloths)
+}
+
+// Use the tangent at each cloth vertex, including the underside. A
+// per-triangle normal makes a continuous canopy look like folded tiles.
+export function fabric(b,site,angle){
+  const c=Math.cos(angle),s=Math.sin(angle)
+  return (tone,points,gradients,d)=>{
+    const top=points.map(([u,h,v])=>{
+      const [x,z]=site(u,v)
+      return [x,h,z]
+    })
+    const ns=gradients.map(([u,v])=>V(v*s-u*c,1,-u*s-v*c).normalize())
+    b.face('paint',tone,top[0],top[1],top[2],top[3],null,null,ns)
+    const low=top.reverse().map(([x,h,z])=>[x,h-d,z])
+    b.face('paint',tone,low[0],low[1],low[2],low[3],null,null,ns.reverse().map(n=>n.negate()))
+  }
+}
+
+export function paddedSupport(b,x,z,y,top,height,metal,pad){
+  // Match the angular phase of vertical pipe walls. Omit buried caps.
+  function post(base,h,r,colour,n){
+    b.pipe([x,base,z],[x,h,z],r,colour,'paint',r,n,false)
+    const rim=t=>[x+r*Math.sin(t),h,z+r*Math.cos(t)]
+    const step=2*Math.PI/n
+    for(let i=1;i<n-1;i++)b.face('paint',colour,rim(0),rim(step*i),rim(step*(i+1)))
+  }
+  post(y+height,top,.064,metal,5)
+  post(y,y+height,.108,pad,6)
+}
+
+// A neighbouring sheet can meet the same support at a different
+// height. Only one owner emits the pole and its collision geometry.
+export function fittedShade(b,axes,site,low,supports,cloths){
+  const f=frame(b,axes,0),n=b.level===0?7:b.level===1?5:4
+  const panel=fabric(b,site,axes[2])
   const tops=supports.map(()=>-Infinity)
   for(const [tone,poles,corners,bow,plane] of cloths){
     const [[l,t],[r,u],[a,d],[c,v]]=corners
@@ -35,10 +71,14 @@ export function schoolShades(b){
     const rim=(a,c)=>f.strip(edge(a),edge(c),.065,0x345341,[0,1,0])
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
       const a=grid[i][j],c=grid[i][j+1],d=grid[i+1][j+1],e=grid[i+1][j]
-      f.face(tone,a,c,d,e)
-      if(!f.far){
-        const under=([u,h,v])=>[u,h-.023,v]
-        f.face(tone,under(a),under(e),under(d),under(c))
+      if(f.far)f.face(tone,a,c,d,e)
+      else{
+        const points=[a,c,d,e]
+        const slopes=points.map(([u,,v])=>{
+          const x=u-X,z=v-Z
+          return [h+2*m*x+p*z,k+2*w*z+p*x]
+        })
+        panel(tone,points,slopes,.023)
       }
       if(f.coarse)continue
       if(!i)rim(a,c)
@@ -52,11 +92,12 @@ export function schoolShades(b){
       tops[slot]=Math.max(tops[slot],h+.085)
     }
   }
-  for(const [i,[u,v]] of supports.entries()){
-    const [x,z]=schoolPoint(u,v)
-    const y=f.far?36:b.ground(x,z)-.046
-    f.line([u,y,v],[u,tops[i],v],.125,0x43534e)
+  for(const [i,[u,v,adjacent]] of supports.entries()){
+    if(adjacent)continue
+    const [x,z]=site(u,v)
+    const y=f.far?low:b.ground(x,z)-.046
+    if(f.coarse)f.line([u,y,v],[u,tops[i],v],.125,0x43534e)
+    else paddedSupport(b,x,z,y,tops[i],.728,0x43534e,0x526b5d)
     if(!f.far)b.hit(x,z,.125,.125)
-    if(!f.coarse)f.box(u,y+.067,v,.181,.658,.181,0x526b5d)
   }
 }

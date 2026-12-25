@@ -67,10 +67,11 @@ import {addSlabs} from './architecture-slab-additions.js'
 import {replaceDepot} from './architecture-depot-plan.js'
 import {registerMill} from './architecture-mahunga-mill-plan.js'
 import {mahunga} from './architecture-mahunga-plan.js'
+import {registerRiverhead} from './architecture-riverhead-plan.js'
 import {registerRewa} from './architecture-rewa-plan.js'
 import {kawana} from './architecture-kawana-plan.js'
 import {customsGrade,customsHeight} from './terrain-customs.js'
-import {installSites,installPassages} from './architecture-renewed.js'
+import {installSites,installPassages,installRebuilt} from './architecture-renewed.js'
 import {openPaving,openGround,openFields} from './architecture-paving.js'
 import {applyPrimaryRoofs} from './architecture-primary.js'
 import {applyHipEnds} from './architecture-hips.js'
@@ -284,6 +285,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   addSlabs(i,j,objects)
   if(i===1&&j===-2)applyAchilles(objects.b)
   if(i===1&&j===-1)objects.b=objects.b.flatMap(r=>r[0]===skyWorld?splitBledisloe(r):[r])
+  installRebuilt(i,j,objects,!!roofData)
   resolveInferred(i,j,objects,!!roofData)
   retireInference(i,j,objects,!!roofData)
   if(i===-2&&j===0)registerRidges(objects.b,!!roofData)
@@ -292,6 +294,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
     registerMill(objects)
   }
   if(i===-1&&j===-5)replaceDepot(kawana,objects)
+  if(i===-12&&j===-10)registerRiverhead(objects)
   if(i===10&&j===15)registerRewa(objects)
   let mesh=null
   if(gradeData?.length){

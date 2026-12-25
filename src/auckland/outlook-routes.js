@@ -1,4 +1,6 @@
+import {villagePaint} from './architecture-village-drive.js'
 import {bankPaint} from './architecture-landing-office.js'
+import {riverGround} from './architecture-riverhead-ground.js'
 import {rewaGround} from './architecture-rewa-ground.js'
 import {millPaint} from './architecture-mahunga-mill-yard.js'
 import {priorityLanes} from './priority.js'
@@ -130,7 +132,9 @@ export function roadPage(raw,n,integrated=false){
   // Match the surface precedence of the full- and medium-detail blocks.
   for(const r of pavedPaths)line(r[7],.05,r[2]*.01,'#d70000')
   if(s.j===5&&(s.i===8||s.i===9))pakurangaApron(g,s)
+  if(s.i===-12&&s.j===-10)riverGround(g,null,0,s)
   if(s.i===10&&s.j===15)rewaGround(g,null,0,s)
+  if(s.i===5&&s.j===3)villagePaint(g,{roadWhite:'#ffed00',roadAmber:'#ffda00',tar:'#d70000'},null,0,s)
   if(s.i===1&&s.j===12)bankPaint(g,{roadWhite:'#ffed00',roadAmber:'#ffda00',tar:'#d70000'},null,0,s)
   if(s.i===3&&s.j===8)millPaint(g,{roadWhite:'#ffed00',roadAmber:'#ffda00',tar:'#d70000'},null,0,s)
   if(s.i===14&&s.j===23&&areas[34]){

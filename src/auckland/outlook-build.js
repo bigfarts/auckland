@@ -93,6 +93,7 @@ import {koAwatea} from './architecture-awatea.js'
 import {landingWarehouse} from './architecture-te-tiki.js'
 import {mahungaMill} from './architecture-mahunga-mill.js'
 import {mahungaWarehouse} from './architecture-mahunga.js'
+import {riverheadClassrooms} from './architecture-riverhead.js'
 import {rewaClassrooms} from './architecture-rewa.js'
 import {kawanaSheds} from './architecture-kawana.js'
 import {wellesleyPlan} from './architecture-lower-wings.js'
@@ -269,6 +270,7 @@ function building(b,s,r){
   if(landingWarehouse(b,r))return
   if(mahungaWarehouse(b,r)||mahungaMill(b,r))return
   if(kawanaSheds(b,r))return
+  if(riverheadClassrooms(b,r))return
   if(rewaClassrooms(b,r))return
   if(wellesleyPlan(r))return wellesleyCentre(b,m)
   if(k===11&&grandstand(b,m))return

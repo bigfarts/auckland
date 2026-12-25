@@ -174,8 +174,9 @@ try{
       assert.match(await record.textContent(),/3 walls · 9 windows/)
       assert.match(await record.textContent(),/17 Nov 2019/)
       const photos=record.locator('.source-photos a')
-      assert.equal(await photos.count(),2)
-      assert.equal(await photos.last().getAttribute('href'),'https://kartaview.org/details/3592545/100')
+      assert.equal(await photos.count(),0)
+      assert.match(await record.textContent(),/KartaView 3592545 · frames 61, 100/)
+      assert.equal(await page.locator('a[href*="kartaview.org"]').count(),0)
       assert(!assets.some(t=>/kartaview\.org/i.test(t)))
       if(phone)await page.locator('#expand').tap()
       await capture(phone?'walls-phone':'walls')
@@ -246,6 +247,20 @@ try{
       assert.match(await summary.textContent(),/Engineer/)
       if(phone)await page.locator('#expand').tap()
       await capture(phone?'cottage-phone':'cottage')
+      for(const [location,id,caption,reading,label] of [
+        ['11218.5,10778',-173272698458,'2016–17 survey','-0.14 m','ground'],
+        ['4331.05,-4578.4',3832354,'1938 as the start year','339460481','year']
+      ]){
+        views.search='here='+location+'&id='+id+'&layer=outline&scale=12'
+        await page.goto(views.href)
+        await ready()
+        assert((await record.textContent()).includes(caption))
+        assert((await record.textContent()).includes(reading))
+        assert.equal(await record.locator('a[href*="kartaview.org"],a[href*="maps.apple.com"],a[href*="google.com/maps"]').count(),0)
+        if(phone)await page.locator('#expand').tap()
+        await capture(label+(phone?'-phone':''))
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      }
       assert.deepEqual(providers,[])
       assert.deepEqual(errors,[])
     }catch(e){

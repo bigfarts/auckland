@@ -232,6 +232,12 @@ https://kartaview.org/details/3590517/137
 https://www.openstreetmap.org/way/44673207
 https://doi.org/10.5069/G9HH6H8T
 
+Stepped terraces on Lone Tree Avenue, Te Atatū Peninsula. KartaView contributor 40982 and Grab, sequence 3590517, frames 439–452 on 22 August 2020. The adapted observations in scripts/auckland/covered-rows.json, scripts/auckland/street-cladding.json, their generated modules, src/auckland/streetscape-yard-survey.js and src/auckland/vegetation-photo-beds.js use CC BY-SA 4.0. Opening checks and estimated repeats are distinguished in scripts/auckland/covered-rows.md. No photographs are distributed. Regional Software Holdings Limited and LINZ, 2024 Auckland classified point cloud BA31_3533, CC BY 4.0. Street alignment © OpenStreetMap contributors, ODbL.
+https://kartaview.org/details/3590517/444
+https://kartaview.org/details/3590517/450
+https://creativecommons.org/licenses/by-sa/4.0/
+https://doi.org/10.5069/G9HH6H8T
+
 Covered row of four homes in Te Atatū Peninsula. KartaView contributor 40982 and Grab, sequence 3590517, frames 28–32 and 130–140 on 22 August 2020. The adapted wall, opening, roof and entrance observations in scripts/auckland/covered-rows.json, scripts/auckland/street-cladding.json, their generated data modules and scripts/auckland/covered-rows.md use CC BY-SA 4.0. Door details, concealed windows and paint are estimates. No photographs are distributed. The 2024 Auckland classified LiDAR, tile BA31_3533 from Regional Software Holdings Limited and LINZ, CC BY 4.0, supplies the height controls.
 https://kartaview.org/details/3590517/29
 https://kartaview.org/details/3590517/133
@@ -355,11 +361,15 @@ Garage openings inferred from driveways. The driveway alignment and paving tones
 
 Garden frontages. Selected estimates of private parking and garden openings use New Zealand Building Outlines, the 2024 Auckland LiDAR terrain and surface models, Auckland Council 2024–25 urban imagery at 60 cm and © OpenStreetMap contributors credited above. Imagery cannot establish actual doors or property access. The converted database in src/auckland/architecture-garden-data.js, test/drive-side-pages.json, src/auckland/streetscape-side-gardens.js and src/auckland/streetscape-side-paving.js is available under ODbL 1.0. See scripts/auckland/drive-sides.md, scripts/auckland/side-gardens.md and scripts/auckland/side-paving.md.
 
+Closed driveway estimates. NZ Building Outlines and NZ Primary Parcels © LINZ, Auckland 2024 LiDAR surface and ground models, Auckland Council 2024–25 urban imagery at 60 cm and 7.5 cm, and © OpenStreetMap contributors. The profiles and vegetation checks in scripts/auckland/closed-drives.md constrain inferred crossings. They do not establish the use of an individual room. The derived tables in src/auckland/architecture-closed-drives.js and test/closed-drive-pages.json are available under ODbL 1.0.
+
 House shutters without vehicle access. The estimates draw on the LINZ New Zealand Building Outlines, Auckland 2024 LiDAR terrain and surface models, Auckland Council 2024–25 urban imagery at 60 cm and © OpenStreetMap contributors credited above. Aerial evidence cannot verify the actual wall openings. The derived tables in src/auckland/architecture-unserved-data.js and test/unserved-pages.json are available under ODbL 1.0. See scripts/auckland/unserved-doors.md.
 
 Detached outbuilding doors. Short private aprons and alternative opening positions use New Zealand Building Outlines, Auckland 2024 LiDAR surface and ground elevations, Auckland Council 2024–25 urban imagery at 60 cm and © OpenStreetMap contributors credited above. Door type, door size and the extent of the apron are visual estimates. See scripts/auckland/shed-doors.md. The converted database in src/auckland/architecture-yard-doors.js and test/yard-pages.json is available under ODbL 1.0.
 
 Storage door estimates. Building Outlines from LINZ, Auckland 2024 LiDAR elevations and both point clouds, Auckland Council 2024–25 urban imagery at 60 cm and © OpenStreetMap contributors inform the estimates in scripts/auckland/storage-doors.md. The derived table is available under ODbL 1.0. Door types and hardware are inferred.
+
+Short residential fence fragments. NZ Building Outlines and NZ Primary Parcels © LINZ, Auckland 2024 LiDAR surface and ground models, Auckland Council 2024–25 urban orthophotos at 60 cm and 7.5 cm, and © OpenStreetMap contributors. See scripts/auckland/panel-gaps.md for the measurements and limitations. The converted data in scripts/auckland/panel-review.json and src/auckland/streetscape-panel-gap-data.js is available under ODbL 1.0.
 
 Outbuilding courts. Additional private paving and planting use the sources above including Auckland 2024 LiDAR classified points on BA32_4532, Auckland Council urban imagery at 7.5 cm on BA31_3832, BA31_4628 and BA32_4532, and © OpenStreetMap contributors. The Botany Road approach under trees is an interpretation. A visual cross-check used Auckland Council and LINZ Auckland 0.125m Urban Aerial Photos 2010–2011, CC BY 4.0, https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2010-2011_0.125m/rgb/2193/collection.json . The converted database in src/auckland/architecture-turnout-data.js is available under ODbL 1.0.
 
@@ -1226,6 +1236,9 @@ https://peddlethorp.co.nz/projects/the-foundation-precinct/
 https://kalmar.co.nz/project/the-foundation-the-nathan-residences/
 https://www.thefoundationvillage.co.nz/journal/prime-minister-opens-the-foundation-in-historic-parnell-precinct
 
+Riverhead School, School Road
+Auckland 2024 LiDAR © RSHL and Auckland Council, Auckland Council 2024–25 7.5 cm aerial imagery BA31_1000_2122, NZ Building Outlines and parcel geometry © Toitū Te Whenua LINZ, CC BY 4.0. Campus and route references © OpenStreetMap contributors, ODbL 1.0. The two buildings, open gallery, hard courts and stairs interpret laser returns and public project information from Riverhead School, Pacific Environments, MPM and Kumeū Courier. Openings and finishes are estimates. No photographs are reproduced. Sources, site data and checks in scripts/auckland/riverhead.md.
+
 Manurewa Central School
 Six classroom blocks and covered walks fitted to the 2024 Auckland laser survey © RSHL and Auckland Council and Auckland Council 2024–25 aerial imagery via LINZ, tile BB32_1000_1327. NZ Building Outlines © LINZ. CC BY 4.0. Derived plans and site references © OpenStreetMap contributors, ways 1062533317–1062533322, ODbL 1.0. School drawings and its grounds map informed the architectural interpretation. No plans or photographs are reproduced. Sources and controls in scripts/auckland/manurewa-central.md.
 
@@ -1774,3 +1787,13 @@ https://commons.wikimedia.org/wiki/File:Willow_Cottage,_MOTAT,_frontal.jpg
 https://commons.wikimedia.org/wiki/File:Willow_Cottage,_MOTAT,_from_right.jpg
 https://creativecommons.org/licenses/by/4.0/
 Survey references and accuracy checks are in scripts/auckland/ridge-sections.md.
+
+Site history and residential detailing
+Earlier Auckland surface surveys supplied by Auckland Council. Aerial Surveys produced the northern 2016–18 collection and AAM NZ produced the southern 2016–17 collection. Earlier surfaces are compared against the 2024 Auckland ground and roof surveys to identify changes on the same site.
+Sourced from the LINZ Data Service and licensed by Toitū Te Whenua Land Information New Zealand for re-use under the Creative Commons Attribution 4.0 International licence.
+https://data.linz.govt.nz/layer/105089-auckland-north-lidar-1m-dsm-2016-2018/
+https://data.linz.govt.nz/layer/104382-auckland-south-lidar-1m-dsm-2016-2017/
+https://creativecommons.org/licenses/by/4.0/
+Reported start years and building ways © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+The derived intervals, reported years and modelling limits are described in scripts/auckland/recent-roofs.md.

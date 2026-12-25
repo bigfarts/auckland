@@ -4,6 +4,7 @@ import {wingFittings,downpipes,wingPiers,dressedEntry} from './architecture-wing
 import {shade} from '../mesh.js'
 import {bandRoof,closeBands} from './architecture-band-roof.js'
 import {rowPorch} from './architecture-row-porch.js'
+import {balconyRuns} from './architecture-balconies.js'
 import {rectangle,reveal,bandLight,leaf,relievingArch} from './architecture-band-joinery.js'
 import {measuredSides,sideFinish} from './architecture-street-cladding.js'
 import {terrainBand} from './architecture-foundation.js'
@@ -214,6 +215,7 @@ function details(b,p,e,row,layout,grade,base,cuts,top){
       if(o.tilt?.[i])q.vented=o.tilt[i]
       if(o.railPanes?.[i])q.railPanes=o.railPanes[i]
       if(o.slats?.[i])q.slats=o.slats[i]
+      if(o.coverings?.[i])Object.assign(q,o.coverings[i])
       if(o.whiteBlinds?.[i]!=null){
         // Measure from the head of the clear glass to the hem, allowing
         // for the top and bottom stops on the detailed sash.
@@ -327,6 +329,7 @@ export function bandResidence(b,m,group,layout,p,outline,lines,base){
   else closeBands(b,roof,trims.body)
   if(roof.carport)openGable(b,m,trims,roof,section,base,elevation)
   if(section?.arcade)rowPorch(b,section,base,trims)
+  if(section?.balconies)balconyRuns(b,section,base,trims)
   if(section?.piers)wingPiers(b,section,roof,base,trims,elevation)
   const site=new Map(group.trace)
   // Side eaves only mitre into the same volume. The lower side of a

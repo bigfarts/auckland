@@ -98,3 +98,105 @@ all within 41 mm of a vertical break. The largest difference is
 The largest walking-to-block difference is 22.3 cm. These statistics
 measure consistency with the survey, not visual accuracy of every
 wall or the condition of the building after the flight.
+
+## Cafe terrace and drop-off
+
+The separate inferred house −169263485759 is the front terrace.
+The 2024–25 image on BA32_1000_4315 shows the pale tiled surface,
+furniture and four pier caps. The Sto photograph facing the pond
+shows the open gallery, balusters, doors and piers. The slab now
+meets three actual segments of 3971014. Its 201.44 m² outline
+encloses the old 115.26 m² survey rectangle. The new profile
+preserves the old ID and datum. The measured upper slab is 5.74 m
+above the main building datum, 6.04 m above the terrace datum.
+Laser medians on the lower gallery rim are 2.63 and 2.64 m above
+the main datum. The model uses 2.66 m at the walking surface.
+A linear fit to four groups of raised cap returns gives a pier
+interval of 6.204 m.
+
+The recess behind the piers, openings, slab thickness, finish and
+furniture shapes are estimates. The dividers stay at every distance.
+Only the closer levels show the lower furniture. The movable shade
+in the photograph is omitted. The gallery is open on the ground
+floor with solid posts. The upper decks are exterior geometry.
+
+The old shed 3970141 lies over the arrival drive. The 2024–25
+image shows asphalt and parked vehicles. There are 645 returns
+35 cm or more inside that old outline, including 338 ground
+returns and zero building returns. The highest return there is
+37.066 m, well below the former 38.30 m roof. The removal requires
+the old survey row, the same mapped service lane, the adjoining
+plans and the address context within five metres. The packed
+page separately checks its size and original position checksums.
+This change leaves mapped surfaces, parking and planting unchanged.
+
+Run this additional check with the 4315 point cloud linked above.
+
+```sh
+node test/village-terrace.mjs
+python scripts/auckland/village-terrace.py CL2_BA32_2024_1000_4315.laz
+```
+
+Both flight lines informed this terrace fit. These measurements
+report same-survey consistency. They are separate from the reserved
+main roof controls above. All single class 6 returns 35 cm or more
+inside the corresponding footprint count, including returns on
+rails and furniture. On 1,759 common rays the absolute error
+decreases by over 10 cm on 1,226 walking rays and increases by
+over 10 cm on 111. The walking mesh uses 1,858 triangles, down
+from 7,136. The block mesh uses 696 triangles, up from 82.
+
+| Mean absolute error in metres | Walking | Block | Packed |
+| --- | --- | --- | --- |
+| Original, 1,759 rays | 0.315 | 0.314 | 0.311 |
+| Revised, same rays | 0.105 | 0.115 | 0.121 |
+| Full revised deck, 2,734 rays | 0.148 | 0.156 | 0.163 |
+
+## Arrival paving and palms
+
+The area survey omits the middle of the turning space. The two
+signed service ways have a nominal 3.81 m width, well short of
+the open drive under the canopy. The new surface uses the
+2024–25 verticals to connect four old parking polygons. This
+supersedes the earlier unchanged paving at the former shed.
+The garden island, the walk at the cafe and the connection to the
+southwest wing use the same contours on the near and distant masks.
+The pavement changes require the original adjacent plans, service
+lanes, paths, address context and four unmodified lot polygons.
+
+The camera remains above the existing terrain. The slope beside
+the east end is real. Near the path the surveyed ground rises by
+about 1.6 m over three metres. Under the planted edge the ground
+returns are sparse. The individual paving joints, surface wear,
+rule widths and kerb transitions are estimates. The 25 white and
+two amber rules describe the visible dividers. No restriction or
+vehicle occupancy was inferred. The two yellow dividers in the
+walking view are fitted to the actual terrain triangles. The
+distant view draws their centrelines in the drive mask.
+
+The five palms retain the source peak IDs and archived heights.
+Sto's entrance view and the native imagery support the plume-like
+frond shape. No species is asserted. Above 68% of each local
+crown height, 1,838 class 5 returns support the five spread
+radii of 2.64 to 3.40 m. Shaft positions use a compact cluster in
+each flight line below 56% of the local tree height. Four agree
+within 18 cm between flight lines. The western tree at cell
+6929,3840 retains its original position. Its sparse shaft hits
+are marked as noise. Both lines contribute to these measurements.
+
+```sh
+node test/village-drive.mjs
+node test/vegetation-palms.mjs
+python scripts/auckland/village-drive.py CL2_BA32_2024_1000_4315.laz CL2_BA32_2024_1000_4215.laz --cache /path/to/chips
+node scripts/auckland/canopy-changes.mjs --cells=5_3 --dry
+```
+
+The optional image check uses two 512-pixel chips and the header
+of the [LINZ 7.5 cm image](https://nz-imagery.s3.ap-southeast-2.amazonaws.com/auckland/auckland_2024_0.075m/rgb/2193/BA32_1000_4315.tiff).
+Add `--fetch` to fill missing chips using `architecture-appearance.py`.
+The check compares each line with parallel transects three pixels
+away, allowing 1.5 pixels for centre alignment. Of the 25 white
+rules, 24 have a mean brightness advantage above 20 on the 8-bit
+scale. The partly obscured southwest separator has 7.3. Both
+yellow rules have a red-green versus blue contrast gain above 12.
+These are source alignment checks on the imagery used for tracing.

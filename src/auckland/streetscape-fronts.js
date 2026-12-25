@@ -15,6 +15,7 @@ import {axisGuide} from './streetscape-axis.js'
 import {clearSpans,trimCurve} from './streetscape-open.js'
 import {trimGarden,hedgePost} from './streetscape-edges.js'
 import {picketBoard} from './streetscape-pickets.js'
+import {panelGap,omitPanel} from './streetscape-panel-gaps.js'
 import {boxPlan,letterbox} from './streetscape-letterboxes.js'
 import {wingRoof} from './architecture-wing-roof.js'
 import {yardPartition} from './streetscape-yard-survey.js'
@@ -146,7 +147,7 @@ function palette(b,e,f){
   const col=kind==='picket'||kind==='wall'?from(whites,key):kind==='basalt'?from(rock,key):
     kind==='brick'||kind==='block'?wallTone(key,kind):
     kind==='steel'||modern&&value<.603?from(dark,key):from(timber,key)
-  return {kind,h,col,key,legacy,steep,base,rail}
+  return {kind,h,col,key,legacy,steep,base,rail,inferred:true}
 }
 
 // Seed irregular stone centres in the plane of the wall. A clipped
@@ -717,7 +718,7 @@ function settledGarden(b,q,out,fixtures,physical){
   }
 }
 
-function garden(b,q,peers,paths,all,out,fixtures,physical=false){
+function garden(b,q,peers,paths,all,out,fixtures,physical=false,inspect){
   if(q.yard)return settledGarden(b,q,out,fixtures,physical)
   const {x,z,nx,nz,rim,depth,m}=q
   if(m.id===4024200)return
@@ -741,7 +742,7 @@ function garden(b,q,peers,paths,all,out,fixtures,physical=false){
   if(out&&style.kind==='open')return
   let prev
   for(const section of frontSections(b,q,axis,...edge))
-    prev=gardenSection(b,q,paths,all,style,section,prev,out,fixtures,physical)
+    prev=gardenSection(b,q,paths,all,style,section,prev,out,fixtures,physical,inspect)
 }
 
 // Retain the planning span so the foliage fit can bend the roots.
@@ -806,7 +807,7 @@ function buildingCuts(b,e,gaps,lo,hi,m){
   }
 }
 
-function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,physical){
+function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,physical,inspect){
   if(fixtures&&!gate)return
   const {rim,m}=q
   const {x:X,z:Z}=e
@@ -847,6 +848,7 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
   })
   if(!pieces.length&&post===undefined)return
   const curves=style.kind!=='open'&&q.lot?.outline?.curves
+  const removed=gate&&!curves&&(!out||physical)&&panelGap(q,guide,style,e,lo,hi,t,pieces,inspect)
   if(out){
     if(physical&&stemGaps(b,e,lo,hi,style,gaps)){
       const remaining=gaps.result().filter(([a,c])=>wide(a,c)&&pieces.some(([u,v])=>a>=u&&c<=v))
@@ -855,6 +857,7 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
     // The dry planting pass still protects the original line. Opening
     // a measured lawn must not replace the old boards with a new hedge.
     if(physical&&curves)trimCurve(q,e,curves,pieces,gaps,wide)
+    if(removed)omitPanel(removed,pieces)
     for(const [a,c] of pieces){
       const mid=(a+c)*.5
       out.push({ax:X+e.tx*a,az:Z+e.tz*a,bx:X+e.tx*c,bz:Z+e.tz*c,
@@ -878,6 +881,12 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
          !b.region.blocked(X+e.tx*v+q.nx*.829,Z+e.tz*v+q.nz*.829,.396))wheelie=v
     }
   }
+  // Keep the landing clear where paving crosses the former panel.
+  // On open turf retain the mailbox station and planting allowance.
+  if(removed?.paved){
+    if(box>removed.a&&box<removed.c)box=undefined
+    if(wheelie>removed.a&&wheelie<removed.c)wheelie=undefined
+  }
   if(fixtures){
     if(box!==undefined)fixtures.push({kind:'letterbox',x:X+e.tx*box,z:Z+e.tz*box,r:standalone?.361:.524})
     if(wheelie!==undefined)fixtures.push({kind:'bin',
@@ -891,6 +900,10 @@ function gardenSection(b,q,paths,all,style,{e,lo,hi,t,gate},prev,out,fixtures,ph
     pieces.splice(0,pieces.length,...clear)
     if(!standalone&&box!==undefined&&!pieces.some(([a,c])=>box>a+.307&&box<c-.307))box=undefined
     if(wheelie!==undefined&&!pieces.some(([a,c])=>wheelie>a+.369&&wheelie<c-.369))wheelie=undefined
+  }
+  if(removed){
+    omitPanel(removed,pieces)
+    if(box>removed.a&&box<removed.c)standalone=true
   }
   // Keep the original gate-side fittings. Change the mailbox to its
   // freestanding form if the panel supporting it has been removed.
@@ -1492,7 +1505,7 @@ function frontPeers(b,pad=0){
   if(saved&&saved.pad>=pad)return saved.peers
   const peers=[]
   const include=q=>{
-    if(q&&(q.foot||q.drive)&&q.road.flags&128&&q.depth>q.rim+.5)peers.push(q)
+    if(q&&(q.foot||q.drive||q.f?.mappedGate)&&q.road.flags&128&&q.depth>q.rim+.5)peers.push(q)
   }
   for(const m of b.region.houses(b.cx,b.cz,b.size*.5+54+pad)){
     if(m.r[6]!==1&&m.r[6]!==2)continue
@@ -1533,7 +1546,9 @@ export function frontageFootways(b,pad=0,emit){
 
 // Query fixtures separately. An open front can have a letterbox but
 // no wall, and bins sit almost a metre behind their frontage.
-export function frontageFixtures(b,pad=0){
+// The optional offline survey sees the original intervals before any
+// verified pavement and garden openings are applied.
+export function frontageFixtures(b,pad=0,inspect){
   const peers=frontPeers(b,pad),r=b.size*.5+pad
   const fixtures=[]
   let paths,all
@@ -1541,7 +1556,7 @@ export function frontageFixtures(b,pad=0){
     if(Math.abs(q.x+q.nx*q.rim-b.cx)>=r||Math.abs(q.z+q.nz*q.rim-b.cz)>=r)continue
     all??=survey(b,pad+19)
     paths??=accessPaths(b,pad+15)
-    garden(b,q,peers,paths,all,null,fixtures)
+    garden(b,q,peers,paths,all,null,fixtures,false,inspect)
   }
   return fixtures
 }

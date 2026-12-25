@@ -2,6 +2,9 @@
 // mapped drive, measured opening or changed plan in control.
 import entries from './architecture-garden-data.js'
 import {driveSurvey} from './streetscape-multiple-drive-data.js'
+import closed from './architecture-closed-drives.js'
+import widths from './architecture-width-data.js'
+import projections from './architecture-projected-data.js'
 import unserved from './architecture-unserved-data.js'
 import {measuredSides} from './architecture-street-cladding.js'
 import {vehicleAccess} from './streetscape-verge.js'
@@ -43,11 +46,31 @@ function stillUnserved(world,m,f,record){
   return false
 }
 
+// The original private lane can still serve a front door four or
+// five metres away from a speculative second driveway. Keep it, but
+// don't carve a new crossing through the standing boundary beside it.
+function closedCrossing(world,m,f,record){
+  const {front:e,garage:g,door:d}=f
+  if(!f.near||f.slab||d.observed||m.id<=0||![1,2].includes(m.r[6])||
+    m.r[9]||m.r[10]?.length||m.r[11]?.length||widths.has(m.id)||projections.has(m.id)||measuredSides(m)||
+    g.nx!==e.nx||g.nz!==e.nz||Math.hypot(g.x-e.cx-g.t*e.nz,g.z-e.cz+g.t*e.nx)>.001)return
+  for(const h of [.3,1.4,2.6])if(world.roadAt(g.x+g.nx*h,g.z+g.nz*h,3.25,vehicleAccess))return
+  const lane=world.roadAt(e.cx+2.4*e.nx,e.cz+2.4*e.nz,6,r=>r.k===21)
+  if(record.length>1){
+    if(g.inferred||lane?.road.id!==record[1]||laneStamp(lane.road.r)!==record[2])return
+    f.mappedGate=true
+  }else if(lane||!g.inferred)return
+  f.garage=null
+  f.gardenFront=true
+}
+
 export function gardenEntry(world,m,f,lines){
-  const prior=entries.get(m.id),record=prior??unserved.get(m.id)??driveSurvey(m)?.garden
+  const prior=entries.get(m.id)
+  const record=prior??unserved.get(m.id)??driveSurvey(m)?.garden??closed.get(m.id)
   if(!record||!f.garage||!f.door||prior&&!f.near||f.wing||f.units||f.court||f.shutters||f.service||
     f.approach||hasEntry(m)||bays.has(m.id)||approaches.has(m.id)||garageSides.has(m.id)||
     aprons.has(m.id)||record[0]!==gardenStamp(m,f))return
+  if(record===closed.get(m.id))return closedCrossing(world,m,f,record)
   const {front:e,garage:g,door:d}=f
   if(world.roadAt(e.cx+2.4*e.nx,e.cz+2.4*e.nz,6,a=>a.k===21))return
   if(!prior&&!stillUnserved(world,m,f,record))return

@@ -41,13 +41,18 @@ export function roomApertures(group){
     for(let i=0;i+7<u.length;i+=2){
       if(u[i]<2||u[i+1]<2||u[i]%2!==0||u[i+2]!==u[i]+1||u[i+3]!==u[i+1])continue
       const code=Math.floor(.5*u[i])-1,j=i*1.5,id=code%32768
-      // The lit blind belongs to the pane shader. Project a direct lamp
-      // only through the part of the opening below its recorded hem.
-      // Higher codes are lowered slats. The shader scatters light on
-      // their back, with no unshaded area for a separate lamp beam.
-      const roller=Math.floor(code/32768)
-      if(roller>33)continue
-      const clear=roller?1-(roller-1)/32:1
+      // Only the clear rectangle can cast a direct lamp. Lowered
+      // slats and full sheers scatter light in the pane shader.
+      const blind=Math.floor(code/32768)
+      if(blind>33&&blind<74||blind>=243)continue
+      const clear=blind&&blind<=33?1-(blind-1)/32:1
+      let centre=0,span=1
+      if(blind>=74){
+        const left=Math.floor((blind-74)/13),right=blind-74-left*13
+        if(right<=left)continue
+        centre=(left+right)/24-.5
+        span=(right-left)/12
+      }
       // Small privacy lights in a single front door share a lamp and
       // are already illuminated by the adjacent porch and wall fittings.
       if(id>=8192||clear<=0)continue
@@ -57,13 +62,13 @@ export function roomApertures(group){
       const paired=dv>.497&&dv<.503&&v<.21&&u[i+8]===u[i]&&
         u[i+9]===u[i+1]-v+.5&&u[i+15]===u[i+1]-v+1
       if(!paired&&(v!==0||dv!==1))continue
-      const x=(p[j]+p[j+6])*.5,z=(p[j+2]+p[j+8])*.5
       const dx=p[j+3]-p[j],dz=p[j+5]-p[j+2]
+      const x=(p[j]+p[j+6])*.5+dx*centre,z=(p[j+2]+p[j+8])*.5+dz*centre
       const w=Math.hypot(dx,dz),h=(p[j+10]-p[j+1])/dv
       if(w<.31||h<.32)continue
       const yawX=(e[8]*dx-e[0]*dz)/w,yawZ=(e[10]*dx-e[2]*dz)/w
       out.push(e[12]+e[0]*x+e[8]*z,e[13]+p[j+1]+h*(.5*clear-v),e[14]+e[2]*x+e[10]*z,id%1024,
-        yawX,yawZ,w*.5,h*.5*clear)
+        yawX,yawZ,w*.5*span,h*.5*clear)
       i+=paired?14:6
     }
   }

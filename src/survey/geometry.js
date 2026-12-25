@@ -60,7 +60,7 @@ export function footprint(r,s){
     section?.sections.peakHeight??shop?.crest??baySurvey(s,r)?.peak??recoverRoof(r)[4]*.1
   const moved=placement(r)
   const offset=moved&&{dx:moved.dx,dz:moved.dz}
-  return {id,offset,stamp:structureStamp(r),name:landmark(null,null,id)?.name??((stand||ridgeSite(r))&&r[9]||undefined),owner:s.i+'_'+s.j,
+  return {id,kind:r[6],offset,stamp:structureStamp(r),name:landmark(null,null,id)?.name??((stand||ridgeSite(r))&&r[9]||undefined),owner:s.i+'_'+s.j,
     ...pathBounds(path),path,holes,area:Math.max(0,area(path)-holes.reduce((n,q)=>n+area(q),0)),
     height,base}
 }
