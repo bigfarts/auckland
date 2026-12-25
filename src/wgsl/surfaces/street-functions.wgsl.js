@@ -365,6 +365,20 @@ fn jointCoverage(d: f32, halfJoint: f32, radius: f32) -> f32 {
 }
 `
 
+export const firedCourse=`
+fn firedCourse(row: f32) -> vec2f {
+    // The photographed courses in brick_wall_001 wander by up to
+    // 40 px across the scan. Sample the fired face between joints.
+    // Coordinates refer to the centre of its first brick after flipY.
+    var courses = array<vec2f, 14>(
+        vec2f(89f, 29f), vec2f(169f, 96f), vec2f(80f, 170f), vec2f(149f, 242f),
+        vec2f(58f, 316f), vec2f(165f, 389f), vec2f(56f, 460f), vec2f(180f, 534f),
+        vec2f(87f, 609f), vec2f(169f, 682f), vec2f(99f, 755f), vec2f(196f, 827f),
+        vec2f(93f, 898f), vec2f(187f, 973f));
+    return courses[u32(row)];
+}
+`
+
 export const clayGrain=`
 fn clayGrain(index: vec2f) -> vec3f {
     var x = fract(index.yxy * vec3f(0.0871f, 0.1803f, 0.2297f));

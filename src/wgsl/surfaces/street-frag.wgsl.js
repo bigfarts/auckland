@@ -1,4 +1,5 @@
 import * as Shading from './shading.wgsl.js'
+import {firedCourse} from './street-functions.wgsl.js'
 
 export const paint=`
 @fragment
@@ -1305,6 +1306,7 @@ ${Shading.standardFinish}
 `
 
 export const homeBrick=`
+${firedCourse}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -1330,8 +1332,16 @@ ${Shading.clearcoat}
     let id = floor(t / cell);
     let kiln = clayGrain(id + vec2f(47.71f, 11.63f) * batch);
     let centre = (fract(t / cell) - vec2(0.5f)) * cell;
-    let d = cell * 0.5f - abs(centre);
     let joint = 0.00489f + clamp(pores * 0.007f + coat * 0.006f, -0.0012f, 0.001f);
+    // Eroded arrises on older brick. Round just the intersection of
+    // two edges, retaining the metric courses and coverage filter.
+    // Leave modern walls and footprints wider than 9 mm alone.
+    let weather = select(1f - smoothstep(0.00092f, 0.0045f, max(aa.x, aa.y)), 0f, recent);
+    let grain = clamp(0.014f * pores - 0.012f * coat, -0.00042f, 0.00103f);
+    let edge = cell * 0.5f - abs(centre) - vec2f(grain * weather);
+    let corner = max(vec2f(0f), vec2f(joint + 0.0036f) - edge);
+    let worn = min(0.00153f, length(corner) - max(corner.x, corner.y));
+    let d = max(vec2f(0f), edge - vec2f(weather * worn));
     var a = jointCoverage(d.x, joint, aa.x);
     var b = jointCoverage(d.y, joint, aa.y);
     a = mix(a, 0.04167f, smoothstep(0.042f, 0.113f, aa.x));
@@ -1348,11 +1358,15 @@ ${Shading.clearcoat}
     } else {
         spotLot = step(9.5f, batch);
     }
-    let grid = vec2f(5f, 14f);
-    let sampleId = floor(kiln.zy * grid);
-    let phase = vec2f(0.442f + 0.394f * (sampleId.y - floor(sampleId.y / 2f) * 2f), 0.388f);
-    let span = vec2f(0.619f, 0.563f) / grid;
-    let chip = (sampleId + phase) / grid + centre / cell * span;
+    let pickClay = kiln.zy * vec2f(5f, 14f);
+    let start = firedCourse(pickClay.y) + vec2f(floor(pickClay.x) * 204.8f, 0f);
+    // The unused fractions independently mirror and shift each face.
+    // Only the pigment moves. Keep the metric joints, bond and antialiasing.
+    let toss = fract(pickClay);
+    let flip = select(vec2f(-1f), vec2f(1f), toss >= vec2f(0.5f));
+    let shift = (fract(toss * 2f) - 0.5f) * vec2f(20f, 6f);
+    let span = flip * mix(vec2f(112f, 33f), vec2f(132f, 37f), fract(13f * kiln.x)) / 1024f;
+    let chip = (start + shift) / 1024f + centre / cell * span;
     let pigment = textureSampleGrad(claySampleMap, claySampleSampler, chip, dpdx(q) / cell * span,
         dpdy(q) / cell * span).xyz;
     let soot = clamp(0.2f - 1.5f * pigment.x, -0.39f, 0.169f);
@@ -1385,6 +1399,7 @@ ${Shading.clearcoat}
     let tone = toneChoice;
     var mortar = neutral * (0.16f * brightness + tone * sqrt(max(brightness, 0.0001f)));
     mortar *= (0.869f + 0.147f * tooled) * (1f + 1.102f * pores + 0.592f * coat);
+    mortar *= 1f - 0.164f * weather * smoothstep(0.0015f, joint, arris);
     diffuseColor = vec4f(mix(raw * face, mortar, vec3(lime * (0.265f + 0.735f * proof))), diffuseColor.w);
     let relief = proof * reveal * select(0.00215f, 0.00139f, recent) + fine * (0.0029f * pores + 0.00196f * coat
         - 0.00103f * soot);
@@ -1598,10 +1613,13 @@ ${Shading.distanceFade}
     let eye = normalize(viewToWorldRotation() * fragmentIn.vViewPosition);
     var R = reflect(-eye, N);
     let angle = pow(1f - max(0.018f, abs(dot(N, eye))), 4.25f);
-    let lead = fragmentIn.metric.x < 128f;
+    // Neutral leaded lights read as dark glazing outside, especially at
+    // dusk. The coloured and plain glazing bands retain their own optics.
+    let neutral = fragmentIn.metric.x > 512f;
+    let lead = fragmentIn.metric.x < 128f || neutral;
     var pChoice: f32;
     if (lead) {
-        pChoice = fragmentIn.metric.x;
+        pChoice = fragmentIn.metric.x - select(0f, 768f, neutral);
     } else {
         pChoice = fragmentIn.metric.x - 256f;
     }
@@ -1633,6 +1651,10 @@ ${Shading.distanceFade}
         var transmission = mix(vec3f(0.027f, 0.026f, 0.019f), vec3f(0.129f, 0.032f, 0.025f), vec3(red));
         transmission = mix(transmission, vec3f(0.014f, 0.041f, 0.092f), vec3(blue));
         radiance += transmission * (0.441f + 0.427f * tone);
+        if (neutral) {
+            radiance = outgoingLight * (0.329f + 0.158f * tone)
+                + sky * vec3f(0.049f, 0.052f, 0.055f) * (0.71f + 1.634f * angle);
+        }
         radiance = mix(vec3f(0.008f, 0.009f, 0.011f), radiance, vec3(rail.x * rail.y));
     } else {
         radiance += fragmentIn.vColor.xyz * (0.142f + 0.1f * tone);

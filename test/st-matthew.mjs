@@ -7,9 +7,25 @@ import {Stream} from '../src/auckland/stream.js'
 import {home,toVilla} from '../src/auckland/archive.js'
 import {blocks} from '../src/auckland/outlook-build.js'
 import {homes} from '../src/auckland/homes.js'
+import {gothic} from '../src/auckland/architecture-church-parts.js'
 import {stMatthew} from '../src/auckland/architecture-matthew.js'
 import {matthewPoint,matthewSteps} from '../src/auckland/architecture-matthew-plan.js'
 import {publicFloor} from '../src/auckland/architecture-public-walk.js'
+
+// Both raised mouldings around each lancet should meet on the crown,
+// including the narrow slits in the tower and the wide west window.
+for(const level of [0,1])for(const [width,height] of [[.326,1.44],[1.545,2.815],[5.874,9.72]]){
+  const crowns=new Map()
+  const b={level,box(){},face(id,tint,...points){
+    for(const p of points.slice(0,4))if(p&&p[2]>.045&&p[1]>height){
+      const last=crowns.get(p[2])
+      if(!last||p[1]>last[1])crowns.set(p[2],p)
+    }
+  }}
+  gothic(b,1,0,0,width,height,1)
+  assert.equal(crowns.size,2)
+  for(const [x] of crowns.values())assert(Math.abs(x-1)<1e-6)
+}
 
 const {world,area}=district()
 area(1019,-689,256)
@@ -61,7 +77,7 @@ for(const level of [0,1,2]){
     }
     if(id==='cathedralGlass')for(let k=0;k<u.length;k+=2){
       lights++
-      assert(u[k]>128)
+      assert(u[k]>512&&u[k]<1024)
     }
     assert(u.every(Number.isFinite)&&i.every(t=>t<p.length/3))
     for(let t=0;t<p.length;t+=3){

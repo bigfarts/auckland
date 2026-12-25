@@ -31,13 +31,16 @@ function ring(b,x,y,z,w,h,offset,width,lip,body){
   const steps=b.level===0?10:5
   const r=w*.5,rise=Math.min(h*.564,r*1.519)
   const spring=h-rise,radius=(rise*rise+r*r)/(2*r)
-  const theta=Math.asin(rise/radius)
+  // Each profile edge ends on the centre line. One common angle leaves
+  // an open V at the crown on every raised moulding.
+  const angle=d=>Math.acos((radius-r)/(radius+d))
+  const inner=angle(offset),rim=angle(offset+width)
   for(const sign of [-1,1]){
     let last=[x+sign*(r+offset),y,z],outer=[x+sign*(r+offset+width),y,z+lip]
     for(let k=0;k<=steps;k++){
-      const t=theta*k/steps
-      const point=(d,v)=>[x+sign*(r-radius+(radius+d)*Math.cos(t)),y+spring+(radius+d)*Math.sin(t),z+v]
-      const a=point(offset,0),c=point(offset+width,lip)
+      const point=(d,v,t)=>[k===steps?x:x+sign*(r-radius+(radius+d)*Math.cos(t)),
+        y+spring+(radius+d)*Math.sin(t),z+v]
+      const a=point(offset,0,inner*k/steps),c=point(offset+width,lip,rim*k/steps)
       if(sign===1)b.face('paint',body,last,outer,c,a)
       else b.face('paint',body,outer,last,a,c)
       last=a;outer=c

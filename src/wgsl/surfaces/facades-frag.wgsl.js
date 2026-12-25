@@ -1,4 +1,5 @@
 import * as Shading from './shading.wgsl.js'
+import {clayGrain,firedCourse} from './street-functions.wgsl.js'
 
 export const glass=`
 @fragment
@@ -210,7 +211,37 @@ ${Shading.standardFinish}
 }
 `
 
+const firedBond=`
+${firedCourse}
+${clayGrain}
+// The full wall scan already contains rough joints and broken edges.
+// Replace the centre of each stretcher only. Keep derivatives in the
+// original, continuous wall coordinates through every cell boundary.
+fn firedFace(tex: texture_2d<f32>, samp: sampler, uv: vec2f) -> vec3f {
+    let scan = textureSample(tex, samp, uv).xyz;
+    let dx = dpdx(uv);
+    let dy = dpdy(uv);
+    let footprint = 1024f * max(length(dx), length(dy));
+    if (footprint >= 30f) { return scan; }
+    let course = floor(uv.y * 14f + 0.178f);
+    let tileY = floor(course / 14f);
+    let origin = firedCourse(course - tileY * 14f);
+    let column = floor((uv.x * 1024f - origin.x) / 204.8f + 0.5f);
+    let local = uv * 1024f - origin - vec2f(column * 204.8f, tileY * 1024f);
+    let interior = 1f - smoothstep(vec2f(55f, 15f), vec2f(81f, 26f), abs(local));
+    let seed = clayGrain(vec2f(column, course) + vec2f(13.74f, 21.95f));
+    let pick = seed.zy * vec2f(5f, 14f);
+    let face = firedCourse(pick.y) + vec2f(floor(pick.x) * 204.8f, 0f);
+    let scale = select(vec2f(-0.86f, -0.79f), vec2f(0.86f, 0.79f), fract(pick) > vec2f(0.5f));
+    let chip = (face + local * scale) / 1024f;
+    let tint = textureSampleGrad(tex, samp, chip, dx * scale, dy * scale).xyz;
+    let strength = 0.92f * (1f - smoothstep(11f, 30f, footprint));
+    return mix(scan, tint, vec3f(strength * interior.x * interior.y));
+}
+`
+
 export const archBrick=`
+${firedBond}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -218,7 +249,7 @@ ${Shading.clearcoat}
     var diffuseColor = vec4f(scene.diffuse, scene.opacity);
     var reflectedLight: ReflectedLight;
     let totalEmissiveRadiance = scene.emissive;
-    let fired = textureSample(mapMap, mapSampler, fragmentIn.vMapUv).xyz;
+    let fired = firedFace(mapMap, mapSampler, fragmentIn.vMapUv);
     let clayTone = fired * vec3f(6.186f, 11.08f, 15.191f);
     let silica = dot(clayTone, vec3f(0.417f, 0.409f, 0.174f));
     diffuseColor = vec4f(diffuseColor.xyz * clamp(vec3(0.537f) + mix(vec3(silica), clayTone, vec3(0.58f))
@@ -1557,6 +1588,7 @@ ${Shading.distanceFade}
 `
 
 export const urbanGlass=`
+${firedBond}
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
@@ -1736,7 +1768,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     let grain = textureSample(castStoneMap, castStoneSampler, finishUV * 0.433f).x;
     tone *= 0.78f + 0.417f * grain;
     if (brickwork) {
-        let brick = textureSample(clayMap, claySampler, finishUV / vec2f(1.211f, 1.154f)).xyz;
+        let brick = firedFace(clayMap, claySampler, finishUV / vec2f(1.211f, 1.154f));
         if (form == 15f || suiteSkin == 1f) {
             let fired = brick * vec3f(6.186f, 11.08f, 15.191f);
             let silica = dot(fired, vec3f(0.417f, 0.409f, 0.174f));

@@ -48,7 +48,14 @@ ${Shading.clearcoat}
         let row = floor(st.y / 0.227f);
         let size = vec2f(0.684f + 0.127f * fract(row * 0.731f), 0.227f);
         let offset = vec2f(fract(row * 0.5481f), 0f);
-        let block = st / size + offset;
+        let grid = st / size + offset;
+        // Share each joint across its two neighbours. Avoid a ruler-straight
+        // repetition of the same stretchers along the entire elevation.
+        let edgeId = floor(grid.x + 0.5f);
+        let noise = fract((edgeId * 0.527f + row * 0.197f) *
+            (1.317f + edgeId * 0.127f + row * 0.321f));
+        let shift = (noise - 0.5f) * 0.311f * (1f - 2f * abs(grid.x - edgeId));
+        let block = grid + vec2f(shift, 0f);
         let cell = floor(block);
         let grainId = fract((cell.x * 0.173f + cell.y * 0.619f) *
             (3.872f + cell.x * 0.217f + cell.y * 0.739f));
@@ -56,17 +63,17 @@ ${Shading.clearcoat}
         let edge = (vec2f(0.5f) - abs(gap)) * size;
         let radius = footprint * 0.57f;
         let chip = (pits - 0.4f) * 0.005f + (cut - 0.4f) * 0.004f;
-        let lip = vec2f(0.009f + chip);
+        let lip = vec2f(0.0065f + chip);
         let band = vec2f(1f) - smoothstep(lip - radius, lip + radius, edge);
         let amount = min(vec2f(1f), 0.023f / footprint);
         let line = max(band.x * amount.x, band.y * amount.y);
         let fade = 1f - smoothstep(0.064f, 0.26f, max(footprint.x, footprint.y));
-        let stoneTone = mix(0.836f, 1.141f, grainId) * mix(0.837f, 1.097f, cut);
-        let lime = vec3f(0.813f, 0.793f, 0.755f);
+        let stoneTone = mix(0.787f, 1.182f, grainId) * mix(0.837f, 1.097f, cut);
+        let lime = vec3f(0.939f, 0.921f, 0.883f);
         pigment = mix(pigment, fragmentIn.vColor.xyz * mineral, 0.72f)
             * mix(0.947f, stoneTone, fade) * mix(vec3f(1f), lime * 0.635f, line);
-        let shoulder = vec2f(1f) - smoothstep(lip, lip + vec2f(0.024f) + radius, edge);
-        bevel = sign(gap) * (shoulder - band * 0.67f) * amount * 0.415f;
+        let shoulder = vec2f(1f) - smoothstep(lip, lip + vec2f(0.015f) + radius, edge);
+        bevel = sign(gap) * (shoulder - band * 0.67f) * amount * 0.347f;
     }
     var diffuseColor = vec4f(scene.diffuse * pigment, scene.opacity);
     let roughnessFactor = min(0.962f, scene.roughness + dark * 0.093f + 0.075f * (grain.z - 0.5f));

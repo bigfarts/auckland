@@ -108,7 +108,7 @@ function gothic(b,x,y,z,w,h,n,tint){
   lancet(b,x,y,z,w,h,n,tint,false,true)
 }
 function doors(b,x,y,w,h){
-  pointedEntry(b,x,y,.031,w,h,dress,0x6d3920)
+  pointedEntry(b,x,y,.031,w,h,dress,0x6d3920,false)
   if(b.level>1)return
   const half=w/2,rise=w*.7595,spring=y+h-rise,radius=(rise*rise+half*half)/w
   if(!b.level){

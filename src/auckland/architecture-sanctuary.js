@@ -20,11 +20,11 @@ function pointed(b,x,base,z,w,h,tint,steps=7,head=null,clear=false){
   const radius=(rise*rise+d*d)/(2*d)
   let u=d,y=spring
   // Faint reflected light continues through the spring line into the
-  // pointed head. The 256 m UV band selects neutral cathedral glass.
+  // pointed head. The 768 m UV band selects neutral leaded lights.
   const light=(l,r,a,c)=>{
-    const pane=256+9*(x%3),v=12*(a-base),t=12*(c-base)
+    const pane=768+Math.round(x*5.379),v=a-base,t=c-base
     b.face('cathedralGlass',tint,[x-l,a,z],[x+l,a,z],[x+r,c,z],[x-r,c,z],
-      [pane-8*l,v,pane+8*l,v,pane+8*r,t,pane-8*r,t])
+      [pane-l,v,pane+l,v,pane+r,t,pane-r,t])
   }
   if(clear)light(d,d,base,spring)
   else panel(b,x,base,z,w,spring-base,tint)
@@ -58,7 +58,8 @@ export function lancet(b,x,y,z,w,h,n=1,trim=stone,rich=false,clear=false){
   const span=w*.853/n,head=n===1?h-.298:h-w*.594
   for(let j=0;j<n;j++){
     const centre=x+span*(j+.5-n*.5)
-    const height=head-(Math.abs(j-(n-1)*.5)*span*.207)
+    const raised=clear&&n===3&&j===1
+    const height=head-(Math.abs(j-(n-1)*.5)*span*.207)+(raised?.254*w:0)
     const inner=span*(n===1?.935:.824)
     pointed(b,centre,y+.143,z+.034,inner,height,glass,steps,null,clear&&b.level<2)
     if(b.level!==0)continue
@@ -79,7 +80,7 @@ export function lancet(b,x,y,z,w,h,n=1,trim=stone,rich=false,clear=false){
     panel(b,centre,y+.143,z+.054,.022,body,0x23272a)
   }
   if(n>=2){
-    quatrefoil(b,x,y+h-.319*w,z+.038,w*.487,glass)
+    if(!clear||n!==3)quatrefoil(b,x,y+h-.319*w,z+.038,w*(clear?.332:.487),glass)
     if(n>2&&b.level===0)for(const s of [-1,1])quatrefoil(b,x+s*.215*w,y+h-.461*w,z+.038,w*.279,glass)
   }
   b.box(x,y+.018,z+.047,w+.212,.124,.236,trim,'paint',.612)
@@ -90,7 +91,7 @@ export function lancet(b,x,y,z,w,h,n=1,trim=stone,rich=false,clear=false){
     b.box(x+s*half,top,z+.046,.149,.153,.177,trim)
   }
 }
-export function pointedEntry(b,x,base,z,w,h,trim=stone,col=oak){
+export function pointedEntry(b,x,base,z,w,h,trim=stone,col=oak,planks=true){
   pointed(b,x,base,z,w+.422,h+.317,shade(trim,.448),10)
   pointed(b,x,base,z+.012,w+.34,h+.261,trim,10)
   pointed(b,x,base,z+.026,w+.122,h+.057,0x322f2c,9)
@@ -98,7 +99,7 @@ export function pointedEntry(b,x,base,z,w,h,trim=stone,col=oak){
   panel(b,x,base,z+.061,.037,h*.641,0x3d3431)
   panel(b,x,base+h*.64,z+.061,w*.967,.046,shade(col,.462))
   if(b.level!==0)return
-  const n=Math.floor(w/.128)
+  const n=planks?Math.floor(w/.128):0
   for(let j=1;j<n;j++)panel(b,x+w*(j/n-.5),base,z+.06,.012,h*.633,shade(col,.541))
   for(const s of [-1,1]){
     for(const k of [.147,.478])panel(b,x+s*w*.366,base+k*h,z+.067,w*.271,.037,slate)
