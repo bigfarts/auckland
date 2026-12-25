@@ -27,7 +27,7 @@ function count(category,label){
   group[label]=(group[label]||0)+1
 }
 let packet,cache
-const observed=new Map([[3728302,1],[-156254832326,9],[-156254765136,6],[-886342452,6],[3977988,4],[3967222,6],[4032728,2],[4075709,3],[4075724,6]])
+const observed=new Map([[3728302,1],[-156254832326,9],[-156254765136,6],[-886342452,6],[-886342453,7],[-1106772409,3],[3977988,4],[3967222,6],[4032728,2],[4075709,3],[4075724,6]])
 const references=new Set(photographs.map(q=>q[0]))
 assert.equal(references.size,photographs.length)
 for(const {id,pages} of additionalWalls)if(pages)references.add(id)
@@ -78,7 +78,13 @@ for(const key of selection.sort((a,b)=>group(a).localeCompare(group(b)))){
       assert.equal(record.lines.length,q.walls)
       assert.equal(record.glass.length,q.windows)
       if(record.pages){
-        assert.equal(record.pages.length,2)
+        assert.ok(record.pages.length)
+        assert.equal(new Set(record.pages.map(q=>q[1])).size,record.pages.length)
+        if(q.id===-1106772409){
+          assert.deepEqual(record.lines.at(-1),[-4225.297,-27705.38,-4227.045,-27708.777])
+          const [x,z,u,v]=record.glass.at(-1)
+          assert(Math.abs(Math.hypot(x-u,z-v)-2.62)<.001)
+        }
         for(const [name,url] of record.pages)assert(name&&new URL(url).protocol==='https:')
         assert(!record.photo)
       }else assert(record.photo?.frames.length>0&&record.photo.frames.every(Number.isInteger))

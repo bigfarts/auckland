@@ -1417,5 +1417,9 @@ Two angled views taken from the opposite side of the street helped locate the
 three front walls and their openings on OpenStreetMap way 886342452. The
 photos appear in the neighbouring property's listings. The model uses derived
 measurements and contains no listing images. See scripts/auckland/oblique-fronts.md.
+Further pairs of street views constrain the entrance and gable positions on
+ways 886342453 and 1106772409. See scripts/auckland/couldrey-elevations.md.
+Universal Homes https://online.flipbuilder.com/phta/xpdy/files/basic-html/page5.html
+OneRoof https://www.oneroof.co.nz/property/auckland/red-beach/13-couldrey-crescent/Xqtrk
 Ray White Carpenter Realty https://rwcarpenterrealty.co.nz/properties/sold-residential/rodney/red-beach-0932/house/3286671
 OneRoof https://www.oneroof.co.nz/property/auckland/red-beach/16-couldrey-crescent/4M9uz

@@ -13,7 +13,7 @@ import {garageOpening,roller} from './architecture-joinery.js'
 function doorPanel(b,p,q,door){
   const {l,r,a,c}=q,x=(l+r)*.5,y=(a+c)*.5,h=c-a
   const {panel,paint}=door,z=-.145
-  const left=x-panel*.5,right=x+panel*.5
+  const centre=x+(door.offset??0),left=centre-panel*.5,right=centre+panel*.5
   reveal(b,p,l,r,a,c,c,z-.093)
   rectangle(b,l,r,a,c,z-.081,0x252627)
   rectangle(b,left+.009,right-.009,a+.023,c-.028,z,paint,'paint',[.72,.72,.84,.81])
@@ -35,7 +35,7 @@ function doorPanel(b,p,q,door){
   for(let k=1;k<5;k++)b.box(left+panel*k/5,y,z+.001,.005,h-.078,.006,shade(paint,.55))
   for(const k of [l+.074,left-.061,right+.061,r-.074])b.box(k,y,z-.014,.018,h-.056,.023,0x2e3433)
   b.box(x,c+.092,.057,r-l+.192,.026,.188,shade(p.trim,.8),'metal')
-  b.box(x,a+.051,z+.012,panel-.058,.046,.031,0x8d8d86,'metal')
+  b.box(centre,a+.051,z+.012,panel-.058,.046,.031,0x8d8d86,'metal')
   const k=right-.085
   b.box(k,a+1.05,z+.014,.052,.216,.026,0x6d706d,'metal')
   for(const t of [.813,1.156])b.box(k,a+t,z+.046,.025,.025,.09,0xb4b6b6,'metal')
@@ -88,9 +88,40 @@ function lights(data,o){
   })
 }
 
+// The camera sees an upper wall above a lower garage. Frame the
+// window once even if the lower roof pitch changes inside its width.
+export function observedReturn(b,p,record,low,a,d,left,right,width,offset){
+  const windows=lights(record.lights,-offset)
+  const bottom=Math.min(a[1],d[1])-low
+  const top=x=>left[1]-low+(right[1]-left[1])*x/width
+  b.at(a[0],low,a[2],Math.atan2(a[2]-d[2],d[0]-a[0]),()=>{
+    elevation(b,p,0,width,bottom,top,[],windows,p.body)
+    for(const q of windows)if(q.l>=0&&q.l<width)withSeed(hash(q.l,q.a,p.id),()=>bandLight(b,p,q))
+  })
+}
+
+// Close an upper corner over an open entry without filling the walkable
+// recess at grade. The wall on the right already continues to the eave.
+function upperCorner(b,p,e,o,suspended,low,roof){
+  const [start,depth,h]=suspended,l=o+start,r=-o
+  const cap=(x,z)=>roof(e.cx+e.nz*x+e.nx*z,e.cz-e.nx*x+e.nz*z)-low
+  b.at(0,0,depth,0,()=>elevation(b,p,l,r,h,x=>cap(x,depth),[],[],p.body))
+  b.at(l,0,0,-Math.PI/2,()=>elevation(b,p,0,depth,h,z=>cap(l,z),[],[],p.body))
+  b.face('paint',p.trim,[l,h,0],[r,h,0],[r,h,depth],[l,h,depth])
+  b.box((l+r)*.5,h-.024,depth,r-l+.068,.067,.098,p.trim)
+  b.box(l,h-.024,depth*.5,.099,.067,depth,p.trim)
+}
+
+function support(b,p,o,steps,post){
+  const [station,d,head,w]=post,x=o+station,h=head-steps.y
+  b.box(x,steps.y+h*.5,d,w,h,w,p.trim)
+  b.hit(x,d,w,w)
+  if(!b.level)b.box(x,steps.y+.027,d,w+.013,.054,w+.013,shade(p.trim,.61),'metal')
+}
+
 // Eaves can change abruptly over one span of wall. Intersect each
 // aperture with all affected pieces, then fit a single continuous frame.
-export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high,low){
+export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high,low,roof){
   const o=-e.w*.5,windows=lights(face.lights,o)
   const paint={...p,...face.finish}
   const entrance=main&&steps&&face.door
@@ -133,6 +164,12 @@ export function observedWall(b,p,e,face,layout,main,steps,band,grade,bottom,high
     landingBase(b,paint,steps,grade)
     doorPanel(b,paint,leaf,face.door)
     if(face.porch)gableHood(b,paint,o,steps,face.porch)
+    if(face.suspended)upperCorner(b,p,e,o,face.suspended,low,roof)
+    if(face.soffit){
+      const [l,r,depth,y]=face.soffit
+      b.box(o+(l+r)*.5,y+.028,depth*.5,r-l,.056,depth,p.trim,'paint',.71)
+    }
+    if(face.post)support(b,p,o,steps,face.post)
   }
   if(garage)roller(b,paint,garage,base,high,grade,hole)
   return true

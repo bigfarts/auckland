@@ -1,7 +1,7 @@
 {
-  "bytes": 13422558,
+  "bytes": 13422554,
   "groups": 215,
-  "interior": 132541148,
+  "interior": 132541103,
   "landmarks": 83,
   "laser": {
     "edges": 94863,
@@ -16,13 +16,13 @@
     "invalid": 3,
     "unknown": 36100
   },
-  "pairs": 26467039,
+  "pairs": 26467036,
   "plans": 728666,
   "readings": 710565,
   "roofs": {
-    "fitted": 459009,
+    "fitted": 459007,
     "modelled": 259705,
-    "stepped": 9952
+    "stepped": 9954
   },
   "sheets": 4223,
   "source": {

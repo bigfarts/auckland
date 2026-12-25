@@ -32,6 +32,9 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
       bends:e=>knots(planes,local(e.x,e.z),local(e.u,e.v))})
   })
 
+  const returns=sections.underlap?[...joints,...sections.underlap].map(([upper,lower,x,z,u,w])=>({
+    upper,lower,inside:([a,d])=>(d-z)*(u-x)-(a-x)*(w-z)
+  })):null
   facets(roofs,(P,f,index,split)=>{
     const [[l,r,a,d],planes]=roofs[index]
     const row=P.map(q=>point(q,plane(f,...q)))
@@ -73,12 +76,12 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
         b.line(...A,...B,.145,.054,shade(colour,1.065),'paint')
       }
     }
-  })
+  },returns)
 
   const sides=group.volumes?[]:lines.slice()
   for(const [i,e] of lines.entries()){
     if(group.volumes){
-      e.pieces=wallSegments(e,edge[i],roofs,local,frames,datum)
+      e.pieces=wallSegments(e,edge[i],roofs,local,frames,datum,returns)
       sides.push(...e.pieces)
       continue
     }
@@ -108,7 +111,7 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
     porch={soffit:[A,B,C,D],extended,posts:posts.map(([x,z,w])=>[...point([x,z],h),w])}
   }
   const join=(b,paint,clad)=>{
-    for(const [upper,lower,x,z,u,w,wall] of joints){
+    for(const [index,[upper,lower,x,z,u,w,wall]] of joints.entries()){
       const A=[x,z],B=[u,w]
       const h=roofs[upper][1],l=roofs[lower][1]
       if(wall!=null&&b.at){
@@ -125,7 +128,7 @@ export function wingRoof(b,group,lines,colour,material='archIron'){
         if(y+v<=ba+bd+eps)continue
         const width=Math.hypot(a[0]-d[0],a[1]-d[1])
         const U=point(a,ba-.08),V=point(d,bd-.08),L=point(a,y),R=point(d,v)
-        if(clad)clad(U,V,L,R,width,rim)
+        if(clad)clad(U,V,L,R,width,rim,index,steps[k-1]*Math.hypot(x-u,z-w))
         else b.face('plaster',paint,U,V,R,L,[0,ba,width,bd,width,v,0,y],[.59,.59,.95,.95])
       }
     }

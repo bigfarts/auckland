@@ -32,7 +32,9 @@ function streetPhotos(f,layer){
     const refs=record.pages.map(([title,url])=>'<a href="'+url+
       '" target="_blank" rel="noopener noreferrer">'+title+'</a>')
     return '<div class="source-photos"><span>Angled views</span>'+refs.join('')+'</div>'+
-      '<p>Two photos from across the street locate the front walls and windows. Both links open the neighbouring listing. The rear and paint colours are estimates.</p>'
+      '<p>Two photographs locate the front walls and windows.'+
+      (record.opposite?' The photos come from a neighbouring listing.':'')+
+      ' Rear openings and paint colours are estimates.</p>'
   }
   const source=record?.photo
   if(!source)return ''

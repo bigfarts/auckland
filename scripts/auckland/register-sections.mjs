@@ -76,21 +76,65 @@ for(const input of JSON.parse(readFileSync(path))){
     const nx=(w-b)/Math.hypot(u-a,w-b),nz=(a-u)/Math.hypot(u-a,w-b)
     const X=(a+u)*.5,Z=(b+w)*.5
     const outside=t=>Math.max(l-X-t*nx,X+t*nx-r,p-Z-t*nz,Z+t*nz-q)
-    assert(outside(.12)>outside(-.12),'Inward facing join '+[id,above,below])
+    // A measured wall can be recessed from its drip edge. Check the
+    // outward normal against the allowed projection of this roof.
+    const reach=observed?.overhang??.12
+    assert(reach>0&&reach<=.95&&outside(reach)>outside(-.12),'Inward facing join '+[id,above,below])
   }
   const peakHeight=Number(sectionPeak(roofs).toFixed(3))
   assert(peakHeight>=wall&&peakHeight<wall+6)
   const sections={base,levels,wall,roofs,joints,peakHeight,material:input.material}
+  if(input.oblique){
+    assert(observed?.overhang&&observed.elevation)
+    sections.underlap=observed.eaves??[]
+    for(const [upper,lower,x,z,u,w] of sections.underlap){
+      const [[l,r,a,b]]=roofs[upper]
+      assert(roofs[lower]&&upper!==lower&&Math.hypot(u-x,w-z)>.15)
+      assert(x>=l&&u<=r&&z>=a&&w<=b)
+    }
+  }
   if(observed?.elevation){
     const {faces,period,rim}=observed.elevation
     assert(['modern','bevel','brick','villa','bungalow'].includes(period))
-    for(const [side,record] of Object.entries(faces)){
-      const [a,b]=p[+side],[u,v]=p[(+side+1)%p.length]
+    function apertures(record,length){
       for(const [l,r,sill,head,lights,rail] of record.lights){
-        assert(l>.06&&r-l>.25&&r<Math.hypot(a-u,b-v)-.06)
+        assert(l>.06&&r-l>.25&&r<length-.06)
         assert(head>sill+.28&&sill>0&&head<peakHeight)
         assert(lights>=1&&lights<=6&&Number.isInteger(lights))
         assert(rail==null||rail>sill+.095&&rail<head-.095)
+      }
+    }
+    for(const [side,record] of Object.entries(faces)){
+      const [a,b]=p[+side],[u,v]=p[(+side+1)%p.length]
+      const length=Math.hypot(a-u,b-v)
+      apertures(record,length)
+      if(record.post){
+        const [station,depth,head,width]=record.post
+        assert(record.door&&station>width/2&&station<length-width/2&&depth>0)
+        assert(width>.06&&width<.3&&head>2.1&&head<peakHeight)
+      }
+      if(record.soffit){
+        const [l,r,d,h]=record.soffit
+        const [station,depth,head]=record.post
+        assert(l>=0&&r<=length&&station>l&&station<r&&depth<d&&d<2.5&&head===h)
+      }
+      if(record.suspended){
+        const [start,depth,h]=record.suspended
+        const [station,d,head]=record.post
+        assert(start>.1&&start<length-.1&&depth>0&&depth<2.5&&h>record.door.head)
+        assert(Math.abs(station-start)<.12&&Math.abs(d-depth)<.12&&Math.abs(head-h)<.04)
+      }
+    }
+    for(const [index,record] of Object.entries(observed.elevation.returns??{})){
+      const [upper,lower,a,b,u,v]=joints[index]
+      const width=Math.hypot(u-a,v-b)
+      apertures(record,width)
+      for(const [l,r,sill,head] of record.lights){
+        for(let k=0;k<=20;k++){
+          const t=(l+(r-l)*k/20)/width,x=a+t*(u-a),z=b+t*(v-b)
+          const at=i=>Math.min(...roofs[i][1].map(([h,c,s])=>h+c*x+s*z))
+          assert(sill>at(lower)+.14&&head<at(upper)-.16)
+        }
       }
     }
     for(const [u,w,v,d,h,width] of observed.elevation.garden??[]){

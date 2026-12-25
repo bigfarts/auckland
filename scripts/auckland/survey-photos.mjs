@@ -86,6 +86,20 @@ for(const [key,[,,[,,,r]]] of Object.entries(shopSpans)){
   extras.push({id,stamp,segments})
   rows.push([id,stamp,...datedShops.get(id)])
 }
+function jointSpan(sections,index,lights){
+  const [x,z,c,s]=sections.base
+  const [,,a,b,u,v]=sections.joints[index]
+  return [x+a*c+b*s,z+a*s-b*c,x+u*c+v*s,z+u*s-v*c].map(mm)
+    .concat([lights.map(([l,r])=>[Math.round(l*100),Math.round(r*100)])])
+}
+
+// Restrict marks on the survey map to faces seen in the paired photos.
+// Uncertain garden views and extrapolated openings are excluded.
+const paired=new Map([
+  [-886342452,{sides:[0,2,4],opposite:true}],
+  [-886342453,{sides:[0,1,2,3,4]}],
+  [-1106772409,{sides:[4,5,6],joints:[0]}]
+])
 for(const item of read('oblique-fronts')){
   const {id,sources}=item
   const {sections,stamp,contour}=sectionData.find(q=>q.id===id)
@@ -93,18 +107,20 @@ for(const item of read('oblique-fronts')){
   const [x,z]=sections.base
   const points=corners(contour.path,{x:Math.floor(x/1200)*1200,z:Math.floor(z/1200)*1200})
   const segments=[]
-  for(const [side,{lights,garage,door}] of Object.entries(sections.elevation.faces)){
-    if(!lights.length&&!garage&&!door)continue
+  const {sides,joints=[],opposite}=paired.get(id)
+  for(const side of sides){
+    const {lights}=sections.elevation.faces[side]
     const [a,b]=points[+side],[c,d]=points[(+side+1)%points.length]
     segments.push([a,b,c,d].map(mm).concat([lights.map(([l,r])=>[Math.round(l*100),Math.round(r*100)])]))
   }
-  const pages=sources.map(({page})=>{
+  for(const index of joints)segments.push(jointSpan(sections,index,sections.elevation.returns[index].lights))
+  const pages=[...new Set(sources.map(q=>q.page))].map(page=>{
     const link=new URL(page)
     const name={'rwcarpenterrealty.co.nz':'Ray White','www.oneroof.co.nz':'OneRoof'}[link.hostname]
     assert(link.protocol==='https:'&&name&&!/["'<>]/.test(page))
     return [name,link.href]
   })
-  extras.push({id,stamp,segments,pages})
+  extras.push({id,stamp,segments,pages,opposite})
 }
 rows.sort((a,b)=>a[0]-b[0])
 assert.equal(rows.length,new Set(rows.map(q=>q[0])).size)

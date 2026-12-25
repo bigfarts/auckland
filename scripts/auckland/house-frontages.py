@@ -55,7 +55,7 @@ def verify_perimeter(row, u, w, y, held):
             assert miss < .15
 
 
-def fit(row, points):
+def fit(row, points, perimeter=None):
     # The older garage must be clear at grade before the porch can
     # become walkable. Require the actual ground class in the old ring.
     if row.get('clear'):
@@ -102,7 +102,7 @@ def fit(row, points):
     if row.get("ringOnly"):
         verify_perimeter(row, u, w, y, held)
     actual = surface(roofs,u,w)[0]
-    footprint = Polygon(row['path'])
+    footprint = Polygon(perimeter or row['path'])
     assert footprint.is_valid
     inside = contains_xy(footprint.buffer(-.15),u,w)
     assert np.isfinite(actual[inside]).all(), row['id']
@@ -139,6 +139,10 @@ def main():
     if args.wings:
         # Each row may cross one or more supplied tiles. Keep one local
         # cloud in memory and check every plane against first returns.
+        contours = {}
+        if any(row.get('oblique') for row in rows):
+            fronts = json.loads(args.wings.with_name('oblique-fronts.json').read_text())
+            contours = {(v['id'],v['stamp']): v['walls'] for v in fronts}
         for row in rows:
             centre = np.rint(row['base'][:2])
             pieces = [samples(path,centre,np.eye(2),optional=True) for path in args.las]
@@ -146,7 +150,10 @@ def main():
                 raise ValueError(f"No survey tile intersects building {row['id']}")
             cloud = np.concatenate(pieces)
             cloud[:,:2] += centre
-            tests[row['id']] = fit(row,cloud)
+            # Use the actual revised perimeter for the interior check,
+            # retaining the translated reference path for registration.
+            plan = contours[row['id'], row['stamp']] if row.get('oblique') else None
+            tests[row['id']] = fit(row,cloud,plan)
     else:
         centre = np.array([-9157,-529])
         pts = np.concatenate([samples(f,centre,np.eye(2)) for f in args.las])

@@ -34,13 +34,16 @@ export function knots(planes,A,B){
 // Work in plan space. A second wing hides a facet only where *all*
 // of its pitches lie above that facet. The hidden region is convex.
 // Split the visible remainder into convex fragments for triangulation.
-function visible(P,i,f,roofs){
+function visible(P,i,f,roofs,returns){
   let pieces=[P]
   for(const [j,[[l,r,a,d],other]] of roofs.entries()){
     if(j===i||!pieces.length)continue
     const [[x,y,v,w]]=roofs[i]
     if(l>=y||r<=x||a>=w||d<=v)continue
     const test=[p=>p[0]-l,p=>r-p[0],p=>p[1]-a,p=>d-p[1]]
+    // A separately measured upper wall can sit well behind the drip
+    // line. Continue the lower sheet all the way to the flashing.
+    if(returns)for(const e of returns)if(e.upper===j&&e.lower===i)test.push(e.inside)
     let tie=false
     for(const g of other){
       if(g.every((t,k)=>Math.abs(t-f[k])<eps)){tie=true;continue}
@@ -92,7 +95,7 @@ function seams(faces,emit){
   }
 }
 
-export function facets(roofs,emit){
+export function facets(roofs,emit,returns){
   const faces=[]
   for(const [i,[[l,r,a,d],planes]] of roofs.entries()){
     const ring=[[l,a],[r,a],[r,d],[l,d]]
@@ -100,7 +103,7 @@ export function facets(roofs,emit){
       let P=ring
       for(const g of planes)if(f!==g&&P.length)P=clip(P,q=>plane(g,...q)-plane(f,...q))
       if(P.length<3)continue
-      for(const poly of visible(P,i,f,roofs))faces.push([poly,f,i])
+      for(const poly of visible(P,i,f,roofs,returns))faces.push([poly,f,i])
     }
   }
   seams(faces,emit)
@@ -118,10 +121,15 @@ export function sectionPeak(roofs){
 // A single cadastral wall may run under a garage roof, a two-storey
 // gable and a rear hip. Split the eave at actual jumps in height while
 // leaving the continuous ground floor and any garage threshold intact.
-export function wallSegments(e,zones,roofs,local,frames,datum){
+export function wallSegments(e,zones,roofs,local,frames,datum,returns){
   if(!Array.isArray(zones))return [{...e,tier:frames[zones]}]
   const A=local(e.x,e.z),B=local(e.u,e.v)
   const points=knots(zones.flatMap(i=>roofs[i][1]),A,B)
+  const limits=returns?.filter(p=>zones.includes(p.upper)&&zones.includes(p.lower))
+  if(limits)for(const p of limits){
+    const x=p.inside(A),y=p.inside(B)
+    if(x*y<0)points.push(x/(x-y))
+  }
   for(const i of zones){
     for(const [j,v] of roofs[i][0].entries()){
       const axis=j>>1,t=(v-A[axis])/(B[axis]-A[axis])
@@ -135,6 +143,7 @@ export function wallSegments(e,zones,roofs,local,frames,datum){
     const [u,w]=at(A,B,(a+d)*.5)
     let best=-1,distance=Infinity,h=-Infinity
     for(const i of zones){
+      if(limits?.some(t=>t.upper===i&&t.inside([u,w])<0))continue
       const [[l,r,p,q],planes]=roofs[i]
       const gap=Math.max(0,l-u,u-r,p-w,w-q)
       const height=level(planes,u,w)

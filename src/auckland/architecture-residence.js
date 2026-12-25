@@ -14,7 +14,7 @@ import {setbackRoof,setbackWall} from './architecture-setback-roof.js'
 import {measuredRow} from './architecture-row-pitch.js'
 import {drawFold} from './architecture-folds.js'
 import {bandSurvey,surveyedProjection} from './architecture-band-plan.js'
-import {observedWall} from './architecture-oblique.js'
+import {observedWall,observedReturn} from './architecture-oblique.js'
 import {steppedWalls} from './architecture-stepped-wall.js'
 import {wingRoof} from './architecture-wing-roof.js'
 import {bandResidence} from './architecture-band-front.js'
@@ -616,7 +616,7 @@ function courtyard(b,ring,p,low,skin){
 
 // Continue the same wall cladding into an exposed roof junction. The
 // ends of a raking step have different heights above the lower sheet.
-function steppedReturn(b,p,low,a,d,left,right,width,trim){
+function steppedReturn(b,p,low,returns,a,d,left,right,width,trim,index,offset){
   const course=p.material==='siding'?gableCourse(p):null
   const uv=([,y],u)=>{
     const h=y-low
@@ -625,7 +625,9 @@ function steppedReturn(b,p,low,a,d,left,right,width,trim){
     return [u,h]
   }
   const finish=p.material==='archBrick'?'homeBrick':p.material
-  b.face(finish,p.body,a,d,right,left,[...uv(a,0),...uv(d,width),...uv(right,width),...uv(left,0)],
+  const observed=returns?.[index]
+  if(observed)observedReturn(b,p,observed,low,a,d,left,right,width,offset)
+  else b.face(finish,p.body,a,d,right,left,[...uv(a,0),...uv(d,width),...uv(right,width),...uv(left,0)],
     [.59,.59,.91,.91])
   if(b.level>=2||width<.12)return
   // Back flashing turns up the wall and laps the sloping lower sheet.
@@ -642,7 +644,7 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
   const full=b.level<2,front=layout?.front,survey=group.sections.elevation
   if(survey)p={...p,...survey.finish,skin:group.sections.material,roomSalt:m.id}
   const roof=wingRoof(b,group,lines,p.roof,group.sections.material??(p.skin==='roof'?'archIron':p.skin))
-  if(!group.stepped)roof.join(b,p.body,(...args)=>steppedReturn(b,p,low,...args))
+  if(!group.stepped)roof.join(b,p.body,(...args)=>steppedReturn(b,p,low,survey?.returns,...args))
   else if(m.r[13]?.length){
     // The shaft and its rise were measured. Seat the original flashing
     // on the local roof plane, preserving the registered orientation.
@@ -675,7 +677,7 @@ function surveyedResidence(b,m,group,layout,p,lines,low){
     let fitted
     b.at(cx,low,cz,e.yaw,()=>withSeed(hash(cx,cz,p.id),()=>{
       if(face&&party==null){
-        fitted=observedWall(b,p,e,face,layout,main,main?steps:null,band,grade,bottom,high,low)
+        fitted=observedWall(b,p,e,face,layout,main,main?steps:null,band,grade,bottom,high,low,roof)
         if(fitted)return
       }
       const run=main&&layout.door&&!steps?{...layout,door:null}:layout

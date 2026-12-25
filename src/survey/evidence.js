@@ -47,9 +47,13 @@ for(const [key,page] of Object.entries(bandPages))for(const plan of page.plans){
     }
   }
 }
-for(const {id,stamp,segments,pages} of additionalWalls){
-  const q={stamp,walls:segments.length,lines:[],glass:[],pages}
+for(const {id,stamp,segments,pages,opposite} of additionalWalls){
+  const existing=wallTable.get(id)
+  const q=existing?.stamp===stamp?existing:{stamp,walls:0,lines:[],glass:[]}
+  const previous=q.lines.length
   for(const span of segments)elevation(q,...span)
+  q.walls+=q.lines.length-previous
+  if(pages)Object.assign(q,{pages,opposite})
   wallTable.set(id,q)
 }
 for(const [id,stamp,sequence,date,...frames] of photographs){
