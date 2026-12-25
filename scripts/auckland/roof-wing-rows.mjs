@@ -35,16 +35,19 @@ import {nativeRoofs} from '../../src/auckland/architecture-native.js'
 import {hasEntry} from '../../src/auckland/architecture-entrances.js'
 import {compoundPages} from '../../src/auckland/architecture-compound-data.js'
 
+import {gradedPages} from '../../src/auckland/architecture-graded-data.js'
 import {asymmetricPages} from '../../src/auckland/architecture-asymmetric-data.js'
 import {offsetPage} from '../../src/auckland/architecture-infill.js'
 import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
 import driveways from '../../src/auckland/architecture-driveway-data.js'
+import widths from '../../src/auckland/architecture-width-data.js'
 import gardens from '../../src/auckland/architecture-garden-data.js'
 import omitted from '../../src/auckland/architecture-unserved-data.js'
 import garages from '../../src/auckland/architecture-garage-data.js'
 
 const stepped=process.argv.includes('--steps')
 const remaining=stepped&&process.argv.includes('--remaining')
+const graded=remaining&&process.argv.includes('--graded')
 const stacked=stepped&&process.argv.includes('--stacks')
 const compounds=process.argv.includes('--compound')
 // A single measured colour can follow the same complete wall. Keep
@@ -55,7 +58,8 @@ function reservedFace(m){
     q.bands.length!==1||q.bands[0].upper))
 }
 const houses=stepped||compounds
-if(remaining)for(const k of Object.keys(asymmetricPages))delete asymmetricPages[k]
+if(remaining)for(const k of Object.keys(gradedPages))delete gradedPages[k]
+if(remaining&&!graded)for(const k of Object.keys(asymmetricPages))delete asymmetricPages[k]
 if(!stepped)for(const k of Object.keys(compoundPages))delete compoundPages[k]
 if(!houses)for(const k of Object.keys(wingPages))delete wingPages[k]
 // Exclude pages with low laser support, and mapped services, historical
@@ -65,6 +69,7 @@ for(const name of ['empty','bad']){
   const rows=JSON.parse(readFileSync(process.argv[2]+'/'+name+'.json','utf8'))
   for(const [,[id]] of rows)reserved.add(id)
 }
+if(graded)for(const id of widths.keys())reserved.add(id)
 if(remaining)for(const table of [driveways,gardens,omitted,garages])
   for(const id of table.keys())reserved.add(id)
 const data=new URL('../../Auckland-data/',import.meta.url)

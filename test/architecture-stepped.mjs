@@ -8,6 +8,7 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {pathBounds,hash,nearSegment} from '../src/auckland/world.js'
 import {corners,edges,edgeLevel} from '../src/auckland/roofs.js'
+import {gradedPages} from '../src/auckland/architecture-graded-data.js'
 import {asymmetricPages} from '../src/auckland/architecture-asymmetric-data.js'
 import {offsetPage} from '../src/auckland/architecture-infill.js'
 import {elevatedPages} from '../src/auckland/architecture-upper-data.js'
@@ -98,7 +99,14 @@ function checkCover(s,r,group,shape){
     assert(Math.abs(e.pieces.reduce((v,q)=>v+q.w,0)-e.w)<.001)
     for(const side of e.pieces){
       const top=edgeLevel(side,side.tier)
-      assert(top-r[2]*.1>2.306)
+      if(group.graded){
+        const n=Math.ceil(side.w/.5)
+        const positions=Array.from({length:n+1},(_,k)=>k/n)
+        for(const t of [...positions,...side.tier.bends(side)]){
+          const x=side.x+(side.u-side.x)*t,z=side.z+(side.v-side.z)*t
+          assert(side.tier(x,z)-live.world.terrain(x,z)>=2.03,'grade clearance '+r[0])
+        }
+      }else assert(top-r[2]*.1>2.306)
       if(top-low>1.61&&top-low<=2)fronts.push([
         [side.x,low,side.z],[side.u,low,side.v],[side.u,top,side.v],[side.x,top,side.z]
       ])
@@ -276,12 +284,12 @@ function skyline(s,span,city,n,used){
   assert(!used.subarray(span.first,span.end).includes(1),'obsolete triangles '+span.r[0])
 }
 
-for(const [idx,key] of Object.keys({...steppedPages,...elevatedPages,...asymmetricPages}).entries()){
+for(const [idx,key] of Object.keys({...steppedPages,...elevatedPages,...asymmetricPages,...gradedPages}).entries()){
   if(!all&&idx%23)continue
   const s=live.get(key),{i,j}=s
   const table=steppedRows(i,j),rows=new Map(s.b.map(q=>[q[0],q]))
   const count=page=>page?steppedRows(i,j,page).size:0
-  assert.equal(table.size,count(steppedPages[key])+count(elevatedPages[key])+count(asymmetricPages[key]))
+  assert.equal(table.size,count(steppedPages[key])+count(elevatedPages[key])+count(asymmetricPages[key])+count(gradedPages[key]))
   const source=raw(key),offset=16+14*source.readUInt32LE(8)
   const n=source.readUInt32LE(offset),p=source.subarray(offset+8)
   const spans=new Map(oldEnvelopes(i,j,p,n).map(q=>[q.r[0],q]))
@@ -301,6 +309,7 @@ for(const [idx,key] of Object.keys({...steppedPages,...elevatedPages,...asymmetr
     assert.deepEqual(volumeSurvey(span.r)?.sections,group.sections)
     const shape=corners(r[1],s)
     assert.deepEqual(corners(span.r[1],s),shape)
+    if(group.graded)live.area(...shape[0],138)
     const surfaces=checkCover(s,r,group,shape)
     const crest=Math.max(...surfaces.surfaces.flat().map(p=>p[1]))-r[2]*.1
     assert(Math.abs(footprint(r,s).height-crest)<.001,'atlas height '+id)

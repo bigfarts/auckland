@@ -11,13 +11,13 @@ import numpy as np
 plan = import_module("roof-storey")
 
 
-def displaced_eaves(xy, y, box, upper):
+def displaced_eaves(xy, y, box, upper, limits=None):
     # At a fixed pitch each potential face must lie above the measured
     # envelope. Start just below the upper support of its residuals.
     l, r, p, q = box
     u, w = xy.T
     depth = np.array([u - l, r - u, w - p, q - w])
-    lo, hi = (4.68, 6.97) if upper else (2.36, 4.12)
+    lo, hi = limits or ((4.68, 6.97) if upper else (2.36, 4.12))
     slopes = np.array([0.045, 0.11, 0.175, 0.245, 0.308, 0.369, 0.425, 0.489, 0.561, 0.627])
     bases = y[None, None, :] - depth[None, :, :] * slopes[:, None, None]
     offsets = np.quantile(bases, 0.818, axis=-1).clip(lo, hi)

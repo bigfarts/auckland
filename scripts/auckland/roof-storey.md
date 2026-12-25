@@ -4,7 +4,7 @@ A single ridge across a garage and the taller house next to it can hide a whole 
 
 The first [published overlay](../../src/auckland/architecture-stepped-data.js) contains **884 houses on 387 sheets**. Of these, 331 had a single storey in the earlier model. The other 553 already had two storeys but now have separate low and high eaves. The median observed height difference across a step was 2.403 m. The 111,601 byte overlay compresses to 72,204 bytes with gzip.
 
-The [second survey](#additional-steps-and-recessed-corners) adds **170 houses on 129 sheets**, including 134 plans with a recorded roof projection. Together the two surveys cover **1,054 houses on 429 sheets**. A [third survey](#unequal-eaves) brings the total to **1,570 houses on 504 sheets**.
+The [second survey](#additional-steps-and-recessed-corners) adds **170 houses on 129 sheets**, including 134 plans with a recorded roof projection. Together the two surveys cover **1,054 houses on 429 sheets**. A [third survey](#unequal-eaves) brings the total to **1,570 houses on 504 sheets**. The [hillside pass](#roof-changes-on-sloping-sites) brings the total to **1,870 houses on 545 sheets**.
 
 ## Geometry
 
@@ -149,6 +149,53 @@ node scripts/auckland/roof-storey-pack.mjs "$work/adapt.jsonl" "$work/check.gz" 
 cmp "$work/asymmetric.js" src/auckland/architecture-asymmetric-data.js
 python3 -B test/architecture-stepped.py "$work/adapt.jsonl" "$work/new.json"
 python3 -B test/architecture-asymmetric.py "$work/other.gz" "$work/adapt.jsonl" "$work/new.json"
+node test/architecture-stepped.mjs --mesh
+```
+
+## Roof changes on sloping sites
+
+The [hillside survey](../../src/auckland/architecture-graded-data.js) adds **300 houses on 189 sheets**. Of these, 207 previously used the single-storey layout. A single ground height at the centre of a long sloping plan can put a real downhill eave below a nominal windowsill. The new pass measures the clearance of that eave against local terrain and checks for substantial observed changes between adjacent roofs.
+
+1. The [eligible inventory](roof-wing-rows.mjs) leaves the three previous surveys active. It excludes existing corrections and registered apertures including the pad-width records. The [ground screen](roof-storey-grade-grid.py) compares 196,618 unclaimed plans against the paired Auckland 2024 terrain and surface grids. Require at least 1.17 m of ground range inside the wall, including at least 0.86 m between the 5th and 95th percentiles. This leaves 87,727 sloping sites, of which 52,009 also have sufficient interior surface height contrast.
+2. The [fitter](roof-storey-grade.py) uses the same five groups as the earlier surveys. On groups 0–2, nearby surface samples vote for the position and orientation of a jump. The required height change is greater than 1.48 m over at most 2.03 m, above what the steepest supported continuous pitch can explain. Rank the lines by transverse support. Test the strongest two in turn, with a possible second step inside each part. Keep only connected rectangles or groups of adjoining rectangles. Each pair of roofs meeting at a step must have separate evidence along the boundary.
+3. Fit each exposed group of pitches with its own eave range. A low garage and a raised gable can now have separate local baselines. Prefer fewer complete sections when adding a section saves less than 1.3 cm of training error. Require improvement in group 3 and the original reserved group 4 checks using actual roof triangles at both distances.
+4. An initial pass on steeper ground screened the cached point tiles for usable first-return fits. Four yielded proposals. For plans without a metre-grid proposal on those four tiles, independently locate the same jumps using the highest classified building first return in each third-metre square. One of six such proposals passed the final geometry and access checks. A wider rear annex can carry another pitch if the denser observations resolve its shallower step. Where a gable has at least three returns in each of four 40 cm bands near an edge, the local gradient can constrain its eave independently on each side. Exclude group 4 throughout fitting. The first-return screen uses absolute residuals capped at 1 m to limit vertical-face and vegetation outliers. No cap is used for the reserved metre cells, the reserved direct points or either built mesh.
+5. Pack sections in descending order of their height at the shared wall. Flag 64 enables these contacts at every step, including an intermediate roof that borders a lower one. Legacy records retain the original single upper section rule. Check every change of pitch and sample each wall at intervals of at most 0.5 m. Maintain at least 2.153 m clearance on lowered grid-only eaves and at least 2.03 m throughout. Reject changes to a registered door, landing, stair, garage or approach. The accepted plans retain 300 entrance doors and 46 garage bays.
+
+The resulting plans contain 274 two-part, 25 three-part and 1 four-part roofs. The new table occupies 37,855 bytes, about 24,583 bytes gzipped. Walking and skyline requests use the same measured sections and validate the source row and prior packed span independently.
+
+### Checks
+
+The full pass proposed 902 roofs. The figures below report complete comparisons. Two cloud checks had an incomplete prior skyline and were discarded. The checks on measured returns use single returns outside group 4 for grid fits and inside group 4 for direct fits. All data is from the same survey. The accepted sites are selected using these checks.
+
+| Check | Houses | Samples | Walking before | Walking after | Skyline before | Skyline after |
+|---|---:|---:|---:|---:|---:|---:|
+| Direct returns before the final screen | 20 | 30,152 | 52.11 cm | 21.66 cm | 52.46 cm | 21.31 cm |
+| Selected metre cells | 300 | 10,330 | 46.93 cm | 14.04 cm | 47.64 cm | 14.19 cm |
+| Selected direct returns | 5 | 9,350 | 59.98 cm | 13.91 cm | 61.03 cm | 13.95 cm |
+| Selected half-metre squares | 5 | 2,869 | 57.70 cm | 14.04 cm | 58.50 cm | 13.97 cm |
+
+The 2024 Auckland point tile [BA31 3849](https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA31_2024_1000_3849.laz) shows a front gable, a second higher gable and two low roof sections on the mapped plan at 41 Dickens Street. Auckland Council's [2024–25 urban aerial photographs](https://data.linz.govt.nz/layer/121752-auckland-0075m-urban-aerial-photos-2024-2025/) corroborate the layout. Both sources are CC BY 4.0. The two main ridges are about 6.7 m and 8.9 m above the plan datum. At the street that datum is already below ground. On 1,137 reserved direct points, walking mesh error falls from 194.65 to 22.42 cm. Mean error for 74 reserved grid cells falls from 215.71 to 27.57 cm. Trees obscure some of the lower roof. Its outer rake and the extent of the canopy remain approximations. The unchanged wall plan and inferred openings cannot establish how these spaces are enclosed. The source colour and existing material estimate are kept on the main pitches.
+
+### Replay the grade survey
+
+Use the terrain grids in `SURVEY/dem` alongside the surface grids. Four point tiles contribute to both fitting and checking. The remaining listed tiles contribute comparisons only.
+
+```sh
+set -- "$LAS/BA31_4931.laz" "$LAS/BA32_2202.laz" "$LAS/BA32_4303.laz" "$LAS/BA31_3849.laz"
+node scripts/auckland/roof-wing-rows.mjs "$OUTLINES" --steps --remaining --graded | gzip -1 > "$work/hillsides.gz"
+python3 -B scripts/auckland/roof-storey-grade-grid.py "$work/hillsides.gz" "$SURVEY/dsm" "$SURVEY/dem" "$work/hill-cells.gz"
+python3 -B scripts/auckland/roof-storey-grade.py "$work/hill-cells.gz" "$work/hill-fits.jsonl" "$@"
+for tile in AZ31_4941 AZ31_4942 BA31_3049 BA31_3548 BA31_3742 BA31_4750 BA32_4333 BA32_4335 \
+            BA32_4435
+do
+  set -- "$@" "$LAS/$tile.laz"
+done
+python3 -B scripts/auckland/roof-storey-check.py "$work/hill-fits.jsonl" "$work/hill-cells.gz" "$work/hill-check.gz" "$work/hill-returns.gz" "$@"
+node scripts/auckland/roof-storey-pack.mjs "$work/hill-fits.jsonl" "$work/hill-check.gz" "$work/hill-returns.gz" "$work/graded.js" "$work/graded.json" --graded
+cmp "$work/graded.js" src/auckland/architecture-graded-data.js
+python3 -B test/architecture-stepped.py "$work/hill-fits.jsonl" "$work/graded.json"
+python3 -B test/architecture-graded.py "$work/hill-cells.gz" "$work/hill-fits.jsonl" "$work/graded.json" "$@"
 node test/architecture-stepped.mjs --mesh
 ```
 

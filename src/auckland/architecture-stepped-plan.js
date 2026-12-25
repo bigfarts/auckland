@@ -1,6 +1,7 @@
 // Rectangular roof sections above existing, unmodified wall coordinates.
 // Both distance requests validate their own archived source. Neither
 // depends on the other having finished or even been requested.
+import {gradedPages} from './architecture-graded-data.js'
 import {asymmetricPages} from './architecture-asymmetric-data.js'
 import {elevatedPages} from './architecture-upper-data.js'
 import {steppedPages} from './architecture-stepped-data.js'
@@ -27,8 +28,9 @@ export function steppedRows(i,j,source){
   const key=i+'_'+j
   const primary=source??steppedPages[key],extra=source==null&&elevatedPages[key]
   const other=source==null&&asymmetricPages[key]
-  if(!primary&&!extra&&!other)return
-  const data=(primary?atob(primary):'')+(extra?atob(extra):'')+(other?atob(other):'')
+  const grade=source==null&&gradedPages[key]
+  if(!primary&&!extra&&!other&&!grade)return
+  const data=(primary?atob(primary):'')+(extra?atob(extra):'')+(other?atob(other):'')+(grade?atob(grade):'')
   let at=0
   const byte=()=>data.charCodeAt(at++)
   const short=()=>(byte()|byte()<<8)<<16>>16
@@ -38,6 +40,7 @@ export function steppedRows(i,j,source){
     const id=word(),x=short(),z=short(),base=short(),stamp=word(),packed=word()
     const wall=byte(),peak=byte(),flags=byte(),angle=short()*Math.PI/18000
     const kind=1+(flags&1),n=1+(flags>>1&1),shape=flags>>2&3,implicit=flags>>4&1,shortStep=!!(flags&32)
+    const graded=!!(flags&64)
     const origin=[i*1200+x*.1,j*1200+z*.1,Math.cos(angle),Math.sin(angle)]
     const planes=Array.from({length:byte()},()=>Array.from({length:byte()},
       ()=>[short()*.001,short()*.001,short()*.001]))
@@ -46,12 +49,15 @@ export function steppedRows(i,j,source){
       return [box,planes[k]]
     })
     const joints=[]
-    for(let a=0;a<roofs.length;a++)if(roofs[a][1]===planes[0]){
-      for(let b=0;b<roofs.length;b++)if(roofs[b][1]!==planes[0])
+    // Graded records order each touching pair from highest to lowest.
+    // Old records only describe contacts with the single raised section.
+    for(let a=0;a<roofs.length;a++){
+      if(!graded&&roofs[a][1]!==planes[0])continue
+      for(let b=graded?a+1:0;b<roofs.length;b++)if(roofs[b][1]!==roofs[a][1])
         contact(joints,a,b,roofs[a][0],roofs[b][0])
     }
     const sections={base:origin,levels:2,roofs,joints}
-    rows.set(id,{id,key:x*32768+z,base,stamp,packed,wall,peak,kind,n,shape,implicit,shortStep,sections})
+    rows.set(id,{id,key:x*32768+z,base,stamp,packed,wall,peak,kind,n,shape,implicit,shortStep,graded,sections})
   }
   return rows
 }
@@ -77,7 +83,7 @@ export function bindStep(s,r,q,far=false){
   if(!q||r[0]!==q.id||!far&&!matches(r,q.stamp))return
   const edge=coverage(s,r,q.sections)
   if(edge.some(part=>Array.isArray(part)&&!part.length))return
-  const model={id:q.id,r,edge,sections:q.sections,volumes:true,stepped:true,shortStep:q.shortStep}
+  const model={id:q.id,r,edge,sections:q.sections,volumes:true,stepped:true,graded:q.graded,shortStep:q.shortStep}
   bound.set(r,{stamp:far?null:q.stamp,model})
 }
 
