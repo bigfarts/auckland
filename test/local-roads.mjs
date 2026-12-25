@@ -7,7 +7,8 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
-import {fitLocalRoads} from '../src/auckland/streetscape-road-fit.js'
+import {measuredWalks} from '../src/auckland/streetscape-measured-walks.js'
+import {fitLocalRoads,fitShoulderSections,fitCornerKerbs} from '../src/auckland/streetscape-road-fit.js'
 import survey from '../src/auckland/streetscape-road-fit-data.js'
 import {accessPaths} from '../src/auckland/streetscape-access.js'
 import {roadLayers} from '../src/auckland/paving.js'
@@ -36,8 +37,14 @@ for(const [key,[roads,rings]] of Object.entries(survey)){
   assert(!fitLocalRoads(stale,i,j))
   assert.deepEqual(stale,expected)
   const applied=load()
+  measuredWalks(applied.r)
   assert(fitLocalRoads(applied,i,j),key)
   assert(!fitLocalRoads(applied,i,j))
+  // Later shoulder and corner surveys may share the same long ring.
+  // Replay their guarded splices in archive order before comparing
+  // every coordinate with the distant and walking pages.
+  fitShoulderSections(applied,i,j)
+  fitCornerKerbs({...applied,s:structuredClone(original.s)},i,j)
   const s=get(key)
   world.tiles.clear()
   world.tiles.set(key,s)
