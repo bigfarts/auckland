@@ -47,7 +47,7 @@ fn paintGlint(n: vec3f, eye: vec3f, sun: vec3f, rough: f32) -> f32 {
 }
 `
 
-export const paintReflection=`
+const satinReflection=`
     // Broaden highlights on subpixel mouldings before they disappear.
     // Evaluate derivatives in uniform control flow. The reflection map
     // has an explicit mip and is skipped for distant painted surfaces.
@@ -58,13 +58,20 @@ export const paintReflection=`
     let coverage = (1f - smoothstep(31f, 66f, span)) * smoothstep(0f, 0.018f, nv);
     var coating = 0f;
     if (coverage > 0f) {
-        let weathering = 0.12f * (0.665f - fleck) + 0.068f * (0.5f - fiber);
-        let rough = clamp(0.544f + weathering + min(0.16f, 0.31f * normalWidth), 0.43f, 0.78f);
+        let rough = clamp(baseRoughness + min(0.16f, 0.31f * normalWidth), 0.43f, 0.78f);
         coating = coverage * paintEnergy(nv, rough);
         reflectedLight.indirectSpecular = getIBLRadiance(eye, normal, rough) * coating;
         reflectedLight.directSpecular = directLight.color * (coverage * paintGlint(normal, eye, directLight.direction, rough));
     }
 `
+
+export const paintReflection=`
+    let baseRoughness = 0.544f + 0.12f * (0.665f - fleck) + 0.068f * (0.5f - fiber);
+${satinReflection}`
+
+export const timberReflection=`
+    let baseRoughness = timber.roughness;
+${satinReflection}`
 
 export const directLambert=`
 fn RE_Direct_Lambert(
@@ -250,10 +257,25 @@ fn sawnNoise(t: vec2f) -> f32 {
 // Face coordinates are in metres along the grain. The street mesh stores
 // the board seed, rail layout and painted side in the integer UV ranges.
 // Use a single texture lookup, including for the relief of exposed fibres.
+// Pigment hides much of the torn surface. Bare wood has a broader
+// reflection along the open pores, while end grain and damp fibres
+// retain a weak sheen. Everything uses the integral range in paintEnergy.
+export const sawnRoughness=`
+fn sawnRoughness(coated: bool, enamel: bool, age: f32, grain: f32, weather: f32, damp: f32, head: f32) -> f32 {
+    let finish = select(0.682f, select(0.553f, 0.504f, enamel), coated);
+    let fibres = (0.5f - grain) * select(0.146f, 0.073f, coated);
+    let wear = (age - 0.5f) * 0.09f + (weather - 0.5f) * 0.053f;
+    let wet = damp * select(0.118f, 0.06f, coated);
+    return clamp(mix(finish + fibres + wear - wet, 0.439f, head), 0.43f, 0.78f);
+}
+`
+
 export const timberFinish=/* wgsl */`
+${sawnRoughness}
 struct SawnTimber {
     colour: vec3f,
     normal: vec3f,
+    roughness: f32,
 }
 
 fn timberFinish(p: vec2f, baseNormal: vec3f) -> SawnTimber {
@@ -364,8 +386,8 @@ fn timberFinish(p: vec2f, baseNormal: vec3f) -> SawnTimber {
     // space. The UV derivative on the narrow side points around the
     // corner, so both faces turn towards the same outward diagonal.
     let across = (du * dpdx(uv.x) + dv * dpdy(uv.x)) * invDet;
-    if (enamel) {
-        let extent = min(0.0022, 0.5 * faceWidth);
+    if (coated) {
+        let extent = min(select(0.00155, 0.0022, enamel), 0.5 * faceWidth);
         let halfPixel = 0.5 * footprint.x;
         let lo = max(0.0, edgeWidth - halfPixel);
         let hi = min(extent, edgeWidth + halfPixel);
@@ -373,7 +395,8 @@ fn timberFinish(p: vec2f, baseNormal: vec3f) -> SawnTimber {
         let slope = 0.88 * sign(0.5 - w) * roll * (1.0 - smoothstep(0.007, 0.021, footprint.x));
         bump += slope * across * inverseSqrt(max(1e-6, dot(across, across)));
     }
-    return SawnTimber(colour, normalize(baseNormal - bump));
+    let finish = sawnRoughness(coated, enamel, age, grain, weather, damp, head);
+    return SawnTimber(colour, normalize(baseNormal - bump), finish);
 }
 `
 

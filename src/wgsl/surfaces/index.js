@@ -402,8 +402,8 @@ export const surfaces={
     "colour both sky512 smooth":[V.libraryAisle,F.libraryAisleUltra]
   },
   "lambert/Auckland daylight Weathered garden paling":{
-    "colour sky256 smooth":[V.paling,F.paling],
-    "colour sky512 smooth":[V.paling,F.palingUltra]
+    "colour sky256 smooth":[V.profile,F.paling],
+    "colour sky512 smooth":[V.profile,F.palingUltra]
   },
   "lambert/Auckland daylight Wintergarden folded blades":{
     "colour both sky256 smooth":[V.winterPetal,F.winterPetal],
@@ -826,6 +826,10 @@ export const surfaces={
     "colour mapped cutout sky512 smooth CROSSING_ROAD":[V.bridgeBridgeGuide,F.bridgeBridgeGuideUltra],
     "mapped cutout coverage both transparent sky256 smooth CROSSING_ROAD":[V.bridgeBridgeWire,F.bridgeBridgeWire],
     "mapped cutout coverage both transparent sky512 smooth CROSSING_ROAD":[V.bridgeBridgeWire,F.bridgeBridgeWireUltra]
+  },
+  "physical/Auckland daylight grain bin lamp curvature":{
+    "colour sky256 smooth":[V.profile,F.binSheet],
+    "colour sky512 smooth":[V.profile,F.binSheetUltra]
   },
   "physical/Auckland daylight house wet glazing plain":{
     "colour sky256 smooth":[V.glass,F.glass],

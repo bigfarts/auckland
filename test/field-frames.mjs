@@ -31,7 +31,7 @@ function inspect(q,end=null,height=0,width=5.6){
   const bases=stance.map(pos)
   const trees=new District(world,x-5,z-5,10,0,1)
   for(const t of correctedTrees(trees))for(const [X,Z] of bases)
-    assert(Math.hypot(t.x-X,t.z-Z)>.35,'tree by post '+q)
+    assert(Math.hypot(t.x-X,t.z-Z)>(end ? .35 : 1.5),'tree by post '+q)
   const district=level=>new District(world,x-5,z-5,10,level,1)
   const finer=district(0),other=district(1)
   for(const level of [0,1,2]){

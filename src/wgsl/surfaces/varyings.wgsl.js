@@ -471,9 +471,9 @@ struct VertexOutput {
 }
 `
 
-export const paling=`
+export const profile=`
 struct VertexOutput {
-    @location(0) pineUV: vec2f,
+    @location(0) profileUV: vec2f,
     @location(1) vViewPosition: vec3f,
     @location(2) vWorldPosition: vec3f,
     @location(3) vColor: vec4f,

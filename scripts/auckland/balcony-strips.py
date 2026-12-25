@@ -53,27 +53,63 @@ def strip_test(row, points, stats):
     if np.any(apron & (h >= -88) & (h <= 160)):
         stats['occupied'] += 1
         return
+    reason, score = dense_strip(s, d, h, valid, top, y, base, width)
+    if score is None:
+        score = level_strip(s, d, h, valid, top, y, base, width)
+        if score:
+            reason = 'level'
+    stats[reason] += 1
+    return score
+
+
+def level_strip(s, d, h, valid, top, y, base, width):
+    # A short frontage can have fewer than thirteen central hits.
+    # Require nearly level ground under the span, including both ends.
+    # Keep wider margins around every possible lip or railing.
+    apron = valid & (d >= 35) & (d <= 135)
+    if np.any(apron & (h >= -117) & (h <= 168)):
+        return
+    ground = (h < -145) & (np.abs(h+100*y-10*base) < 60)
+    beyond = valid & (d >= 110) & (d <= 139)
+    if (beyond & ground).sum() < max(3, .8*beyond.sum()):
+        return
+    outer = valid & (d >= 43) & (d <= 109)
+    low = outer & ground
+    if low.sum() < max(8, .5*outer.sum(), 2*width):
+        return
+    central = valid & (d >= 47) & (d <= 95) & ground
+    if central.sum() < max(6, 1.5*width) or np.ptp(s[central]) < 56*width:
+        return
+    band = np.sort(np.r_[-width*50, s[central], width*50])
+    if np.max(np.diff(band)) > 85:
+        return
+    if np.ptp(s[low]) < 72*width or np.ptp(h[low]) > 55:
+        return
+    stations = np.sort(np.r_[-width*50, s[low], width*50])
+    gap = np.max(np.diff(stations))
+    if gap > 76:
+        return
+    return [int(v) for v in (low.sum(), np.ptp(s[low]), np.min(h[low]), top.sum(), np.max(h[low]),
+                             central.sum(), np.ceil(gap))]
+
+
+def dense_strip(s, d, h, valid, top, y, base, width):
     near = valid & (d >= 36) & (d <= 54)
     beyond = valid & (d >= 106) & (d <= 137)
     if ((near & (h < -90)).sum() < max(1, .2*near.sum()) or
             (beyond & (h < -90)).sum() < max(3, .75*beyond.sum())):
-        stats['margin'] += 1
-        return
+        return 'margin', None
     target = valid & (d >= 55) & (d <= 105)
     low = target & (h < -88)
     if low.sum() < max(13, .81*target.sum()):
-        stats['sparse'] += 1
-        return
+        return 'sparse', None
     floor = h[low] + 100*y - 10*base
     if np.abs(np.median(floor)) > 72 or floor.min() < -177 or floor.max() > 209:
-        stats['grade'] += 1
-        return
+        return 'grade', None
     bands = np.histogram(s[low], bins=5, range=(-width*50, width*50))[0]
     if not bands.min() or np.ptp(s[low]) < 70*width or (d[low] >= 88).sum() < 3:
-        stats['narrow'] += 1
-        return
-    stats['matched'] += 1
-    return [int(v) for v in (low.sum(), np.ptp(s[low]), np.min(h[low]), top.sum(), np.max(h[low]))]
+        return 'narrow', None
+    return 'matched', [int(v) for v in (low.sum(), np.ptp(s[low]), np.min(h[low]), top.sum(), np.max(h[low]))]
 
 
 def main():

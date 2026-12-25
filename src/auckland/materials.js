@@ -59,6 +59,8 @@ export function cityMaterials(mat,quality=0,home=null){
   mat.twine=twineMaterial()
   mat.conductor=conductorMaterial()
   mat.paling=palingMaterial(mat)
+  mat.binSheet=new T.MeshStandardMaterial({vertexColors:true,metalness:.605,roughness:.416})
+  mat.binSheet.customProgramCacheKey=()=> 'grain bin'
   mat.tactile=tactileMaterial(mat)
   mat.backboard=mat.court
   mat.kerb=kerbMaterial(mat.path,mat.aggregate)

@@ -1,6 +1,7 @@
 // Freestanding steel bins. Signed survey centres stay independent of the
 // offsets in old roof outlines. The twin drums share a loading building.
 import {bins} from './architecture-silo-data.js'
+import {bins as grain} from './architecture-grain-data.js'
 import {shapeHash} from './architecture-clearance.js'
 import {pitchStamp} from './architecture-hips.js'
 
@@ -9,10 +10,10 @@ const cases=new Map()
 const axis=-1.2206
 const boot=[[-14.46,-3.12],[-14.46,3.12],[-8.88,3.12],[-8.88,6.18],
   [8.82,6.18],[8.82,-5.58],[-8.88,-5.58],[-8.88,-3.12]]
-for(const [key,page] of Object.entries(bins)){
+for(const [key,page] of Object.entries({...bins,...grain})){
   const {origin:[x,z],rings,warehouse,original}=page
   const [i,j]=key.split('_').map(Number)
-  const angle=i===2?axis:i===0?.638:.665
+  const angle=page.grounded?-.4073:i===2?axis:i===0?.638:.665
   const rows=new Map(),added=[]
   siloSites[key]={...page,rows,added}
   function point(X,Z){
@@ -22,7 +23,9 @@ for(const [key,page] of Object.entries(bins)){
     const [u,v,r,lip,peak,neck,start,end]=cm.map(v=>v*.01)
     const base=original.find(q=>q[0]===id)?.[2]??102
     const spec={port:i===2,x:x+u,z:z+v,angle,r,lip,peak,neck,start,end,base:base*.1,
-      lift:i===2?(neck?10.44:10.63):i===0?(r<3?13.27:16.82):53.72}
+      lift:page.grounded?null:i===2?(neck?10.44:10.63):i===0?(r<3?13.27:16.82):53.72}
+    if(page.grounded)Object.assign(spec,{grounded:true,power:1,family:0,
+      tint:r>6?0xb9c4c6:0xb5c0c1,wall:0xabb4b7})
     if(rows.has(id)){
       const first=cases.get(id)
       spec.mate=first
@@ -35,7 +38,7 @@ for(const [key,page] of Object.entries(bins)){
         const theta=k*Math.PI/12
         return point(spec.x+r*Math.cos(theta),spec.z-r*Math.sin(theta))
       }).flat()
-    const row=[id,path,base,Math.round(lip*10)-base,Math.round(peak*10)-base,0xe1e0d9,6,1,0]
+    const row=[id,path,base,Math.round(lip*10)-base,Math.round(peak*10)-base,spec.tint??0xe1e0d9,6,1,0]
     rows.set(id,row)
     if(id<0)added.push(row)
     cases.set(id,{...spec,stamp:pitchStamp(row)})
@@ -80,7 +83,7 @@ export function applySilos(i,j,rows){
   for(const r of site.added)rows.push([r[0],r[1].slice(),...r.slice(2)])
 }
 
-// Only the combined tall pair is present on the direct skyline page.
+// Some bins are present on the direct skyline page beside packed neighbours.
 export function siloDirect(i,j,rows){
   const site=siloSites[i+'_'+j]
   if(site)for(const [id,stamp,,first] of site.original){

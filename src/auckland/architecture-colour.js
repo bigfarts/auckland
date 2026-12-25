@@ -1,6 +1,7 @@
 // One record serves a dwelling in the walking mesh, diffuse light grid,
 // direct skyline and packed AKV2 pages. Each consumer decodes the sheet
 // it has loaded. The two representations have independent geometry stamps.
+import {regionalPages} from './architecture-regional-colour-data.js'
 import {shedPages} from './architecture-shed-colour-data.js'
 import {interiorPages} from './architecture-interior-data.js'
 import {stepTones,stepPages} from './architecture-step-colour-data.js'
@@ -10,7 +11,7 @@ import {translatedSource} from './architecture-placement.js'
 import {shapeHash} from './architecture-clearance.js'
 
 const pages=new WeakMap()
-function records(page){
+function records(page,swatches=false){
   let rows=pages.get(page)
   if(rows)return rows
   rows=new Map()
@@ -30,7 +31,12 @@ function records(page){
   }
   while(i<data.length){
     id+=variable()
-    rows.set(id,{tone:rgb(),plan:stamp(),first:variable(),count:variable(),shape:stamp()})
+    const entry={tone:rgb(),plan:stamp(),first:variable(),count:variable(),shape:stamp()}
+    if(swatches){
+      entry.raw=rgb()
+      entry.prior=rgb()
+    }
+    rows.set(id,entry)
   }
   pages.set(page,rows)
   return rows
@@ -81,7 +87,8 @@ export function surveyTone(r,s,skyline=false){
   if(q&&matches(r,s,q.plan,interiorPlan,skyline))return q.tone
   if(kind===9){
     const list=shedPages[key]?.[2]
-    const roof=list?.find(v=>v.id===r[0])
+    const regional=regionalPages[key]
+    const roof=list?.find(v=>v.id===r[0])??(regional&&records(regional,true).get(r[0]))
     if(roof&&!r[13]?.length&&!r[14]?.length&&r[5]===(skyline?roof.prior:roof.raw)&&matches(r,s,roof.plan,shedPlan,skyline))return roof.tone
   }
 }
@@ -122,6 +129,8 @@ export function finishPackedTones(i,j,p,n,size,colour,replaced){
   apply(interiorPages[key],p,n,size,colour,replaced,interiorShape)
   const sheds=shedPages[key]
   if(sheds)apply(sheds,p,n,size,colour,replaced,interiorShape,sheds[2])
+  const regional=regionalPages[key]
+  if(regional)apply(regional,p,n,size,colour,replaced,interiorShape,records(regional,true).values())
   const stepped=stepPages[key]
   if(stepped)apply(stepped,p,n,size,colour,replaced,interiorShape,stepped[2])
 }

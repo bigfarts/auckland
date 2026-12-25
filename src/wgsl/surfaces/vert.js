@@ -460,9 +460,9 @@ export const conductor=[
   RailVert.conductor
 ]
 
-export const paling=[
-  Types.directionalLightShadowSurface, Uniforms.surfaceVert, Attributes.surfaceRock, Varyings.paling,
-  Bindings.surfaceVert, LightFunctions.transformNormalByInverseViewMatrix, StreetVert.paling
+export const profile=[
+  Types.directionalLightShadowSurface, Uniforms.surfaceVert, Attributes.surfaceRock, Varyings.profile,
+  Bindings.surfaceVert, LightFunctions.transformNormalByInverseViewMatrix, StreetVert.profile
 ]
 
 export const tactile=[

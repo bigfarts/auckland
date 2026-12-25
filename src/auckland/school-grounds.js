@@ -1,4 +1,5 @@
 import {schoolWalks} from './school-levels.js'
+import {pointLoopApron} from './streetscape-point-loop.js'
 import {schoolAprons} from './school-grounds-data.js'
 
 // Encoded rings are metre offsets quantised to the 5 cm source grid.
@@ -21,13 +22,13 @@ export function schoolCourts(g,b,pad,colour){
       const candidates=plots.get(i*65536+j)
       if(!candidates)continue
       for(const row of candidates){
-        const [x,z,a,c,rings]=row
+        const [x,z,a,c]=row
         if(x>x1||a<x0||z>z1||c<z0||used?.has(row))continue
         used??=new Set()
         used.add(row)
         g.fillStyle=colour
         g.beginPath()
-        for(const p of rings){
+        for(const p of pointLoopApron(row,b.region)){
           g.moveTo(x+p[0]*.05,z+p[1]*.05)
           for(let k=2;k<p.length;k+=2)g.lineTo(x+p[k]*.05,z+p[k+1]*.05)
           g.closePath()

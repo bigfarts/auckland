@@ -54,6 +54,14 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
   const s=get(key)
   if(!s){for(const [,id] of items)reject(id,'missing');continue}
   const {i,j}=s
+  // Keep the same decoded sheet throughout this trial. The district
+  // fixture drops old tiles when an adjacent sheet is requested, so
+  // the world can otherwise point to an unmodified copy during a fit.
+  function focus(x,z){
+    area(x,z,150)
+    assert(world.tiles.has(key))
+    world.tiles.set(key,s)
+  }
   let old
   try{old=archived(key)}catch(e){
     if(e.code!=='ENOENT'&&e.code!=='ERR_ASSERTION')throw e
@@ -84,7 +92,7 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
   for(const [,id,,[w,h,pitch],data,detail] of items) {
     if(!candidates.has(id))continue
     const r=active.get(id),m=owner(s,r)
-    area(m.x,m.z,150)
+    focus(m.x,m.z)
     const at=fallback.get(id)??locate(packRoofs(i,j,[palette(m)]),p,n)??locate(packRoofs(i,j,[r]),p,n)
     if(!at){reject(id,'range');continue}
     if(used.some(t=>at[0]<t.end&&at[0]+at[1]>t.first)){reject(id,'owned');continue}
@@ -111,7 +119,7 @@ for(const [key,items] of Object.entries(Object.groupBy(input,line=>line[0]))){
       reject(id,'link')
       continue
     }
-    area(x,z,150)
+    focus(x,z)
     const near=walk(m,data),distant=sky(revised,data)
     const gain=(a,b)=>Number.isFinite(a[0])&&b[0]<.179&&b[0]<a[0]*.77&&a[0]-b[0]>.073&&b[2]<.327
     if(!gain(base,near)||!gain(far,distant)){reject(id,'surface',base,near,far,distant);continue}

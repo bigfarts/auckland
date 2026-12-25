@@ -235,7 +235,8 @@ def verify_points(args, data):
 
 
 def replay(args):
-    data = json.loads(Path(__file__).with_suffix('.json').read_text())
+    name = 'garage-ridges.json' if args.ridges else 'garage-roofs.json'
+    data = json.loads(Path(__file__).with_name(name).read_text())
     if args.validation:
         return verify_points(args, data)
     rows, grids = read_grids(data, args.grid, args.prior)
@@ -253,7 +254,7 @@ def replay(args):
 
     for sites in data['grid'].values():
         for sid in sites:
-            retain(sid, grid_fit(rows[sid], grids[sid]))
+            retain(sid, grid_fit(rows[sid], grids[sid], clear=args.ridges))
     for tile, sites in data['returns'].items():
         selected = [rows[i] for k, i in sites]
 
@@ -284,5 +285,8 @@ if __name__ == '__main__':
         parser.add_argument(name, type=Path)
     parser.add_argument(
         '--validation', action='store_true', help='Emit the separate raw point comparison only'
+    )
+    parser.add_argument(
+        '--ridges', action='store_true', help='Use the clear, low outbuilding registry'
     )
     replay(parser.parse_args())

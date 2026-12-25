@@ -21,6 +21,10 @@ import {encodeFaces} from '../scripts/auckland/roof-cell-table.mjs'
 const audit=process.argv.includes('--all')
 const input=JSON.parse(readFileSync('scripts/auckland/garage-roofs.json'))
 const expected=Object.entries(input.grid).flatMap(([key,ids])=>ids.map(id=>[key,id]))
+const ridges=JSON.parse(readFileSync('scripts/auckland/garage-ridges.json'))
+for(const [key,ids] of Object.entries(ridges.grid)){
+  for(const id of ids)expected.push([key,id])
+}
 for(const [tile,pairs] of Object.entries(input.returns)){
   assert.match(input.current[tile],/^[a-f0-9]{64}$/)
   expected.push(...pairs)

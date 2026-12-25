@@ -142,7 +142,7 @@ def observations(row, sample):
     return r, (q - c) @ A.T, uv, h, raw
 
 
-def grid_fit(row, grid):
+def grid_fit(row, grid, *, clear=False):
     key, r, l, u = row
     q, c, A = frame(r)
     outline = (q - c) @ A.T
@@ -161,6 +161,13 @@ def grid_fit(row, grid):
     valid = (d >= 1.87) & (d <= 3.91) & (d - g > 1.85) & (d - g < 4.32)
     prior = (o >= 1.87) & (o <= 3.91)
     agree = valid & prior & (abs(o - d) < 0.225)
+    # Ordinary sheds have weaker evidence of a bad original roof than
+    # the over-height group. Require strong, clear coverage in both years.
+    if clear and (
+        len(x) < 17 or sum(agree) < 14 or agree.mean() < 0.76 or green.mean() > 0.17
+        or valid.mean() < 0.90 or prior.mean() < 0.86 or not (R + G + B).any()
+    ):
+        return 'obscured'
     if np.mean(d < 1.695) > 0.053 or np.mean(o < 1.7) > 0.17:
         return 'blank'
     if np.percentile(abs(g), 85) > 0.64 or np.ptp(g) > 0.92:
@@ -180,7 +187,7 @@ def grid_fit(row, grid):
     # Keep complete spatial footprints independent of the date split.
     check = (x + 3 * z) % 5 == 1
     train = ~check
-    if sum(valid & check) < 2 or sum(agree & train) < 6:
+    if sum(valid & check) < (3 if clear else 2) or sum(agree & train) < 6:
         return 'small'
     ix = np.concatenate([uv[valid & train], uv[prior & train]])
     h = np.r_[d[valid & train], o[prior & train]]
@@ -212,7 +219,7 @@ def grid_fit(row, grid):
     if y.min() < 2.09 or y.max() > 3.96:
         return 'height'
     w, p, F = planes(A, outline, P)
-    if w < 21 or p > 45 or p >= r[4] - 3:
+    if w < 21 or p > 45 or (not clear and p >= r[4] - 3):
         return 'size'
     if F[1] < 118 or w < 22 and r[3] > 22 and min(y) < 2.12:
         return 'shallow'
@@ -222,6 +229,10 @@ def grid_fit(row, grid):
         return 'held'
     if sum(prior & check) >= 2 and np.median(abs(pred - o)[prior & check]) > 0.163:
         return 'older'
+    if clear and (gap[hold].mean() > 0.113 or gap[hold].max() > 0.226):
+        return 'spread'
+    if clear and kind == 'flat' and r[3] == r[4] and abs(p - r[4]) < 3:
+        return 'flat'
     data = [
         [int(x[k]) + l + 0.5, int(z[k]) + u + 0.5, round(d[k] + r[2] / 10, 3)]
         for k in np.where(hold)[0]

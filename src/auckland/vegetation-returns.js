@@ -29,6 +29,12 @@ export const shadePeaks=[
 ]
 
 const spikes=[
+  // Ashley Park. The two 19.8 m peaks are the five-lamp banks.
+  // No vegetation returns in the crown bands. See field-banks.md.
+  [-917,-18583,99],[-922,-18662,99],
+  // Site of the centre mast and the rail over the northern goal.
+  // See scripts/auckland/ashley-fields.md.
+  [-850,-18667,99],[-888,-18676,20],
   // Flat Bush. Two packed stems in the newly recovered roof spans.
   // 22 and 70 building returns within a metre, no class 3–5 vegetation.
   // See survey-additions.md for the packed positions and heights.
@@ -105,7 +111,8 @@ for(const [x,z,h,dx=0,dz=0] of spikes.concat(parkPeaks,constructionPeaks,shadePe
 export function falsePeak(t){
   if(t.tagged||t.reference||t.inferred)return false
   if(t.h>=1.99&&t.h<2.81&&roofs.get(cell(t.x,t.z))===Math.round(t.h*5))return true
-  return (t.h>=9||t.x>=2035&&t.x<2036&&t.z>=-7455&&t.z< -7454||
+  return (t.h>=9||t.x>=-888&&t.x< -887&&t.z>=-18676&&t.z< -18675||
+      t.x>=2035&&t.x<2036&&t.z>=-7455&&t.z< -7454||
       t.x>=12612&&t.x<12689&&t.z>=18326&&t.z<18397||
       t.x>=2492&&t.x<2560&&t.z>=6826&&t.z<6863)&&
     (heights.get(cell(t.x,t.z))===Math.round(t.h*5)||conductorPeak(t))

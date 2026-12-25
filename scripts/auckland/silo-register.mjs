@@ -50,7 +50,7 @@ for(const survey of JSON.parse(readFileSync(input))){
     }
     assert(r&&r.length===(id===4073598?14:9))
     const stamp=pitchStamp(r)
-    if(id===3932394){
+    if(id===3932394||survey.grounded&&sky){
       assert(sky&&sky.length===9&&pitchStamp(sky)===stamp)
       data.original.push([id,stamp,r[2]])
       continue

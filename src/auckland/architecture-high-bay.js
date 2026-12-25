@@ -27,23 +27,24 @@ export function highBayFinish(r){
 // The archive's height intervals are roof contours. A tall warehouse
 // does not gain an office floor at each division. Lay the sheets from
 // the footing of each tier, keeping vertical returns on short chords.
-export function highBayWall(b,e,p,start,h){
+export function highBayWall(b,e,p,start,h,end=h,offset=0){
   const w=e.w,l=-w*.5,r=w*.5,y=start-.047,c=p.body
   const panel=(x,u,a,d,v,col,ao=.836)=>{
     b.face('paint',col,[x,a,v],[u,a,v],[u,d,v],[x,d,v],null,[ao,ao,.983,.983])
   }
   // Corrugations follow the upright profile, with the same pitch on
   // every drawing tier. Keep the field flush with the measured roof.
-  const u=w*.802
-  b.face('batten',c,[l,y,0],[r,y,0],[r,h,0],[l,h,0],
-    [0,y,u,y,u,h,0,h],[.687,.687,.972,.972])
+  const u=offset*.802,v=(offset+w)*.802
+  b.face('batten',c,[l,y,0],[r,y,0],[r,end,0],[l,h,0],
+    [u,y,v,y,v,end,u,h],[.687,.687,.972,.972])
   if(b.level>=2||w<.55)return
-  const top=h-.129
-  panel(l,r,top,h,.031,p.trim)
+  const min=Math.min(h,end)
+  b.face('paint',p.trim,[l,h-.129,.031],[r,end-.129,.031],[r,end,.031],[l,h,.031])
   if(w<3.2)return
   const n=Math.max(1,Math.round(w/6.625))
   for(let k=0;k<=n;k++){
     const x=l+.056+(w-.112)*k/n
+    const top=h+(end-h)*(x-l)/w-.129
     panel(x-.046,x+.046,y,top,.037,c,.761)
     if(b.level===0){
       const a=x-.047
@@ -51,10 +52,10 @@ export function highBayWall(b,e,p,start,h){
       panel(a,a+.012,y,top,.041,p.trim,.774)
     }
   }
-  if(h-y>9.2){
-    const count=Math.ceil((h-y)/12.37)
+  if(min-y>9.2){
+    const count=Math.ceil((min-y)/12.37)
     for(let i=1;i<count;i++){
-      const t=y+(h-y)*i/count
+      const t=y+(min-y)*i/count
       panel(l,r,t-.036,t,.027,p.trim,.655)
       panel(l,r,t,t+.061,.03,c,.807)
     }

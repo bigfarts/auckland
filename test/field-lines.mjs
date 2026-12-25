@@ -44,7 +44,7 @@ class Pen{
 }
 
 const prior=globalThis.OffscreenCanvas
-let samples=0,length=0,clips=0
+let samples=0,length=0
 try{
   globalThis.OffscreenCanvas=Pen
   for(const [id,[x,z],[X,Z]] of [...fieldFrames,...fieldSoccer]){
@@ -79,14 +79,7 @@ try{
         assert(Math.abs(side)<35&&line>=-7.5&&line<=d+7.5)
         assert(!world.blocked(u,v,.05))
         const hit=world.roadAt(u,v,.1,r=>!(r.flags&6)&&(r.k<=14||r.k===16||r.k===17||r.k===21))
-        // One mapped footpath clips a corner by less than 0.4 m. It
-        // is painted later and always keeps its walking surface.
-        if(hit){
-          assert.equal(hit.road.id,784129611)
-          assert.equal(hit.road.k,12)
-          assert(side< -21.6&&line<.4&&hit.road.half-hit.d<.4)
-          clips++
-        }
+        assert(!world.roadAt(u,v,.1,r=>!(r.flags&6)&&(r.k<=14||r.k===16||r.k===17||r.k===21)))
         samples++
       }
     }
@@ -104,7 +97,6 @@ try{
   if(prior)globalThis.OffscreenCanvas=prior
   else delete globalThis.OffscreenCanvas
 }
-assert(clips<=6)
 assert.equal(count.size,0)
 assert.equal(pitchLines.length,3)
 const marker=groundTexture.slice(groundTexture.indexOf('// Coverage of chalk'),

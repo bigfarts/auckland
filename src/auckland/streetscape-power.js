@@ -6,6 +6,7 @@ import {threeLamps} from './monument-sites.js'
 import {edenLights,edenRoad} from './streetscape-eden.js'
 import {graftonLamps,graftonRoute} from './architecture-grafton-plan.js'
 import {courtNear} from './architecture-party-court.js'
+import {serviceEntrance} from './streetscape-shop-returns.js'
 import {nathanPlan} from './architecture-nathan-plan.js'
 import {closest,support,junctions} from './streetscape-survey.js'
 import {usableRoad,vehicleAccess} from './streetscape-access.js'
@@ -217,6 +218,9 @@ function lamps(b,all){
     const d=r.half+.918
     const q=infillSite(b,{x:x+nx*d,z:z+nz*d,k:4,nx,nz,road:r,h},avoid)
     if(!q)return false
+    // Only inferred lamps go through this branch. Consume the station
+    // where the signed court confirms a clear vehicle approach.
+    if(serviceEntrance(w,r.id,q.x,q.z))return true
     // The 2024 point survey, 7.5 cm ortho and completed elevations
     // show clear kerbs here. Retire only these two estimated masts.
     // Consume the spacing point so it cannot jump across the road.

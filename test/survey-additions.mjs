@@ -9,6 +9,7 @@ import {unpackSheet} from '../src/auckland/archive.js'
 import {homes} from '../src/auckland/homes.js'
 import {frontage,dwelling,housePeriod} from '../src/auckland/architecture-front.js'
 import {frontagePlan} from '../src/auckland/streetscape-access.js'
+import {storeySurvey} from '../src/auckland/architecture-stepped-plan.js'
 import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
 import {outlook} from '../src/auckland/outlook-build.js'
 import {registeredBuildings} from '../src/auckland/architecture-registration.js'
@@ -93,7 +94,29 @@ for(const [key,page] of Object.entries(surveyAdditions)){
     assert.equal(Math.round(edgeDistance(ring,a[0],a[1])*100),control.guard[4])
     const samples=full?full[id]:control.checks
     if(full)assert.deepEqual(control.checks,control.checks.map((_,k)=>samples[Math.round(k*(samples.length-1)/4)]))
+    if(control.lowerWing){
+      const survey=storeySurvey(r)
+      assert(survey?.stepped&&survey.sections.joints.length)
+      assert.deepEqual(storeySurvey(span.r)?.sections,survey.sections)
+      assert.deepEqual(storeySurvey(bare.b.find(q=>q[0]===id))?.sections,survey.sections)
+      assert.equal(survey.edge.length,ring.length/2)
+      assert.equal(survey.sections.roofs.length,control.lowerWing.upper.length+control.lowerWing.low.length)
+      const old=r[12][2]
+      r[12][2]++
+      assert(!storeySurvey(r))
+      r[12][2]=old
+      assert(storeySurvey(r))
+      assert(samples.some(q=>q[2]-r[2]*.1>5.12)&&samples.some(q=>q[2]-r[2]*.1<4.54))
+    }
     const surface=openingHeight(m,edges(corners(ring,s)))
+    if(control.ridgeSegments){
+      const axes=control.ridgeSegments.map(q=>q[0])
+      assert.equal(r[12].length,1+5*axes.length)
+      assert.equal(r[12][0],control.angle*4)
+      assert.deepEqual(axes,r[12].slice(1).filter((_,i)=>!(i%5)).map(Math.sign))
+      const errors=samples.map(([u,v,h])=>Math.abs(h-r[2]*.1-surface(s.x+u,s.z+v)))
+      assert(errors.reduce((t,v)=>t+v,0)/samples.length<.16)
+    }
     if(clouds?.[key]){
       // The 1 m grid and point cloud come from the same survey. This
       // checks the realised roof at raw, ungridded echo positions.
@@ -105,7 +128,7 @@ for(const [key,page] of Object.entries(surveyAdditions)){
         assert(within(ring,u,v,.1))
         error+=Math.abs(h-r[2]*.1-surface(s.x+u,s.z+v))
       }
-      assert(error/pulses.length<.34,'Roof height error '+id)
+      assert(error/pulses.length<(control.ridgeSegments ? .16 : .34),'Roof height error '+id)
       laser.points+=pulses.length
       laser.error+=error
       laser.count++

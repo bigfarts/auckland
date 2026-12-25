@@ -13,6 +13,7 @@ import {applyLibrary} from './architecture-albany-plan.js'
 import {pergolaApproach} from './architecture-pergola-plan.js'
 import {bandstandApproach} from './architecture-bandstands-plan.js'
 import {terraceWalks} from './streetscape-terrace-walks.js'
+import {fitPointLoop} from './streetscape-point-loop.js'
 import {fitReservePaths} from './stokes-levels.js'
 import {taggedSides} from './streetscape-tags.js'
 import {registerRoadNames,registerGuideNames} from './streetscape-road-register.js'
@@ -203,6 +204,7 @@ export function unpackSheet(raw,integrated=false,roofData=null,gradeData=null,fo
   laneRail(i,j,objects)
   addPoles(objects,distribution[keyOf(i,j)])
   fitCrossarms(objects,keyOf(i,j))
+  if(i===-7&&(j===-6||j===-7))fitPointLoop(objects.r,j)
   fitReservePaths(objects,i,j)
   fitSurveyLandings(objects.r,i,j)
   measuredWalks(objects.r)

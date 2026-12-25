@@ -25,6 +25,8 @@ import {campus,schoolWings} from './architecture-campus.js'
 import {parkingDeck} from './architecture-decks.js'
 import {workshop,serviceFacade} from './architecture-works.js'
 import {highBayWall} from './architecture-high-bay.js'
+import {highBayPitch} from './architecture-high-bay-plan.js'
+import {highBayCover} from './architecture-high-bay-roof.js'
 import {arcades,storeys,customers} from './architecture-arcades.js'
 import {wellesleyPlan} from './architecture-lower-wings.js'
 import {wellesleyCentre} from './architecture-wellesley.js'
@@ -183,8 +185,10 @@ function envelope(b,e,p,form,low,foot,start,height,rows,crown){
 function stacked(b,m,low,wall,p,levels,colour){
   const layers=upperFloors(m.s,p,wall,levels)
   const cover=wingCover(m.r)
+  const pitch=p.highBay&&highBayPitch(m.r,m.s)
   for(const layer of layers){
     towerSoffit(b,layer,low)
+    if(pitch&&highBayCover(b,m,p,layer,low,colour,pitch))continue
     const {ring,walls,start,h,rows}=layer
     for(const e of walls){
       const q=towerSide(p,e)

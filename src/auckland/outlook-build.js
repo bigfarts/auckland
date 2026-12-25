@@ -79,6 +79,8 @@ import {profile,bays} from './architecture-elevation.js'
 import {apartmentProfile} from './architecture-apartment-plan.js'
 import {apartmentOutlook} from './architecture-apartment-far.js'
 import {upperFloors,towerSide,separated,podiumHeight,towerSoffit} from './architecture-towerlines.js'
+import {highBayPitch} from './architecture-high-bay-plan.js'
+import {highBayCover} from './architecture-high-bay-roof.js'
 import {clamp,pathBounds} from './world.js'
 import {streetPaint} from './architecture-home-colour.js'
 import {boatshed} from './coastal-boatsheds.js'
@@ -406,8 +408,10 @@ function building(b,s,r){
     if(skin.style)fascia(b,e,base+h,skin,p.body,p.trim,false)
   }
   const layers=!museum&&levels.length?upperFloors(s,p,wall,levels):[]
+  const bayPitch=p.highBay&&highBayPitch(m.r,m.s)
   for(const layer of layers){
     towerSoffit(b,layer,base)
+    if(bayPitch&&highBayCover(b,m,p,layer,base,tint,bayPitch))continue
     const {ring,walls,start,h,rows}=layer
     for(const e of walls){
       const q=towerSide(p,e)

@@ -119,6 +119,17 @@ function select([east,south],memory={},near=2150,far=4050){
   const [x,z]=toVilla(east,south)
   return lampSelection(table,null,{x,z},near,far,bridges,memory)
 }
+// The eastern Walmsley service entrance has no light standard. Keep
+// the other road lights and check the old inferred lens is absent.
+{
+  const {entries}=select([4224.92,10734.88],{},105,105)
+  const positions=[]
+  for(let i=0;i<entries.length;i+=8)if(entries[i+6]===kind.arterial)
+    positions.push(toRegion(entries[i],entries[i+2]))
+  const near=(x,z,r)=>positions.some(([a,b])=>Math.hypot(x-a,z-b)<r)
+  assert(!near(4224.92,10734.88,1))
+  assert(near(4169.5,10750.9,.1)&&near(4201.14,10756.48,.1))
+}
 // The 22 surveyed bronze lanterns supersede the generic street posts.
 // Keep the two ordinary poles beyond the span out of the deck check.
 {

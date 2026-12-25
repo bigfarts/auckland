@@ -298,7 +298,7 @@ ${Projection.clipSpace}
 }
 `
 
-export const paling=`
+export const profile=`
 @vertex
 fn main(vertexIn: VertexInput) -> VertexOutput {
     var vertexOut: VertexOutput;
@@ -306,7 +306,7 @@ fn main(vertexIn: VertexInput) -> VertexOutput {
     let transformedNormal = scene.normalMatrix * vertexIn.normal;
     vertexOut.vNormal = normalize(transformedNormal);
     let transformed = vertexIn.position;
-    vertexOut.pineUV = vertexIn.uv;
+    vertexOut.profileUV = vertexIn.uv;
 ${Projection.vertexToView}
     let worldPosition = scene.modelMatrix * vec4f(transformed, 1f);
     vertexOut.vWorldPosition = worldPosition.xyz;

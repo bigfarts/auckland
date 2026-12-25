@@ -6,6 +6,8 @@ import {District} from '../src/auckland/batch.js'
 import {homes} from '../src/auckland/homes.js'
 import {profile} from '../src/auckland/architecture-elevation.js'
 import {highBayFinish} from '../src/auckland/architecture-high-bay.js'
+import {highBayPitch} from '../src/auckland/architecture-high-bay-plan.js'
+import {measuredHeight} from '../src/auckland/architecture-ridges.js'
 import {plateStamp,plateEnvelope} from '../src/auckland/architecture-plate-plan.js'
 import {surveyBuildings} from '../src/auckland/architecture-registration.js'
 import {supportedEnvelope} from '../src/auckland/architecture-support.js'
@@ -58,17 +60,30 @@ function check(m,far){
   }
   const record=supportedEnvelope(plateEnvelope(r)),wall=record[3]*.1
   const layers=upperFloors(s,p,wall,record[10])
-  const expected=layers.flatMap(({start,h,walls})=>walls.map(e=>[e.x,base+start-.047,e.z,e.u,base+h,e.v]))
+  const pitch=highBayPitch(r,s)
+  const expected=[]
+  for(const [k,{start,h,walls,ring}] of layers.entries()){
+    const skin=k===pitch?.index&&measuredHeight(pitch.data,ring,pitch.wall)
+    for(const e of walls){
+      const cuts=skin?skin.bends(e):[0,1]
+      const at=t=>[e.x+(e.u-e.x)*t,e.z+(e.v-e.z)*t]
+      for(let j=1;j<cuts.length;j++){
+        const [x,z]=at(cuts[j-1]),[u,v]=at(cuts[j])
+        expected.push([x,base+start-.047,z,u,skin?skin(u,v):base+h,v,skin?skin(x,z):base+h])
+      }
+    }
+  }
   tiers+=layers.length
   assert(expected.length>0)
   const {position,colour}=blocks([[s.i,s.j,[far]]])
-  for(const [x,y,z,u,h,v] of expected){
+  for(const [x,y,z,u,h,v,end] of expected){
     let match=false
     for(let i=0;i<position.length-11;i+=3){
       const form=colour[i/3*4+3]&31
       if(form!==10&&form!==18)continue
       if(Math.abs(position[i]-x)<.004&&Math.abs(position[i+2]-z)<.004&&Math.abs(position[i+1]-y)<.001&&
-         Math.abs(position[i+6]-u)<.004&&Math.abs(position[i+8]-v)<.004&&Math.abs(position[i+7]-h)<.001){
+         Math.abs(position[i+6]-u)<.004&&Math.abs(position[i+8]-v)<.004&&
+         Math.abs(position[i+7]-h)<.001&&Math.abs(position[i+10]-end)<.001){
         match=true
         break
       }
@@ -78,12 +93,13 @@ function check(m,far){
   for(let level=0;level<3;level++){
     const b=load(m,level),panels=b.batches.get('batten')
     assert(panels)
-    for(const [x,y,z,u,h,v] of expected){
+    for(const [x,y,z,u,h,v,end] of expected){
       let match=false
       const q=panels.p
       for(let j=0;j<q.length-11;j+=3){
         if(Math.abs(q[j]+b.ox-x)<.001&&Math.abs(q[j+1]-y)<.001&&Math.abs(q[j+2]+b.oz-z)<.001&&
-           Math.abs(q[j+6]+b.ox-u)<.001&&Math.abs(q[j+7]-h)<.001&&Math.abs(q[j+8]+b.oz-v)<.001){
+           Math.abs(q[j+6]+b.ox-u)<.001&&Math.abs(q[j+7]-h)<.001&&
+           Math.abs(q[j+8]+b.oz-v)<.001&&Math.abs(q[j+10]-end)<.001){
           match=true
           break
         }

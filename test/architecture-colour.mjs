@@ -9,6 +9,7 @@ import {outlook,blocks} from '../src/auckland/outlook-build.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
 import {shapeHash} from '../src/auckland/architecture-clearance.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
+import {regionalPages} from '../src/auckland/architecture-regional-colour-data.js'
 import {shedPages} from '../src/auckland/architecture-shed-colour-data.js'
 import {surveyTone,finishPackedTones,interiorPlan,interiorShape,shedPlan} from '../src/auckland/architecture-colour.js'
 import {interiorPages} from '../src/auckland/architecture-interior-data.js'
@@ -20,10 +21,11 @@ import {roofColour} from '../src/auckland/homes.js'
 import {withSeed} from '../src/mesh.js'
 
 // Exercise each independent report by disabling the other tables.
-const sheds=process.argv.includes('--sheds')
+const regional=process.argv.includes('--regional')
+const sheds=regional||process.argv.includes('--sheds')
 const interior=sheds||process.argv.includes('--interior')
-const tonePages=sheds?shedPages:interior?interiorPages:priorPages
-for(const disabled of [shedPages,interiorPages,priorPages]){
+const tonePages=regional?regionalPages:sheds?shedPages:interior?interiorPages:priorPages
+for(const disabled of [regionalPages,shedPages,interiorPages,priorPages]){
   if(disabled!==tonePages)for(const key of Object.keys(disabled))delete disabled[key]
 }
 // Later roof geometry can replace a recorded AKV2 range. In that case
@@ -172,12 +174,20 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
         assert.equal(q.plan,sheds?shedPlan(r):interiorPlan(r))
         assert.equal(q.shape,interiorShape(p,n,q.first,q.count))
         if(sheds){
-          const {controls,matched,native,bands,withheld}=q.observations
-          assert(q.resolution===.075||q.resolution===.15)
-          const coarse=q.resolution===.15,area=coarse?4:1
-          assert(!coarse||q.reason==='strip'&&bands.length===7)
-          assert(matched>=7&&matched>=controls*(coarse?.8:.7))
-          assert(native*area>=600&&Math.min(...bands)*area>=90&&withheld*area>=150)
+          const {controls,matched,bands}=q.observations
+          if(regional){
+            assert(q.resolution===.6&&q.reason==='page')
+            assert(matched>=8&&matched>=controls*.8)
+            const {fitted,checked}=q.observations
+            assert(fitted>=13&&Math.min(...bands)>=4&&checked>=3&&fitted+checked>=17)
+          }else{
+            const {native,withheld}=q.observations
+            assert(q.resolution===.075||q.resolution===.15)
+            const coarse=q.resolution===.15,area=coarse?4:1
+            assert(!coarse||q.reason==='strip'&&bands.length===7)
+            assert(matched>=7&&matched>=controls*(coarse?.8:.7))
+            assert(native*area>=600&&Math.min(...bands)*area>=90&&withheld*area>=150)
+          }
           assert.equal(roofColour(q.colour[0]<<16|q.colour[1]<<8|q.colour[2]),tone)
         }else{
           const [a,b]=q.observations
@@ -204,7 +214,8 @@ for(const key of keys.filter((_,i)=>full||!(i%Math.max(1,Math.floor(keys.length/
     }
     assert(same(original.colour,tinted.colour),key+' unexpected surface change')
     const flags=new Uint8Array(4*n).fill(19)
-    if(sheds)for(const {first,count,prior} of page[2]){
+    if(sheds)for(const {id} of changes){
+      const {first,count,swatch:prior}=expected.get(id)
       for(let k=first;k<first+count;k++)flags.set([prior>>16,prior>>8&255,prior&255],k*4)
     }
     const unchanged=sheds?flags.slice():null

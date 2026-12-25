@@ -6,6 +6,7 @@ import {District} from '../src/auckland/batch.js'
 import {pathBounds} from '../src/auckland/world.js'
 import {homes} from '../src/auckland/homes.js'
 import {surveyTone} from '../src/auckland/architecture-colour.js'
+import {regionalPages} from '../src/auckland/architecture-regional-colour-data.js'
 import {shedPages} from '../src/auckland/architecture-shed-colour-data.js'
 import {interiorPages} from '../src/auckland/architecture-interior-data.js'
 import {appearanceFor} from '../src/auckland/architecture-appearance.js'
@@ -13,7 +14,7 @@ import {attachedCandidate} from '../src/auckland/architecture-attached.js'
 
 const atlas=district()
 const stats={roofs:0,meshes:0,iron:0,tile:0}
-const table=process.argv.includes('--sheds')?shedPages:interiorPages
+const table=process.argv.includes('--regional')?regionalPages:process.argv.includes('--sheds')?shedPages:interiorPages
 const keys=Object.keys(table)
 const all=process.argv.includes('--all')
 const complete=Symbol('main face')

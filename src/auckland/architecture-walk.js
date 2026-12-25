@@ -197,7 +197,7 @@ export function insideArcade(m,x,z,r,world){
   // Hopper columns and braces have their own collisions. The bin is
   // above head height. The common loading house is solid at grade.
   const bin=siloSurvey(m.r)
-  if(bin)return !bin.mate
+  if(bin)return !bin.mate&&!bin.grounded
   // Both canopies are included in the original survey. The measured
   // exterior walls are checked against the current level instead.
   if(m.id===ficklingID)return true

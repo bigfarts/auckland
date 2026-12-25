@@ -10,6 +10,9 @@ import {frontagePlan} from '../src/auckland/streetscape-access.js'
 import {aprons} from '../src/auckland/architecture-apron-sites.js'
 import {slabEntry} from '../src/auckland/architecture-slab-links.js'
 import {nearSegment} from '../src/auckland/world.js'
+import {accessFinish} from '../src/auckland/access-surface.js'
+import {kerbOutline} from '../src/auckland/streetscape-curbs.js'
+import {roadLayers} from '../src/auckland/paving.js'
 import {sealDistance} from '../src/auckland/road-footprint.js'
 import {clearShutter} from '../scripts/auckland/driveway-shutter.mjs'
 import {walking} from '../scripts/auckland/inner-step-walk.mjs'
@@ -19,7 +22,7 @@ area(14108,13678,464)
 const houses=new Map([...world.houses(14108,13678,450)].map(m=>[m.id,m]))
 const walk=walking(world)
 const gap=(x,z,p)=>Math.sqrt(nearSegment(x,z,p.ax,p.az,p.bx,p.bz))
-let maxRise=0,sampled=0,panels=0,arms=0
+let flares=0,tapers=0,maxRise=0,sampled=0,panels=0,arms=0
 function trace(a,c,x,z,id){
   const len=Math.hypot(a-x,c-z)
   if(len<.45)return
@@ -50,6 +53,44 @@ for(const [id,p] of aprons){
     const s=sealDistance(world,d.bx+t*g.nz,d.bz-t*g.nx,3)
     assert(s<-.06&&s> -1.55)
   }
+  if(p.mouth){
+    flares++
+    const length=Math.hypot(d.bx-d.ax,d.bz-d.az)
+    const x=(d.bx-d.ax)/length,z=(d.bz-d.az)/length
+    const e=sides[p.garage[0]]
+    const heel=(d.bx-e.x)*e.nz-(d.bz-e.z)*e.nx
+    assert(Math.abs(heel-p.mouth[0])<.001)
+    assert.equal(d.kerbHalf,p.mouth[1])
+    assert(d.kerbHalf>d.half+1&&d.kerbRun<length)
+    const {kerbs}=roadLayers(b,3)
+    assert(kerbs.some(({x,z,rings})=>rings.some((path,j)=>
+      kerbOutline(b,x,z,path,!!j,[d],[]).events.some(v=>v.w>d.kerbHalf))),'Kerb '+id)
+    const points=[]
+    const ctx={save(){},restore(){},transform(){},beginPath(){},closePath(){},fill(){},
+      moveTo(x,z){points.push([x,z])},lineTo(x,z){points.push([x,z])}}
+    accessFinish(ctx,d,false)
+    for(const sign of [-1,1]){
+      assert(points.some(([u,v])=>u===sign*d.kerbHalf&&v===d.kerbRun))
+      const t=sign*d.kerbHalf
+      const s=sealDistance(world,d.bx+t*z,d.bz-t*x,3)
+      assert(s<-.06&&s> -1.55)
+      trace(d.ax+sign*d.half*.8*z,d.az-sign*d.half*.8*x,d.bx+t*.8*z,d.bz-t*.8*x,id)
+    }
+    if(p.taper){
+      tapers++
+      const slab=q.paths.find(path=>path.slab)
+      const corners=[]
+      let clips=0
+      accessFinish({...ctx,clip(){clips++},fillRect(){},quadraticCurveTo(x,z){
+        corners.push([(x-e.x)*e.nz-(z-e.z)*e.nx,(x-e.x)*e.nx+(z-e.z)*e.nz])
+      }},slab,false)
+      assert.equal(clips,1)
+      assert.equal(corners.length,2)
+      for(const [j,[s,d]] of corners.entries()){
+        assert(Math.abs(s-p.taper[j])<.001&&Math.abs(d-p.pad[1])<.001)
+      }
+    }
+  }
   for(const level of [0,1]){
     const home=new District(world,m.x-.02,m.z-.02,.04,level,1)
     homes(home)
@@ -67,7 +108,13 @@ for(const [id,p] of aprons){
 
   // A stale outline, relabelled way or a verified opening takes priority.
   const [index,station,bay,width]=p.prior
-  const provisional=()=>({...f,front:sides[index],door:{...door,t:station*.01},
+  if(p.side){
+    assert.equal(f.near.road.id,p.side[0])
+    assert.equal(f.slab.prior.road.id,p.road)
+    assert.equal(f.street,f.slab.prior.road.name)
+    assert.notEqual(f.street,f.near.road.name)
+  }
+  const provisional=()=>({...f,near:f.slab.prior??f.near,front:sides[index],door:{...door,t:station*.01},
     garage:bay==null?null:{t:bay*.01,w:width*.01,inferred:true},wing:undefined,slab:undefined})
   function replay(model,patch){
     const candidate={...provisional(),...patch}
@@ -81,5 +128,7 @@ for(const [id,p] of aprons){
   assert(!replay({...m,r:[id,ring,...m.r.slice(2)]}))
   assert(!replay(m,{near:{road:{...f.near.road,id:-1}}}))
 }
-assert.equal(aprons.length,44)
-console.log({homes:aprons.length,panels,arms,sampled,maxRise})
+assert.equal(aprons.length,50)
+assert.equal(flares,6)
+assert.equal(tapers,1)
+console.log({homes:aprons.length,panels,arms,flares,tapers,sampled,maxRise})

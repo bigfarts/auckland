@@ -1,7 +1,7 @@
-# Low roofs under trees
+# Low roofs on garages and workshops
 
-On 514 sheets, 1,045 detached outbuildings now have measured roof planes
-in the walking and horizon meshes. All retain their plan and ground level.
+The first survey recovered 1,045 detached outbuildings on 514 sheets
+with measured roof planes in the walking and horizon meshes. All retain their plan and ground level.
 The shapes are 550 gables, 386 single slopes and 109 flats. The source
 does not distinguish all garages from workshops, establish ownership or
 identify door materials. In particular, high returns alone can indicate
@@ -92,6 +92,51 @@ observations share the acquisition used to make the grids. They give
 another check on spatial sampling within that survey.
 The horizon means in table order were 0.036, 0.142 and 0.080 m.
 
+## Ordinary garages and workshops
+
+A second search looked for low, regular outbuildings that still had
+generic flat or pitched roofs. The [ridge register](garage-ridges.json)
+adds 5,324 buildings on 774 sheets, including 4,601 gables, 705 single
+slopes and 18 level roofs. The two registers together cover 6,369 plans
+on 913 sheets. They leave the original horizontal boundaries intact.
+Neither search establishes what is kept inside a particular building.
+
+* From 147,570 plans in the outbuilding class, 123,432 had a positive
+  outline ID, four corners and no fitted planes, steps or holes. Restrict
+  the search to small single-storey rectangles of 14–112 m², without a
+  nearby address point. The check of the source outline, wall and peak
+  heights, both survey dates and aerial availability left 64,637 windows.
+* Keep at least 17 inner grid positions. On 14 or more, comprising at
+  least 76% of all positions, both surveys must support a low roof and
+  agree within 22.5 cm. Require 90% current and 86% prior height coverage.
+  Reject green cover over 17%. Require at least three withheld current
+  cells for acceptance. The unrounded planes must have at most 11.3 cm
+  mean and 22.6 cm maximum absolute error at those cells.
+* Run the same doorway, registration and mesh checks as for the first
+  register. Require a reduction in mean error of over 7.3 cm and 23%
+  at walking and horizon scales. Also test intermediate meshes against
+  the prior near mesh. Exclude any site without an edge sample, with a
+  higher mean edge error at any level or with a resulting mean of 27 cm
+  or more on that strip. Exclude conflicts with the earlier signed roof
+  paint survey. The inner and edge samples both influence selection.
+* Use a separate check on 457 buildings covered by 88 available raw
+  point tiles. Apply the 34 cm inset and height range described above.
+  Of the 221,858 final returns, 45,336 were more than 25 cm closer to
+  the revised mesh and 216 were more than 25 cm further away. All 457
+  improved in mean error. Shared capture dates, uneven point density
+  and availability of tiles limit what can be inferred elsewhere.
+
+| Check | Sites | Rays | Prior mean | New mean | New median | New 90th percentile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Inner cells | 5,324 | 31,365 | 0.191 | 0.035 | 0.027 | 0.074 |
+| Edge strip | 5,324 | 19,952 | 0.324 | 0.079 | 0.043 | 0.183 |
+| Raw returns | 457 | 221,858 | 0.182 | 0.040 | 0.029 | 0.077 |
+
+The table uses absolute vertical differences in metres, weighted by
+sample. The corresponding raw point mean on the horizon mesh dropped
+from 0.183 to 0.040 m. The exact ridge line, material and state of
+repair of a structure can still differ from the model.
+
 ## Crown recheck
 
 BA31_4237 includes five otherwise missing crowns. The ground below
@@ -159,14 +204,20 @@ in CLOUDS/old/BA31_4237.laz. The optional third comparison requires
 the `validation` entries in CLOUDS/samples. The checksums are SHA-256.
 
 ```sh
-mkdir -p "$WORK"
+mkdir -p "$WORK/ridges"
 python3 scripts/auckland/garage-roofs.py "$SURVEY" "$PRIOR" "$CLOUDS" "$WORK"
-node scripts/auckland/garage-roofs.mjs "$WORK/profiles.jsonl" "$WORK/low"
+python3 scripts/auckland/garage-roofs.py "$SURVEY" "$PRIOR" "$CLOUDS" "$WORK/ridges" --ridges
+cat "$WORK/profiles.jsonl" "$WORK/ridges/profiles.jsonl" >"$WORK/all.jsonl"
+node scripts/auckland/garage-roofs.mjs "$WORK/all.jsonl" "$WORK/low"
 cmp "$WORK/low.js" src/auckland/architecture-garage-roof-data.js
 python3 scripts/auckland/garage-roofs.py "$SURVEY" "$PRIOR" "$CLOUDS" "$WORK" --validation
-for name in checks edges validation
+python3 scripts/auckland/garage-roofs.py "$SURVEY" "$PRIOR" "$CLOUDS" "$WORK/ridges" --ridges --validation
+for dir in "$WORK" "$WORK/ridges"
 do
-  node scripts/auckland/roof-facets-report.mjs "$WORK/$name.jsonl.gz" "$WORK/$name.json" --garages
+  for name in checks edges validation
+  do
+    node scripts/auckland/roof-facets-report.mjs "$dir/$name.jsonl.gz" "$dir/$name.json" --garages
+  done
 done
 node test/garage-roofs.mjs --all
 node test/architecture-spouting.mjs

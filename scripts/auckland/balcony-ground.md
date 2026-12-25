@@ -121,18 +121,47 @@ This check cannot establish which sort of window or door is behind the
 former balcony. All labels, stair links and nearby unrelated projections
 must survive a replay of the actual meshes.
 
-This pass tested 2,838 positions on 123 of the 148 available tiles.
-The roof check rejected 1,236. Another 976 showed possible obstructions
-or supported features. Coverage, margin and grade checks rejected 374.
-Of 252 physical candidates, 236 additional spans on 213 houses survived
-the prior registrations and actual building replay. Those matches span
-58 laser tiles and 66 viewer sheets. They contain 6,866 low echoes within
-the landing and 20,649 high echoes under the corresponding roof test.
-These totals include 11 rejected projections on ten recently fitted
-houses in Flat Bush. Of 37 possible projections on these new plans,
-26 remain unconfirmed. All 604 excluded projections from both passes
-were checked at the three walking levels. The checks also retain 358
-nearby unrelated projections.
+This pass tested 2,844 positions on 123 of the 148 available tiles.
+The roof check rejected 1,236. Another 978 showed possible obstructions
+or supported features. The dense strip test accepted 254 candidates.
+Of these, 238 additional spans on 215 houses survived prior registrations
+and actual building replay.
+
+### Checking narrow aprons
+
+A short span over a continuous driveway can have fewer than 13 echoes
+in the central strip. When the dense strip check is inconclusive, look
+for a level surface that runs along almost the entire projected edge.
+The roof and opening guards still apply. Keep the projection if any
+first echo from 35 to 135 cm outside the wall is between 117 cm below
+and 168 cm above the proposed landing. The veto includes ambiguous
+vegetation and wall echoes.
+
+Count only surfaces more than 145 cm below the landing and within
+60 cm of the building datum. Match the following three bands.
+
+* At 43–109 cm, require eight echoes, two per metre of length and at
+  least half the samples. Require 72% coverage across the width, a
+  height range of at most 55 cm and gaps up to 76 cm including each end.
+* At 47–95 cm, require six echoes, 1.5 per metre, 56% width coverage
+  and gaps up to 85 cm including each end.
+* At 110–139 cm require at least three and 80% of the samples to agree
+  with the low surface.
+
+The extra check accepted 35 candidates. Actual building replay retained
+33 new exclusions on 26 houses across 13 sheets. These include 643 low
+and 1,832 roof echoes. Flight strips can overlap. The check counts
+surface coverage and gaps without assuming that a return from a second
+scan is a separate confirmation. Open decking, later construction and
+a different true wall plane are still unresolved.
+
+The two point tests together yield 271 additional exclusions on 235
+houses across 60 laser tiles and 67 viewer sheets. They include 7,541
+low and 22,592 high echoes. Of 45 proposals on the latest detached
+rows in Flat Bush, 22 are excluded and 23 remain. The two proposals on
+the stepped return are outside the automatic strip test. Across
+the grid and both point tests, 639 excluded spans were checked at all
+three walking levels. The mesh tests retain 372 unrelated projections.
 
 ### Reproduce the point check
 

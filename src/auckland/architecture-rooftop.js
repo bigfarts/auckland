@@ -29,11 +29,14 @@ function patch(x,z,w,d,c,s,foot,holes,skin,layers,low){
   const probe=(u,v)=>{
     const [a,b]=pt(u,v)
     if(!within(foot,a,b)||holes.some(p=>within(p,a,b)))return null
-    let level=0
-    for(const face of layers)if(face.h>level&&within(face.path,a,b))level=face.h
+    let level=0,pitch
+    for(const face of layers)if(face.h>level&&within(face.path,a,b)){
+      level=face.h
+      pitch=face.pitch
+    }
     if(tier<0)tier=level
     if(tier!==level)return null
-    return level?low+level:skin(a,b)
+    return pitch?pitch(a,b):level?low+level:skin(a,b)
   }
   const center=probe(0,0)
   if(center==null)return
@@ -331,7 +334,7 @@ export function rooftop(b,m,lines,ring,holes,skin,layers,low,p,custom=false){
   if(park)podium(b,m,lines,ring,holes,layers,low,skin.wall)
   if(!custom&&!p.special&&b.level<3){
     if(!skin.style&&!openDeck(park))coping(b,lines,skin.wall,p)
-    for(const {h,walls,ring} of layers)if(!openDeck(park,h,ring))coping(b,walls,low+h,p)
+    for(const {h,walls,ring,pitch} of layers)if(!pitch&&!openDeck(park,h,ring))coping(b,walls,low+h,p)
   }
   if(b.level<3&&!layers.length&&skin.style&&!park&&!skin.nursery)rooftopSolar(b,m,skin)
   const occupied=park?new Set():measured(b,m,ring,holes,skin,layers,low,p)
@@ -340,7 +343,8 @@ export function rooftop(b,m,lines,ring,holes,skin,layers,low,p,custom=false){
   // introducing generic plant as a side effect of the facade change.
   if(p.kind===3&&priorOccupancy(m.r))return
   if(!layers.length&&!occupied.has(0)&&!skin.style)serviceRoof(b,lines,ring,skin.wall,p,holes)
-  for(const {h,ring,walls} of layers){
+  for(const {h,ring,walls,pitch} of layers){
+    if(pitch)continue
     if(h>=p.height-.12&&!occupied.has(h)&&!openDeck(park,h,ring))serviceRoof(b,walls,ring,low+h,p)
   }
 }

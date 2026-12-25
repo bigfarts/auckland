@@ -15,6 +15,8 @@ import {bridgeClearances,keyOf,unpackSheet} from './archive.js'
 import {airportVolumes} from './airport-grid.js'
 import {landingVolumes} from './ferry-volumes.js'
 import {byronVolumes} from './architecture-byron-light.js'
+import {highBayPitch} from './architecture-high-bay-plan.js'
+import {millEnvelope} from './architecture-support.js'
 import {campusVolumes,campusShelters} from './university-volumes.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {profile} from './architecture-elevation.js'
@@ -138,7 +140,7 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
   }
   for(const m of region.houses(cx,cz,half,true)){
     const {r,s}=m
-    const [fid,path,root,wall,top,tone,kind,,,,layers=[],holes=[]]=r
+    const [fid,path,root,wall,top,tone,kind,,,,layers=[],holes=[]]=millEnvelope(r)
     const canopy=kind===11||kind===13||kind===9&&serviceRole(fid)==='carport'
     const raised=bridgeClearances.get(fid)
     const ground=Math.max(root,raised??-1000)*.1
@@ -231,7 +233,16 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
         })
       }
     }
-    for(const [rise,layer] of layers)polygon(s.x,s.z,.1,[layer],block(y,id(ground+rise*.1)))
+    const pitch=style?.highBay&&highBayPitch(r,s)
+    for(const [rise,layer] of layers){
+      if(layer!==pitch?.path)polygon(s.x,s.z,.1,[layer],block(y,id(ground+rise*.1)))
+      else polygon(s.x,s.z,.1,[layer],index=>{
+        const x=x0+(index%n+.5)*step,z=z0+(Math.floor(index/n)+.5)*step
+        const high=id(pitch.height(x,z))
+        const l=Math.max(levels[index]+1,y),last=Math.min(high,h-1)
+        for(let k=l;k<=last;k++)grid[index+k*N]=k===high?finish:building
+      })
+    }
   }
   for(const v of campusShelters){
     if(v.east<x0||v.south<z0||v.x>x0+span||v.z>z0+span)continue

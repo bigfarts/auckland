@@ -211,6 +211,75 @@ def fit(site, poly, levels, xy, dem, heights, learn, gables=None, cross=None):
     return best
 
 
+def fit_segments(site, poly, levels, xy, dem, heights, learn, checked):
+    """Fit short perpendicular hip, return and gable crests at one common pitch."""
+    from scipy.optimize import least_squares
+
+    ring = np.asarray(poly.exterior.coords[:-1])
+    axis = round(site["angle"] * 4)
+    assert axis * .25 == site["angle"]
+    basis = rotation(axis * .25)
+    base = int(round(np.median(dem[learn]) * 10))
+    h = heights - base * .1
+    seeds = np.asarray(site["ridgeSegments"], dtype=float)
+    n = len(seeds)
+    assert 2 <= n <= 4 and seeds.shape == (n, 5)
+    assert learn.sum() >= 20 * n and checked.sum() >= 4 * n
+    signs = seeds[:, 0].astype(int)
+    assert set(signs) <= {-1, 1}
+
+    # Each approximately traced ridge is [axis, peak, start, end, offset].
+    # Fit the dominant surface for every cell. Where one wing hides a
+    # ridge end, a weak penalty keeps that end near its traced position.
+    def planes(uv, rows, slope):
+        result = []
+        for side, (peak, a, b, k) in zip(signs, rows):
+            u, v = uv.T if side > 0 else uv.T[::-1]
+            drop = np.maximum(abs(v - k), np.maximum(a - u, u - b))
+            result.append(peak - slope * drop)
+        return np.stack(result)
+
+    origin = np.asarray(site["origin"])
+    points = (xy[learn] - origin) @ basis
+    initial = np.r_[.4, seeds[:, 1:].ravel()]
+    limit = np.r_[.21, np.tile([.65, 1.1, 1.1, .7], n)]
+
+    def residual(p):
+        surface = planes(points, p[1:].reshape(n, 4), p[0]).max(axis=0)
+        return np.r_[surface - h[learn], .018 * (p - initial) / limit]
+
+    fit = least_squares(residual, initial, bounds=(initial - limit, initial + limit),
+                        loss="soft_l1", f_scale=.075)
+    assert fit.success
+    segments = fit.x[1:].reshape(n, 4)
+    rim = planes((ring - origin) @ basis, segments, fit.x[0]).max(axis=0)
+    wall = int(round(np.quantile(rim, .20) * 10))
+    assert 23 * levels <= wall <= 39 * levels
+    slope = round(fit.x[0] * 100)
+    pitch = [axis]
+    corner = ring.min(axis=0)
+    packed = []
+    for side, (peak, a, b, k) in zip(signs, segments):
+        du, dv = (origin - corner) @ basis
+        if side < 0:
+            du, dv = dv, du
+        start, end, offset = (round(q * 10) for q in (a + du, b + du, k + dv))
+        rise = round(peak * 10) - wall
+        assert 4 <= rise <= 39 and end - start >= 5
+        pitch.extend([int(side) * slope, rise, start, end, offset])
+        packed.append([(wall + rise) * .1, start * .1, end * .1, offset * .1])
+
+    # Check the exact quarter-degree, centimetre-gradient, decimetre
+    # model the renderer receives. Every ridge needs independent support.
+    roofs = planes((xy - corner) @ basis, packed, slope * .01)
+    winners = roofs.argmax(axis=0)
+    assert np.bincount(winners[learn], minlength=n).min() >= 9
+    assert np.bincount(winners[checked], minlength=n).min() >= 2
+    error = abs(h - np.maximum(wall * .1, roofs.max(axis=0)))
+    assert error[checked].mean() < .16 and np.quantile(error[checked], .9) < .28
+    return error[learn].mean(), base, wall, wall + max(pitch[2::5]), 1, pitch, error
+
+
 def fit_arrays(site, polygon, xy, dem, heights, learn):
     """Recover one straight pitch under all arrays without sliding a module.
 
@@ -290,6 +359,16 @@ def resolve(site, source, index, controls, laser=None):
         learn = inner & (bucket < 4)
         checked = inner & (bucket == 4)
         fid = site["id"] - slot * 1_000_000_000_000
+        if "lowerWing" in site:
+            from survey_wing import solve
+            assert len(shapes) == kind == 1 and levels == 2 and valid.all()
+            bottom, wall, peak, pitch, split, sample, high = solve(
+                site, poly, xy, dem, h, bucket, rotation(site["angle"]))
+            swatch = tint(site, xy[high] + (h - dem)[high, None] * site["lean"])
+            ring = np.rint(np.array(poly.exterior.coords[:-1]) * 10).astype(int).ravel().tolist()
+            controls[fid] = np.column_stack([xy[sample], h[sample]]).round(4).tolist()
+            result.append([fid, ring, bottom, wall, peak, swatch, kind, levels, 1, "", [], [], pitch, [], [], split])
+            continue
         if "flights" in site:
             # A canopy can hide most of a roof even in the surface model.
             # Separate ground, roof and foliage with two raw laser strips.
@@ -302,7 +381,10 @@ def resolve(site, source, index, controls, laser=None):
             ring = np.rint(np.array(poly.exterior.coords[:-1]) * 10).astype(int).ravel().tolist()
             result.append([fid, ring, bottom, wall, peak, swatch, kind, levels, 1, "", [], [], pitch])
             continue
-        if slot == 0 and "arrays" in site:
+        if "ridgeSegments" in site:
+            assert len(shapes) == 1 and valid.all()
+            fit_result = fit_segments(site, poly, levels, xy, dem, h, learn, checked)
+        elif slot == 0 and "arrays" in site:
             assert levels == 1 and kind == 1
             fit_result = fit_arrays(site, poly, xy, dem, h, learn)
         else:

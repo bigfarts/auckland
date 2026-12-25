@@ -1,6 +1,7 @@
 // Dimensions follow World Netball rule 1, ITF rules of tennis rule 1,
 // FIBA rule 2, and FIVB section 1. The measured frame takes precedence
 // where school, youth and half-court dimensions differ.
+import {ashleySurface} from './streetscape-ashley.js'
 import {pitchPaint} from './streetscape-pitch-lines.js'
 import {greenAprons} from './streetscape-green-aprons.js'
 import {courts,greenAttachment,TENNIS,NETBALL,BASKET,VOLLEY,SINGLE,PAINT_ONLY,playingSize} from './streetscape-courts.js'
@@ -132,6 +133,7 @@ function layApron(g,q,pieces){
 
 export function sportPaving(g,b,pad){
   pitchPaint(g,b,pad)
+  ashleySurface(g,b,pad)
   const list=[...courts(b.region,b.cx,b.cz,b.size*.5+pad,true)]
   if(!list.length)return
   // Adjacent run-offs may meet. Paint every margin before any white

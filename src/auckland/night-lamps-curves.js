@@ -9,7 +9,7 @@ export function curvedFace(s,renderer,weather){
 }
 
 export function curvedMaterials(mat){
-  for(const key of ['paint','metal','iron','kerb','aggregate','plaster','lookoutRail']){
+  for(const key of ['paint','metal','binSheet','iron','kerb','aggregate','plaster','lookoutRail']){
     const m=mat[key]
     if(!m?.isMaterial||m.transparent)continue
     const compile=m.onBeforeCompile,cache=m.customProgramCacheKey()

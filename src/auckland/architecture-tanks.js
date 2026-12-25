@@ -17,11 +17,14 @@ export function tankStructure(b,m){
 
 // A paired service plan can survey each lid separately. Keep its
 // shared plan out of the single-vessel plant and fitting registers.
-export function tankBody(b,fit,m){
+export function tankBody(b,fit,m,stays=0){
   const {x,z,r,base,lip,peak,power,family,tint}=fit
   const f=frame(b,[x,z,0],0)
   const concrete=family===1||family===3,small=r<3.6
-  const n=f.far?(small?12:r<12?18:32):f.coarse?(small?20:36):small?24:r<12?40:64
+  // Align the near vertices with the vertical stiffeners. A chord
+  // through the middle of a bay would otherwise leave the rib floating.
+  const lined=stays>0&&!f.far
+  const n=lined&&!f.coarse?(stays<24?stays*2:stays):f.far?(small?12:r<12?18:32):f.coarse?(small?20:36):small?24:r<12?40:64
   const wall=fit.wall??(concrete?(family===3?0xd4d1c4:0xb8b9ad):shade(tint,small?.93:.966))
   const eight=m?.id===3857361
   const mode=concrete?22:family===2?18:25
@@ -41,15 +44,16 @@ export function tankBody(b,fit,m){
     const left=(y,d)=>[x+Math.cos(a)*d,y,z-Math.sin(a)*d]
     const right=(y,d)=>[x+Math.cos(g)*d,y,z-Math.sin(g)*d]
     const A=normal(a),B=normal(g)
-    function strip(y,t,c,u=r,v=u,lo=1,hi=1){
+    function strip(y,t,c,u=r,v=u,lo=1,hi=1,barrel=false){
       if(f.far)f.face(c,point(a,y,u),point(g,y,u),point(g,t,v),point(a,t,v),mode)
       else{
-        const a=j*repeats/n,bx=(j+1)*repeats/n,v0=(y-base)/grain,v1=(t-base)/grain
-        b.face(concrete?'plaster':family===2?'paint':'metal',c,left(y,u),right(y,u),right(t,v),left(t,v),
+        const count=barrel?stays:repeats
+        const a=j*count/n,bx=(j+1)*count/n,v0=(y-base)/grain,v1=(t-base)/grain
+        b.face(barrel?'binSheet':concrete?'plaster':family===2?'paint':'metal',c,left(y,u),right(y,u),right(t,v),left(t,v),
           [a,v0,bx,v0,bx,v1,a,v1],[lo,lo,hi,hi],u===v?[A,B,B,A]:null)
       }
     }
-    strip(foot,lip,wall,r,r,.72,.99)
+    strip(foot,lip,wall,r,r,.72,.99,lined)
     if(!f.far&&!small){
       strip(foot,base+.31,shade(wall,.81),r+.031,r+.028,.66,.92)
       strip(base+.31,base+.365,crest,r+.036,r+.031)
@@ -76,7 +80,7 @@ export function tankBody(b,fit,m){
     const rim=small?.034:concrete?.104:.073
     strip(lip-rim*1.4,lip+.018,crest,r+rim*.64,r+rim*.96)
     strip(lip+.018,lip+.017,wall,r+rim*.96,r)
-    if(f.coarse)continue
+    if(f.coarse||lined)continue
     const steps=family===3?1:small?3:Math.max(1,Math.round((lip-base)/(concrete?3.12:2.29)))
     for(let k=1;k<steps;k++){
       const y=base+(lip-base)*k/steps

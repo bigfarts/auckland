@@ -215,10 +215,13 @@ base from (141, 148, 120) to (190, 193, 190).
 
 Against the omitted 7.5 cm strips the 23 selected surface colours
 averaged 11.90 levels of absolute error per channel before correction
-and 0.93 afterwards. All 23 improved. The additional 54 fits from 15 cm
-coverage on 39 sheets went from 12.49 to 0.75, with all improving.
-The combined table holds 77 roofs on 58 sheets, including three
-replacement pitches. This is a consistency check
+and 0.93 afterwards. All 23 improved. The additional 56 fits from 15 cm
+coverage on 40 sheets went from 12.31 to 0.77, with all improving.
+The combined table holds 79 roofs on 58 sheets, including twelve
+replacement pitches. Replaying the full sample after the garage survey
+confirmed the seven affected measurements and added two, 3946936 and
+4216061. The new planes match all 12 and 16 elevation controls
+respectively. This is a consistency check
 within the same photography, after a development pass over the same
 roofs. It cannot establish current paint, reflectance, or generalisation
 to buildings outside this sample.
@@ -239,4 +242,72 @@ node scripts/auckland/roof-interior.mjs --sheds "$OUT/strips.jsonl" \
 cmp "$OUT/sheds.js" src/auckland/architecture-shed-colour-data.js
 node test/architecture-colour.mjs --sheds --report="$OUT/sheds.json"
 node test/roof-interior.mjs --sheds --all
+```
+
+## Small roofs beyond the fine coverage
+
+The [regional selection](roof-regional-plans.json) uses the same Auckland
+Council imagery, NZ Building Outlines and 2024 LiDAR (CC BY 4.0) and
+OpenStreetMap usage tags (ODbL) as the two strip samples above. It omits
+all 1,247 fine controls, even those without a prior fit. Keep the normal
+archive colours on unsupported plans. The published table adds 33.0 kB
+of JavaScript and decodes only a requested sheet. No imagery or survey
+grids are requested in the viewer.
+
+The initial regional survey screened 67,402 previously unmeasured rectangular
+outbuildings on 1,227 sheets at this checkpoint, excluding those under
+a separate pitch review. One lacked co-registered heights. Of 831 first
+proposals, 682 passed the five-group check below. Ten of those lacked
+an exact AKV2 match. The resulting 672 on 337 sheets include 20
+replacement pitches. They share the same plan, pitch, previous colour
+and packed geometry checks as the native sample.
+
+A second pass revisited the 6,333 deferred plans after 5,324 garage
+roofs received a new measured profile. The same exclusions left 5,738
+plans to check. Another 38 met all the conditions, including 32 with a
+revised pitch. These are on 36 sheets. The combined table contains 710
+swatches across 340 sheets. Replaying the merged selection retained all
+672 original colours, plan signatures and source observations.
+
+* Require a 14–110 m² outline with at least eight matched 1 m cells
+  in its 65 cm inset. At least 80% of the interior cells must agree
+  with the roof elevation within 42 cm. The median error on the matched
+  cells may be at most 16 cm. Reject low ground in the interior.
+* Keep only 60 cm pixel centres above those matching cells. Divide them
+  into interleaved groups by `(row + 3 * column) % 5`. Require at least
+  17 pixels, including three in group zero. Fit groups one through four
+  together. Require little brightness spread and no strong green.
+  Keep the original palette transformation. Reject changes under ten
+  displayed levels per channel on average and changes over 55 raw levels
+  on any channel.
+* Repeat the comparison on the 1.05 m inset, each of the four halves
+  and each of the five interleaved groups. Each median must be within
+  ten levels per channel of the proposed colour and closer to it after
+  the palette transformation. Group zero can reject a result. Its
+  consistency score is therefore an acceptance check.
+
+For a separate scale check, apply the 60 cm rules to the fine-control
+inventory. Compare only the matching cells within the same 65 cm inset
+at the finest available resolution. On 16 qualifying controls after
+the garage survey, average absolute channel error fell from 27.27 to
+3.81. All 16 were closer.
+The controls do not occur in the regional table. This small development
+sample shares the original photography and does not measure rendering
+under real lighting or establish accuracy elsewhere.
+
+Use the same directories as above. The default replay checks the signed
+selection. Add `--scan` to the inventory step to review all currently
+eligible sites after a survey change. Changes to the active geometry,
+coverage or registration can change the results of a new scan.
+
+```sh
+node scripts/auckland/roof-tone-rows.mjs "$OUTLINES" --regional > "$OUT/regional.jsonl.gz"
+python3 -B scripts/auckland/roof-regional.py "$OUT/regional.jsonl.gz" "$TERRAIN" "$OUT/regional.jsonl"
+node scripts/auckland/roof-interior.mjs --regional "$OUT/regional.jsonl" \
+  "$OUT/regional.js" "$OUT/regional.json"
+cmp "$OUT/regional.js" src/auckland/architecture-regional-colour-data.js
+node test/architecture-colour.mjs --regional --report="$OUT/regional.json"
+node test/roof-interior.mjs --regional --all
+python3 -B test/roof-regional.py
+python3 -B test/roof-regional.py --plans "$OUT/small.jsonl" --terrain "$TERRAIN" --rgb "$RGB"
 ```

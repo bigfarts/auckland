@@ -2,7 +2,8 @@
 // walls perpendicular to x + z and a moving camera in both directions.
 import assert from 'node:assert/strict'
 import {pow2,pow4,distributionGGX,visibilityGGXSmithCorrelated} from '../src/wgsl/surfaces/light-functions.wgsl.js'
-import {paintAxis,paintFinish,paintEnergy,paintReflection} from '../src/wgsl/surfaces/street-functions.wgsl.js'
+import {paintAxis,paintFinish,paintEnergy,paintReflection,timberReflection,sawnRoughness} from '../src/wgsl/surfaces/street-functions.wgsl.js'
+import {zincWave} from '../src/wgsl/surfaces/street-frag.wgsl.js'
 import {finishSources} from './wgsl-finish.mjs'
 
 export async function paintDirections(page){
@@ -14,12 +15,24 @@ export async function paintDirections(page){
   for(const {fragment} of finishes){
     assert(fragment.includes(paintEnergy)&&fragment.includes(paintReflection))
   }
+  const boards=finishSources('Weathered garden paling')
+  assert.equal(boards.length,2)
+  for(const {fragment} of boards){
+    assert(fragment.includes(sawnRoughness)&&fragment.includes(timberReflection))
+  }
+  const barrels=finishSources('grain bin lamp curvature')
+  assert.equal(barrels.length,2)
+  for(const {fragment} of barrels){
+    assert(fragment.includes(zincWave)&&fragment.includes('profileUV')&&fragment.includes('curveNight'))
+  }
   const source=`
     ${pow2}
     ${pow4}
     ${distributionGGX}
     ${visibilityGGXSmithCorrelated}
     ${paintEnergy}
+    ${sawnRoughness}
+    ${zincWave}
     struct View {viewMatrix: mat3x3f}
     struct Face {site: vec3f, vNormal: vec3f}
     @group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
@@ -43,6 +56,19 @@ export async function paintDirections(page){
         let up = project(scene,Face(start + Y,normal)) - origin;
         let reverse = project(scene,Face(start,-normal));
         result[id.x] = vec4f(origin.x, abs(along.x), up.y, distance(origin, reverse));
+        // All samples use the same microstructure across four finish states.
+        let age = f32(id.x % 32u) / 31f;
+        let grain = f32(id.x / 32u % 30u) / 29f;
+        let weather = f32(id.x / 960u) / 11f;
+        result[id.x + 12544u] = vec4f(
+            sawnRoughness(false, false, age, grain, weather, 0f, 0f),
+            sawnRoughness(true, false, age, grain, weather, 0f, 0f),
+            sawnRoughness(true, true, age, grain, weather, 0f, 0f),
+            sawnRoughness(false, false, age, grain, weather, 1f, 0f));
+        // Integrate a full period at 90 pixel widths up to 0.89 cycle.
+        let y = f32(id.x % 128u) / 128f;
+        let width = f32(id.x / 128u) * 0.01f;
+        result[id.x + 24064u] = vec4f(zincWave(y, width), 1f);
         if (id.x >= 1024u) { return; }
         // Independently integrate sunlight over the hemisphere. Sample GGX
         // half-vectors and divide each incoming ray by its probability density.
@@ -69,7 +95,7 @@ export async function paintDirections(page){
     }
   `
   const stats=await page.evaluate(async source=>{
-    const n=1440*8,size=(n+1024)*16
+    const n=1440*8,size=(n*3+1024)*16
     const shader=device.createShaderModule({code:source})
     const pipeline=await device.createComputePipelineAsync({layout:'auto',compute:{module:shader,entryPoint:'measure'}})
     const output=device.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC})
@@ -91,17 +117,36 @@ export async function paintDirections(page){
       max=Math.max(max,v[i+1])
     }
     let error=0
-    for(let i=4*n;i<v.length;i+=4){
+    for(let i=4*n;i<4*(n+1024);i+=4){
       if(!(v[i]>0&&v[i]<.31)||v[i+2]!==0||v[i+3]!==0)error=Infinity
       error=Math.max(error,Math.abs(v[i]-v[i+1]))
+    }
+    for(let i=4*(n+1024);i<4*(n*2+1024);i+=4){
+      const bare=v[i],painted=v[i+1],enamel=v[i+2],damp=v[i+3]
+      if(!(bare<=.781&&bare>painted&&painted>=enamel&&enamel>=.429&&bare>damp&&damp>=.429))invalid++
+    }
+    let waveError=0,previous=2
+    for(let band=0;band<90;band++){
+      const start=4*(n*2+1024+band*128)
+      const keep=1-v[start+2]
+      if(!(keep>=0&&keep<=previous&&keep<=1))invalid++
+      if(band>=68&&keep!==0)invalid++
+      previous=keep
+      for(let phase=0;phase<128;phase++){
+        const angle=2*Math.PI*phase/128,offset=start+4*phase
+        // A nominal 12.4 mm peak-to-trough wave on a 76.2 mm pitch.
+        waveError=Math.max(waveError,Math.abs(v[offset]-Math.PI*.0124/.0762*Math.sin(angle)*keep),
+          Math.abs(v[offset+1]-Math.cos(angle)*keep))
+      }
     }
     copy.unmap()
     output.destroy()
     copy.destroy()
-    return {n,invalid,min,max,error}
+    return {n,invalid,min,max,error,timber:n*4,waveError}
   },source)
-  assert.equal(stats.invalid,0,'Changing the camera or face direction changed the weathering')
+  assert.equal(stats.invalid,0,'Invalid projected weathering or timber roughness')
   assert(stats.min>.962&&stats.max<1.419,'Lost the grain along a wall '+JSON.stringify(stats))
   assert(stats.error<.0052,'Paint hemispherical reflectance '+stats.error)
+  assert(stats.waveError<.0001,'Incorrect projected corrugation '+stats.waveError)
   console.log('Paint projection',stats)
 }

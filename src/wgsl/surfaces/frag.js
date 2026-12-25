@@ -259,6 +259,16 @@ export const detail=[
   ...irradiance, ...lambertLight, ...shadows, StreetFrag.detail
 ]
 
+function binSurface(light){
+  return [
+    ...physicalTypes, Uniforms.metalFrag, Fragments.profile, Bindings.physicalFrag, Variables.surfaceFrag,
+    ...viewAndOutput, ...irradiance, ...light, ...shadows, ...grainNoise, StreetFrag.zincWave,
+    StreetFrag.binSheet
+  ]
+}
+export const binSheet=binSurface(physicalLight)
+export const binSheetUltra=binSurface(physicalLightUltra)
+
 export const metal=[
   ...physicalTypes, Uniforms.metalFrag, Fragments.metal, Bindings.physicalFrag, Variables.surfaceFrag,
   ...viewAndOutput, ...irradiance, ...physicalLight, ...shadows, StreetFrag.metal
@@ -732,10 +742,10 @@ export const conductor=[
 ]
 
 export const paling=[
-  ...lambertTypes, Uniforms.lambertFrag, Fragments.paling, Bindings.palingFrag, Variables.surfaceFrag,
+  ...lambertTypes, Uniforms.lambertFrag, Fragments.profile, Bindings.palingFrag, Variables.surfaceFrag,
   ...viewAndOutput, LightFunctions.transformNormalByInverseViewMatrix, ...irradiance, ...lambertLight,
   ...shadows, StreetFunctions.sawnHash, StreetFunctions.sawnNoise, StreetFunctions.timberFinish,
-  StreetFrag.paling
+  LightFunctions.roughnessToMip, ...satinLight, StreetFrag.paling
 ]
 
 export const tactile=[
@@ -2141,10 +2151,10 @@ export const conductorUltra=[
 ]
 
 export const palingUltra=[
-  ...lambertTypes, Uniforms.lambertFrag, Fragments.paling, Bindings.palingFrag, Variables.surfaceFrag,
+  ...lambertTypes, Uniforms.lambertFrag, Fragments.profile, Bindings.palingFrag, Variables.surfaceFrag,
   ...viewAndOutput, LightFunctions.transformNormalByInverseViewMatrix, ...irradiance,
   ...lambertLightUltra, ...shadows, StreetFunctions.sawnHash, StreetFunctions.sawnNoise,
-  StreetFunctions.timberFinish, StreetFrag.paling
+  StreetFunctions.timberFinish, LightFunctions.roughnessToMipRoad, ...satinLight, StreetFrag.paling
 ]
 
 export const tactileUltra=[

@@ -9,6 +9,7 @@ import {passagePages} from './architecture-passage-data.js'
 import {rebuiltPages} from './architecture-rebuilt-data.js'
 import {surveyAdditions} from './architecture-survey-additions.js'
 import {pitchStamp} from './architecture-hips.js'
+import {bindStep} from './architecture-stepped-plan.js'
 import {passageStamp,bindPassageStep,vicinityStamp} from './architecture-passage-stamp.js'
 import {applyFlatSheds} from './architecture-eaves.js'
 import {structureStamp,laneStamp} from './architecture-plan-stamp.js'
@@ -207,17 +208,22 @@ function replaceSites(rows,data,objects){
   for(const r of result)rows.push(r)
 }
 
-function copyPlan(r){
+function copyPlan(r,far=false){
   const q=r.slice(0,9)
   q[1]=q[1].slice()
   const profile=r[10]
-  if(profile?.length===6||profile?.length===11)q.push('',[],[],profile.slice())
+  // Signed ridge rows hold one angle and up to four five-value crests.
+  if(profile&&[6,11,16,21].includes(profile.length))q.push('',[],[],profile.slice())
   if(profile?.length===5)bindPassageStep(q,profile)
+  // The packed plan already names each exterior edge's supporting roof.
+  // Verify the full walking or skyline copy before attaching a lower wing.
+  const wing=r[11]
+  if(wing?.edge&&wing.sections&&(!far||pitchStamp(q)===wing.stamp))bindStep(null,q,wing,far)
   return q
 }
 
 function distant(r){
-  const q=copyPlan(r)
+  const q=copyPlan(r,true)
   const [tone,...paint]=r[9]
   q[5]=tone
   if(paint.length)q[9]=paint

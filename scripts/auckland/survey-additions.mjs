@@ -38,14 +38,22 @@ function distance(r,x,z){
 
 function record(s,r,local){
   const id=r[0],m={...pathBounds(r[1],.1,s.x,s.z),id,s,r}
-  assert(dwelling(r)&&[6,11].includes(r[12]?.length)&&!r[10]?.length&&!r[11]?.length)
+  assert(dwelling(r)&&[6,11,16,21].includes(r[12]?.length)&&!r[10]?.length&&!r[11]?.length)
   let palette
   withSeed(hash(m.x,m.z,id),()=>{
     const tone=roofColour(r[5])
     const p=finishes(m,local?housePeriod(null,m):'modern',tone,true)
     palette=[tone,p.body,p.salt,p.brick?15:12]
   })
-  return [...r.slice(0,9),palette,r[12]]
+  const plan=[...r.slice(0,9),palette,r[12]]
+  if(r[15]?.sections){
+    const {sections,edge}=r[15]
+    assert.equal(edge.length,r[1].length/2)
+    assert(edge.every(n=>Number.isInteger(n)&&sections.roofs[n]))
+    assert(sections.joints.length&&sections.levels===2)
+    plan.push({id,stamp:pitchStamp(r),edge,sections})
+  }
+  return plan
 }
 
 for(const key of new Set(sources.map(q=>q.sheet))){

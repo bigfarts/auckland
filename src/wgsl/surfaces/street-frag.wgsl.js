@@ -1,5 +1,5 @@
 import * as Shading from './shading.wgsl.js'
-import {firedCourse,paintFinish,paintReflection,paintAxis} from './street-functions.wgsl.js'
+import {firedCourse,paintFinish,paintReflection,timberReflection,paintAxis} from './street-functions.wgsl.js'
 
 export const paint=`
 @fragment
@@ -48,12 +48,53 @@ ${Shading.distanceFade}
 }
 `
 
-export const metal=`
+// Coordinates run around the barrel in bays and upwards in metres.
+// Average away the horizontal wave before its frequency can alias.
+// Retain the unresolved range as a rougher specular lobe.
+export const zincWave=`
+fn zincWave(cycles: f32, footprint: f32) -> vec3f {
+    let phase = cycles * 6.28318531f;
+    let width = 3.14159265f * max(0.0001f, footprint);
+    let keep = (1f - smoothstep(0.29f, 0.68f, footprint)) * sin(width) / width;
+    // Nominal 76.2 mm pitch and 12.4 mm total depth.
+    return vec3f(0.51124f * sin(phase) * keep, cos(phase) * keep, 1f - keep);
+}
+`
+
+const zincFinish=`
+    var reflectedLight: ReflectedLight;
+    let totalEmissiveRadiance = scene.emissive;
+    let uv = fragmentIn.profileUV;
+    let course = uv.y / 0.9144f;
+    let slit = fwidth(uv);
+    let profile = zincWave(course * 12f, slit.y / 0.0762f);
+    let axis = scene.viewMatrix[1].xyz;
+    let nonPerturbedNormal = normalize(fragmentIn.vNormal);
+    let tangent = axis - nonPerturbedNormal * dot(nonPerturbedNormal, axis);
+    var normal = normalize(nonPerturbedNormal + tangent * profile.x);
+    let lap = abs(fract(course + 0.5f) - 0.5f) * 0.9144f;
+    let rim = 1f - smoothstep(0.002f, 0.007f + slit.y * 0.55f, lap);
+    let edge = min(1f, 0.007f / max(0.00001f, slit.y)) * rim;
+    let plate = hash12(vec2f(floor(uv.x * 0.5f), floor(course)));
+    let cloud = grain(uv * vec2f(2.72f, 1.128f));
+    let drip = grain(uv * vec2f(27.5f, 0.48f)) - 0.5f;
+    let run = drip * (1f - smoothstep(0.012f, 0.057f, slit.x));
+    let residue = (1f - smoothstep(0.28f, 1.47f, uv.y + 0.33f * run)) * (0.7f + 0.55f * cloud);
+    let scale = 0.93f + 0.065f * plate + 0.075f * cloud + 0.087f * run
+        + 0.047f * profile.y - 0.25f * edge;
+    let tint = vec3f(scale) * (vec3f(1f) - vec3f(0.164f, 0.18f, 0.191f) * residue);
+    let diffuseColor = vec4f(scene.diffuse * fragmentIn.vColor.xyz * tint, scene.opacity);
+    let roughnessFactor = scene.roughness + 0.097f * (cloud - 0.5f)
+        + 0.113f * profile.z + 0.061f * residue - 0.061f * run;
+    let metalnessFactor = scene.metalness * (1f - 0.39f * residue);
+`
+
+const metalSurface=finish=>`
 @fragment
 fn main(stageData: FragmentInput) -> @location(0) vec4f {
     var fragmentColor: vec4f;
 ${Shading.clearcoat}
-${Shading.surfaceColourGlass}
+${finish}
 ${Shading.surfaceProperties}
 ${Shading.safeNormal}
 ${Shading.eyeDirection}
@@ -70,6 +111,9 @@ ${Shading.lightCurvature}
     return fragmentColor;
 }
 `
+
+export const metal=metalSurface(Shading.surfaceColourGlass)
+export const binSheet=metalSurface(zincFinish)
 
 export const iron=`
 @fragment
@@ -1070,7 +1114,7 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     let totalEmissiveRadiance = scene.emissive;
     diffuseColor *= fragmentIn.vColor;
     let nonPerturbedNormal = normalize(fragmentIn.vNormal);
-    let timber = timberFinish(fragmentIn.pineUV, nonPerturbedNormal);
+    let timber = timberFinish(fragmentIn.profileUV, nonPerturbedNormal);
     diffuseColor = vec4f(diffuseColor.rgb * timber.colour, diffuseColor.a);
     let specularStrength = 1.0f;
     var normal = timber.normal;
@@ -1079,9 +1123,11 @@ ${Shading.safeNormal}
 ${Shading.directionalSun}
     RE_Direct_Lambert(directLight, geometryNormal, material, &reflectedLight);
 ${Shading.diffuseSky}
+${timberReflection}
 ${Shading.localIrradiance}
 ${Shading.distanceFade}
-    let outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
+    let outgoingLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * (1f - coating)
+        + reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance;
     fragmentColor = vec4f(outgoingLight, 1f);
     fragmentColor = linearToOutputTexel(fragmentColor);
     return fragmentColor;

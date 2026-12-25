@@ -43,6 +43,19 @@ with active paths. The worker independently checks terrain and access
 on each rebuild. The walk tests check all 57 field supports including
 the prior goal and pole registrations.
 
+## Two false tree crowns
+
+At Ashley Park the two 19.8 m tree peaks coincide with the five-lamp
+banks. Inside 4.5 m of the shafts and above 7 m, 33 and 41 returns
+remain after excluding class 18 high noise. They are all class 1,
+within 65 cm of the surveyed lamp height and within 50 cm of the
+long axis of each bank. Neither site has vegetation returns in that
+height band. In the same two orthophoto windows there are five
+bright housings, the opposing mast shadows and open space below.
+Keep the lower returns separate. Exclude just the original 19.8 m
+trees in the walking data and the corresponding 19.75 m roots in
+the older regional packet.
+
 ## Replay
 
 Follow [the field input instructions](field-frames.md#replay) with
@@ -51,6 +64,7 @@ supply an explicit byte limit via `--download`.
 
 ```sh
 node test/field-frames.mjs
+node test/vegetation-lifts.mjs
 python3 scripts/auckland/field-banks.py "$LAS" "$NATIVE"
 ```
 

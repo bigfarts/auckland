@@ -23,7 +23,7 @@ reported dates from evidence that a roof appeared between surveys.
 
 ## Checks on individual buildings
 
-The centres of 513,696 eligible residential plans have valid terrain and
+The centres of 513,703 eligible residential plans have valid terrain and
 surface readings on 2,553 pages. The count uses the middle cell of
 each plan’s bounding box after the sheet and size checks. The decision
 uses the actual outline. A site needs a complete footprint with at least

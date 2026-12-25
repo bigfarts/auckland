@@ -239,6 +239,95 @@ crossings pass 14,884 sampled walk positions with maximum rise under
 0.190 m. Thirty-four use a separate wing for the shutter. The walking
 test checks both the garage and the pedestrian route.
 
+## Castlebane and Repehina bend
+
+Seven complete roof plans are visible between Repehina Road, Castlebane
+Drive and Hikuawa Road. Use the same BB32_0630 photo and laser evidence
+as above. Each plan has its own address and at least 2.1 m separation
+from the adjoining plans in this group. All 1,111 cells on these plans
+rise 1.75 m or more above the terrain. The two neighbouring roofs with
+large gaps in the surface grid are outside this selection.
+
+The first four plans have a local aerial displacement of (+0.26, −0.01)
+and the other three (+0.23, +0.02) metres east and south per metre above
+ground. The same omission test as above gives a largest change of 0.03 m/m
+and a minimum held-out contrast gain of 88%. The seven 60 cm registration
+windows peaked at zero offset with correlations of 0.988 to 0.992.
+Use the directory and plan guards on all seven.
+
+### Compound hip roofs
+
+The angled Hikuawa corner roof has four distinct ridge segments. A single
+hip missed the 35 withheld interior height samples by 0.394 m on average.
+With a compound hip the difference is 0.038 m. At 1,490 class 6 first
+returns inside the same walls the mean absolute error after quantisation
+is 0.050 m. The grid and ungridded returns come from the same survey.
+
+For a compound roof, `ridgeSegments` gives a direction (+1 for the first
+axis or −1 for its perpendicular), approximate peak height above the
+building datum, start, end and transverse offset in metres. Trace the
+crest positions in the roof's own quarter-degree frame. Use a common
+pitch and robust least squares on the upper envelope of the clipped
+ridges. Keep hidden ends near the traced positions. Each crest must be
+supported by at least nine fit cells and two held-out cells after packing
+the signed lengths and heights. Walking and skyline meshes share the
+ordinary angled planes. The separate five-value step record is unchanged.
+
+### Low garage wings
+
+Two of these high roof groups end over a lower garage. The signed
+low and high rectangles in `lowerWing` partition the occupied wall
+footprint. They include the step in the shared wall. The four numbers
+of each rectangle are the two opposite corners in the tracing frame.
+Verify their union against the rounded plan to within 9 cm. Fit each
+hip independently to the 1 m cells 57 cm or more inside its own group.
+The upper tier receives the same roof colour projection as before,
+registered against the new ring and pitch. Keep the actual upper and
+lower roof in all walking and skyline views. The nominal 29 cm drip is
+an estimate. The evidence does not resolve garage wall details.
+
+These additions cover 42.5 m² and 41.4 m² beside the original upper plans.
+All 317 1 m cells on the two footprints remain above the terrain.
+At the first garage 25 cells support the low hip and the remaining four
+give a mean absolute difference of 0.040 m. At the second 21 support it
+and the remaining five give 0.034 m. The first corner is addressed on
+Castlebane Drive but its paths and vehicle court meet Repehina Road.
+Preserve the civic street and require both mapped road signatures
+before moving either entrance.
+
+Across the seven homes, 172 withheld 1 m cells and 7,194 ungridded
+interior first returns give mean absolute differences of 0.107 m and
+0.126 m. The largest single-house mean difference on returns is 0.182 m.
+There are occasional much larger differences near low roofs and openings.
+Low canopies, inset doorways, balconies, wall finishes and fences still
+require separate evidence. The surface fit alone cannot identify them.
+
+### Kerb flares at the bend
+
+Six private pads can be followed to their road in the 75 mm photo.
+At the two low returns the visible concrete widths near the footway
+are about 3.1 m and 3.3 m, increasing to 6.3 m and 6.2 m by the kerb.
+The other four crossings begin about 3.2–3.7 m wide. Two mouths on
+Hikuawa join side by side. Estimate the seam through that pale area.
+All six records keep the original road signature. The two coordinates
+in `mouth` are the along-wall station at the end of the crossing and
+the half-width perpendicular to its direction at the kerb.
+
+At the diagonal Hikuawa drive the pale concrete ends along a straight
+lawn edge. Clip the broad pad to the narrow throat measured 7.2 m
+outward. The full width against the building is approximate because
+the roof and a parked car hide part of the edge. The garage opening
+and right-hand entry remain estimates based on that pad. Leave the
+seventh approach out of the registration because the evidence suggests
+a separate low return beside the upper floor.
+
+The fifty approaches together have 100 shutter checks at two detail
+levels. The replay checks the actual kerb cuts, both shoulders and
+the paving masks for these six flares, and both visible corners of
+the tapered private pad. The 18,472 walk samples include the middle
+and two outer tracks of the six public crossings. No step exceeds
+0.190 m.
+
 ## 65 Heybridge Street, Manurewa
 
 The building beside garage 4235585 is present in the photography but

@@ -50,8 +50,13 @@ for(const [[key,id,stamp,base,wall,peak,kind,levels,view],score] of data){
   table.set(id,row)
   assert.equal(clearSpans(m),row,'changed plan '+id)
   table.delete(id)
-  if(strips)assert(score[0]>=13&&score[1]>=view[5]*70&&score[3]>=14&&score[4]<-88)
-  else assert(score[0]>=3&&score[1]>=view[5]*47&&score[4]<=-117)
+  if(strips){
+    assert(score[3]>=14)
+    if(score.length===7){
+      assert(score[0]>=Math.max(8,2*view[5])&&score[1]>=view[5]*72&&score[4]<-145)
+      assert(score[4]-score[2]<=55&&score[5]>=Math.max(6,1.5*view[5])&&score[6]<=76)
+    }else assert(score.length===5&&score[0]>=13&&score[1]>=view[5]*70&&score[4]<-88)
+  }else assert(score[0]>=3&&score[1]>=view[5]*47&&score[4]<=-117)
   if(!masks.has(id)){
     const b=new Floor(world,m.x-.01,m.z-.01,.02,1,1)
     homes(b)

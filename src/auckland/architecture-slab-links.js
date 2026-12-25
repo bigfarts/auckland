@@ -71,20 +71,32 @@ function point(e,s,d){
 function opening(e,t,w){
   return {t,w,x:e.cx+t*e.nz,z:e.cz-t*e.nx,nx:e.nx,nz:e.nz}
 }
-function slab(world,id,e,s,d,end,half,joined){
+function slab(world,id,e,s,d,end,half,joined,mouth){
   const [ax,az]=point(e,s,d)
-  const [bx,bz]=point(e,s,end)
+  const [heel,r]=mouth??[s,half]
+  const [bx,bz]=point(e,heel,end)
+  const length=mouth?Math.hypot(bx-ax,bz-az):end-d
+  if(!length||r<half)return
+  const nx=mouth?(bx-ax)/length:e.nx,nz=mouth?(bz-az)/length:e.nz
   if(!joined){
-    for(const t of [-half,0,half]){
-      const gap=sealDistance(world,bx+e.nz*t,bz-e.nx*t,3)
+    for(const t of [-r,0,r]){
+      const gap=sealDistance(world,bx+nz*t,bz-nx*t,3)
       if(gap>-.06||gap< -1.55)return
     }
   }
-  if(trunkInPath(ax,az,bx,bz,half,world))return
-  for(let k=0;k<=end-d;k++){
-    if(world.blocked(ax+e.nx*k,az+e.nz*k,half,m=>m.id!==id))return
+  if(trunkInPath(ax,az,bx,bz,r,world))return
+  for(let k=0;k<=length;k++){
+    if(world.blocked(ax+nx*k,az+nz*k,r,m=>m.id!==id))return
   }
-  return {ax,az,bx,bz,half,drive:true,driveTone:1,fullPaving:true,joined,observed:true,slot:joined}
+  const path={ax,az,bx,bz,half,drive:true,driveTone:1,fullPaving:true,joined,observed:true,slot:joined}
+  if(mouth){
+    // Measure the flare perpendicular to the crossing. A diagonal
+    // mouth can have a different station from the footpath throat.
+    path.kerbHalf=r
+    path.kerbRun=length+sealDistance(world,bx,bz,3)
+    if(path.kerbRun<=0)return
+  }
+  return path
 }
 
 // A lane in the map, an explicit entrance or a failed grade check must
@@ -121,8 +133,15 @@ export function slabEntry(world,m,lines,f){
   if(wing.front!==e||!wing.garage||wing.garage.w!==w||Math.abs(wing.garage.t-t)>.005)return
   const [s,end,half]=p.pad
   const pad=slab(world,m.id,e,s,0,end,half,true)
-  const crossing=slab(world,m.id,e,...p.crossing,false)
+  const crossing=slab(world,m.id,e,...p.crossing,false,p.mouth)
   if(!pad||!crossing||world.roadAt(pad.ax,pad.az,end,r=>r.k===21,true))return
+  if(p.taper){
+    // Clip the private pad to the lawn boundary on a diagonal drive.
+    // Its narrow end must overlap both corners of the vehicle throat.
+    const [l,r]=p.taper,[u,d,,h]=p.crossing
+    if(l<s-half||r>s+half||l>u-h||r<u+h||d>=end)return
+    pad.slab=[point(e,l,end),point(e,r,end),point(e,s+half,-.12),point(e,s-half,-.12)]
+  }
   // A wider L-shaped apron can extend under the entry path. Only the
   // surveyed crossing connects to the kerb, so this leaves the grass
   // strip either side of the public leg unbroken.
@@ -131,12 +150,26 @@ export function slabEntry(world,m,lines,f){
   if(p.platform)fit.door.observed={platform:p.platform}
   const link=p.link&&point(e,...p.link)
   if(link&&trunkInPath(fit.door.x,fit.door.z,...link,.57,world))return
+  // A named corner lot may open onto the other street. Keep the civic
+  // address, but align the kerb, footway and boundary to the confirmed
+  // crossing. Both signed roads must still exist and face the approach.
+  const prior=p.side?f.near:null
+  if(prior){
+    const [id,stamp]=p.side
+    const near=world.roadAt(e.cx,e.cz,23,r=>r.id===id&&laneStamp(r.r)===stamp,true)
+    if(!near||(near.x-e.cx)*e.nx+(near.z-e.cz)*e.nz<near.road.half+1.5||
+      Math.abs(near.road.tx*e.nx+near.road.tz*e.nz)>.295)return
+    const {road,x,z,side}=near
+    const d=Math.sign(side)*road.half
+    f.kerb={x:x+d*road.tz,z:z-d*road.tx}
+    f.near=near
+  }
   if(wing!==fit){
-    if(p.prior)wing.driveway=p.road
+    if(p.prior)wing.driveway=f.near.road.id
     f.wing=wing
   }
   const post=p.post&&point(e,...p.post)
-  Object.assign(f,fit,{slab:{pad,crossing,link,post,extension}})
+  Object.assign(f,fit,{slab:{pad,crossing,link,post,extension,prior}})
 }
 
 // Only the public leg can cut a kerb. Keep the broader pad in all the

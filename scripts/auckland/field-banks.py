@@ -75,6 +75,7 @@ def main():
     native = frames.photo.Native(args.native, download=args.download)
     key = None
     count = 0
+    covered = []
     for r, (tile, way, *control) in zip(model, records, strict=True):
         x, z, X, Z, h, d, yaw, n, kind, grade = r
         if key != tile:
@@ -88,8 +89,19 @@ def main():
         axis = np.array([np.cos(yaw), -np.sin(yaw)])
         major = np.linalg.svd(p[:, :2] - p[:, :2].mean(axis=0), full_matrices=False)[2][0]
         assert abs(axis @ major) > 0.997
-        span = (min(n, 4) - 1) * d + (0.721 if n != 1 else 1.07)
+        span = ((4 if n == 6 else n) - 1) * d + (0.721 if n != 1 else 1.07)
         assert 0.71 < np.ptp(p[:, :2] @ axis) / span < 1.48
+        if tile == "BA31_1149" and n == 5:
+            # Reject the old 19.8 m tree only if its entire upper
+            # envelope contains the measured bank and no foliage.
+            around = data[np.hypot(data[:, 0] - x, data[:, 1] - z) < 4.5]
+            upper = around[(around[:, 2] > grade + 7) & (around[:, 4] != 18)]
+            assert len(upper) >= 30 and np.all(upper[:, 4] == 1)
+            assert abs(upper[:, 2] - h).max() < .65
+            xy = upper[:, :2] - [X, Z]
+            assert abs(xy @ axis).max() < 2.4
+            assert abs(xy @ [-axis[1], axis[0]]).max() < .5
+            covered.append(len(upper))
         shadow, coverage, contrast = qualities(native, r, control)
         print(
             tile,
@@ -100,6 +112,7 @@ def main():
             np.round([shadow, coverage, contrast], 2),
         )
         assert shadow > 16 and coverage > 0.54 and contrast > 24
+    assert sorted(covered) == [33, 41]
     print(len(model), "masts", count, "laser hits")
 
 

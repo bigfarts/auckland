@@ -1,4 +1,5 @@
 import {byron,byronOffice} from '../auckland/architecture-byron-plan.js'
+import {highBayPitch} from '../auckland/architecture-high-bay-plan.js'
 import {gardenShelters} from '../auckland/architecture-park-shelter-plan.js'
 import {gardens,kowhaiID} from '../auckland/architecture-kowhai-plan.js'
 import {standPlan,standPeak} from '../auckland/architecture-grandstand-plan.js'
@@ -75,8 +76,9 @@ export function footprint(r,s){
   // In a stepped plan the principal outline can be a low podium.
   // Each upper ring carries its own height above the same base.
   let height=office?byron.peak-base:lower
+  const pitch=r[6]===6&&highBayPitch(r,s)
   for(const [rise,ring] of r[10]||[]){
-    if(ring?.length>=6&&rise*.1>height)height=rise*.1
+    if(ring?.length>=6)height=Math.max(height,ring===pitch?.path?pitch.peak-base:rise*.1)
   }
   const moved=placement(r)
   const offset=moved&&{dx:moved.dx,dz:moved.dz}

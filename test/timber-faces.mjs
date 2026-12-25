@@ -60,7 +60,10 @@ assert(faces>500&&rails>200&&bevels>15)
 assert(pickets>200&&pickets===returns&&paintedPosts>40)
 for(const {fragment} of finishSources('Weathered garden paling')){
   assert.equal(fragment.match(/textureSample\(fibreMap/g)?.length,1)
-  assert.match(fragment,/SawnTimber\(colour, normalize\(baseNormal - bump\)\)/)
+  assert.match(fragment,/SawnTimber\(colour, normalize\(baseNormal - bump\), finish\)/)
+  assert.match(fragment,/let baseRoughness = timber.roughness;/)
+  assert.match(fragment,/getIBLRadiance\(eye, normal, rough\) \* coating/)
+  assert.match(fragment,/if \(coated\) \{\s*let extent/)
   assert.match(fragment,/districtBeam\(sunVisibility, geometryNormal, nonPerturbedNormal\)/)
 }
 console.log({faces,rails,bevels,pickets,returns,paintedPosts})
