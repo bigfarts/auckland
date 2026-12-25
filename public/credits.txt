@@ -297,6 +297,16 @@ https://www.holidify.com/places/auckland/ponsonby-sightseeing-1255073.html
 
 QUAY STREET AND DISTRICT WAR MEMORIALS
 
+Ōtāhuhu Nixon Monument, Onehunga Arch of Remembrance and Epsom War Memorial Arch. Auckland 2024 Part 1 LiDAR and Auckland Council 7.5 cm aerials at BB32_1000_0218, BA32_1000_4706 and BA32_1000_4205, with © OpenStreetMap contributors for discovery and plan alignment. The architectural estimates use historical accounts from Manatū Taonga and contemporary ground views by Bjankuloski06 on Wikimedia Commons, CC BY 4.0. No photographs or inscriptions are embedded. Survey notes in scripts/auckland/monuments.md.
+https://nzhistory.govt.nz/memorial/nixon-memorial-otahuhu
+https://nzhistory.govt.nz/memorial/onehunga-war-memorial
+https://nzhistory.govt.nz/memorial/epsom-war-memorial
+https://commons.wikimedia.org/wiki/File:Nixon_Monument_from_NE.jpg
+https://commons.wikimedia.org/wiki/File:Nixon_Monument_from_NNW.jpg
+https://commons.wikimedia.org/wiki/File:Onehunga_Arch_of_Remembrance.jpg
+https://commons.wikimedia.org/wiki/File:Epsom_War_Memorial_Arch.jpg
+https://creativecommons.org/licenses/by/4.0/
+
 Northcote War Memorial, Lake Road and Onewa Road. Auckland Council imagery and Auckland 2024 Part 1 LiDAR BA31_1000_3049, with OpenStreetMap way 1347029538. Arch, apse and pergola proportions follow public photographs and the account by Manatū Taonga. No artwork or inscriptions are reproduced.
 https://nzhistory.govt.nz/memorial/northcote-war-memorial
 https://commons.wikimedia.org/wiki/Category:Northcote_War_Memorial

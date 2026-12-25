@@ -11,6 +11,9 @@ import numpy as np
 
 # Sheet, tile, fitted centre relative to E1756000/N5919600, viewer yaw.
 sites = {
+    'onehunga': ('BA32', '4706', 2492.89, 6829.54, -1.743),
+    'epsom': ('BA32', '4205', 2217.225, 3215.406, 2.125),
+    'nixon': ('BB32', '0218', 8271.55, 10517.64, 2.808),
     'northcote': ('BA31', '3049', -486.985, -5093.051, .7463),
     'waikumete': ('BA31', '4433', -8563, 4890.47, .065),
     'warkworth': ('AZ31', '1736', -6774.81, -50651.29, .235),
@@ -30,7 +33,7 @@ def measure(root, name):
     path = root / f'CL2_{block}_2024_1000_{tile}.laz'
     if not path.exists():
         path = root / f'{block}_{tile}.laz'
-    window = 11 if name in {'waikumete', 'wellsford', 'northcote'} else 5
+    window = 11 if name in {'waikumete', 'wellsford', 'northcote', 'onehunga'} else 5
     chunks = []
     with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as reader:
         for record in reader.chunk_iterator(400000):
@@ -52,6 +55,20 @@ def measure(root, name):
         radius = np.hypot(u, v-v.clip(-.318, .649))
     ground = np.median(y[(np.hypot(u, v) < 4) & (classes == 2)])
     h = y-ground
+    if name in {'onehunga', 'epsom'}:
+        # The centreline of each Jellicoe Park passage is oblique to
+        # the front wall. Use the signed width measured along that wall.
+        wide = name == 'onehunga'
+        a = u+.695*v if wide else u
+        roof = ((abs(v) < (2.1 if wide else 1.34)) & (abs(a) < (4.8 if wide else 2.8))
+                & (h > 2.9) & (h < (5.5 if wide else 3.8)))
+        print(name, 'ground NZVD2016', round(ground, 3), 'central roof returns', int(roof.sum()))
+        print('    median, 95% elevations over ground', np.percentile(h[roof], [50, 95]).round(3))
+        print('    depth band 1–99%', np.percentile(v[roof], [1, 99]).round(3))
+        if wide:
+            wing = (abs(a) > 6.02) & (abs(a) < 8.95) & (abs(v) < 2.07) & (h > 2.7) & (h < 4)
+            print('    wing median', round(np.median(h[wing]), 3), 'returns', int(wing.sum()))
+        return
     if name == 'northcote':
         roof = (classes == 6) & (np.hypot(u, v) < 4.4) & (y > 34.569) & (y < 36.029)
         surface = 35.909 - .5847*np.maximum(abs(u), abs(v)-.641)
@@ -79,7 +96,13 @@ def measure(root, name):
                   'median', round(np.median(h[seat]), 3))
     # Sparse tips can be classified as isolated high returns. Report
     # these separately. Never promote them automatically to a height.
-    axis = (abs(u) < .45) & (abs(v) < .45) & (h > 1) & (h < 9)
+    limit = 14 if name == 'nixon' else 9
+    axis = (abs(u) < .45) & (abs(v) < .45) & (h > 1) & (h < limit)
+    if name == 'nixon':
+        for low, high in [(1.78, 2.13), (6.1, 6.77), (7.8, 8.4), (9.37, 9.89), (11.1, 11.66)]:
+            band = (h > low) & (h < high) & (radius < 1.15)
+            print('    height', low, high, 'median distance to flat',
+                  round(np.median(radius[band]), 3), 'returns', int(band.sum()))
     # Outer sites beneath a canopy have branches offset from the narrow
     # granite shaft. Print only its inner 240 mm radius at these two sites.
     if name in {'portAlbert', 'warkworth'}:

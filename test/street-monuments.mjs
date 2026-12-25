@@ -15,6 +15,8 @@ import {outlook} from '../src/auckland/outlook-build.js'
 
 const {world,area}=district()
 const measured={
+  nixon:[8271.55,10517.64,12.535],onehunga:[2492.89,6829.54,5.06],
+  epsom:[2217.225,3215.406,3.333],
   northcote:[-486.985,-5093.051,5.851],
   waikumete:[-8563,4890.47,8.136],warkworth:[-6774.81,-50651.29,5.286],
   portAlbert:[-24105.26,-64490.414,3.065],wellsford:[-19301.28,-62386.4,2.133],
@@ -68,11 +70,23 @@ for(const m of monumentSites){
   }
   assert(monumentSheet(i,j).includes(m))
   const gate=kind==='wellsford',loggia=kind==='northcote'
-  if(!gate&&!loggia){
+  if(!gate&&!loggia&&!m.arches){
     assert(blockedCourt(x,z))
     assert(blockedCourt(...point(foot+.12,0)))
     assert(!blockedCourt(...point(foot+.31,0)))
   }
+  if(m.arches){
+    const shot=(a,b)=>point(a-m.shear*b,b)
+    for(const [l,r] of m.piers)for(let v=-m.depth;v<=m.depth;v+=.097){
+      assert(blockedCourt(...shot(l+.15,v)))
+      assert(blockedCourt(...shot(r-.15,v)))
+    }
+    for(const [u,v] of [...m.returns,...m.bollards||[]])assert(blockedCourt(...shot(u,v)))
+    for(const [u] of m.arches)for(let a=-.48;a<=.48;a+=.161)
+      for(let t=-m.depth-.84;t<m.depth+.84;t+=.103)
+        assert(!blockedCourt(...shot(u+a,t)),'closed gate '+kind)
+  }
+  if(m.marker)assert(blockedCourt(...point(m.marker[0],m.marker[1])))
   if(m.tablet){
     assert(blockedCourt(...point(m.tablet.u,m.tablet.v)))
     assert(!blockedCourt(...point(-.25,-2.413)))
@@ -115,9 +129,9 @@ for(const m of monumentSites){
       for(let r=3;r<7;r+=.1)assert(!blockedCourt(...point(sign*r,0)))
     }
   }
-  for(let k=0;!loggia&&k<20;k++){
+  for(let k=0;!loggia&&!m.arches&&k<20;k++){
     // The Ponsonby post is on a narrow footpath beside an awning.
-    const a=k*Math.PI*.1,r=Math.min(foot+1.255,foot>2?3.85:2.492)
+    const a=k*Math.PI*.1,r=m.marker?3.54:Math.min(foot+1.255,foot>2?3.85:2.492)
     const p=point(Math.cos(a)*r,Math.sin(a)*r)
     assert(!blockedCourt(...p)&&!world.blocked(...p,.24),'blocked perimeter '+kind)
   }
@@ -125,7 +139,15 @@ for(const m of monumentSites){
     const b=new District(world,gx,gz,60,level,1)
     streetMonuments(b)
     const tris=meshPoints(b.finish())
-    assert(tris.length>50&&tris.length<5500)
+    assert(tris.length>50&&tris.length<5500,kind+' triangles '+tris.length)
+    if(m.arches){
+      for(const [u] of m.arches)for(let v=-m.depth+.1;v<m.depth;v+=.237){
+        const p=point(u-m.shear*v,v)
+        assert.equal(height(tris,...p,y+1.83),-Infinity)
+        assert(height(tris,...p)>y+2.43)
+        samples++
+      }
+    }
     counts[level]+=tris.length
     assert(Math.abs(Math.max(...tris.flat().map(q=>q[1]))-y-top)<.001)
     if(loggia){
@@ -153,7 +175,7 @@ for(const m of monumentSites){
     const other=new District(world,gx-60,gz,60,level,1)
     streetMonuments(other)
     assert.equal(other.finish().parts.length,0)
-    if(loggia)continue
+    if(loggia||m.arches)continue
     const w=m.apron??steps[0]?.[0]??foot
     for(let j=0;j<16;j++){
       const a=(j+.372)*Math.PI/8
@@ -174,7 +196,7 @@ for(const m of monumentSites){
   const street=walking.finish(),built=street.parts
   if(loggia)for(const [a,c] of street.solids)
     assert(court(a,c)==null,'sign moved into portal')
-  const finish=loggia?'panTiles':kind==='beacon'?'archBeacon':kind==='lamps'?'metal':'ashlar'
+  const finish=m.arches?'basaltWall':loggia?'panTiles':kind==='beacon'?'archBeacon':kind==='lamps'?'metal':'ashlar'
   assert(built.some(({id,p})=>id===finish&&p.some((v,k)=>k%3===1&&Math.abs(v-y-top)<.001)))
   const url=new URL('../Auckland-data/outlook/'+i+'_'+j+'.js',import.meta.url)
   const bytes=gunzipSync(Buffer.from(readFileSync(url,'utf8').split('"')[3],'base64'))
@@ -190,7 +212,7 @@ for(const m of monumentSites){
   for(const k of index){
     if(used.has(k)||owner[2*k]!==gx/60||owner[2*k+1]!==gz/60)continue
     const u=position[3*k]/32+i*1200+600,v=position[3*k+2]/32+j*1200+600,t=position[3*k+1]/32
-    if(Math.hypot(u-x,v-z)>(loggia?10:gate?4:.84)||t<y+1.5||t>y+top+.022)continue
+    if(Math.hypot(u-x,v-z)>(m.arches?11:loggia?10:gate?4:.84)||t<y+1.5||t>y+top+.022)continue
     used.add(k)
     points.push(t)
   }

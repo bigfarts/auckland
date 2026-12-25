@@ -1,13 +1,14 @@
 // The same sections produce the packed skyline and the close-up solids.
 // The narrowest components are fitted to ground photographs. Rosters,
 // reliefs, dedications and figurative sculpture are deliberately omitted.
+import {scoriaGate} from './streetscape-scoria-gate.js'
 import {northcote} from './streetscape-loggia.js'
 import {monumentSites,monumentPoint,apronRise,hangingLamps} from './monument-sites.js'
 
 const pi=Math.PI,tau=pi*2
 const grey=0x979693,granite=0xbab9b4,cut=0xc8c7c1,shadow=0x777778
 const bronze=0x73594b,iron=0x424447,cream=0xdddcd2,silver=0xbdbec1
-const colours={beacon:0xc1c2bc,howick:0xbab8b4,drury:0xb29c8e,waiuku:0xada298}
+const colours={nixon:0x746f66,beacon:0xc1c2bc,howick:0xbab8b4,drury:0xb29c8e,waiuku:0xada298}
 
 // Sections are [height, distance to flat, face colour, optional finish].
 // Two rings at one elevation form a real ledge, including the underside
@@ -429,7 +430,93 @@ function wellsford(b,m){
   }
 }
 
-const builders={northcote,lamps,beacon,howick,manurewa,clevedon,drury,waiuku,waikumete,warkworth,portAlbert,wellsford}
+// Four short granite columns leave the middle of the Ōtāhuhu memorial
+// open. Keep the gap in the panorama as well as the walking geometry.
+function nixon(b,m){
+  const slate=0x655a52,limestone=0xb8afa1,washed=0xcfc8b8,soot=0x726760
+  const near=b.level<2
+  const shaft=[
+    [1.009,m.foot],[1.966,m.foot,limestone],[2.412,.787,washed],[3.641,.787,limestone],
+    [4.123,.658,washed],[4.821,.552,limestone],[4.947,.536,limestone],
+    [4.947,.581,shadow],[5.049,.581,washed],[5.049,0,limestone]
+  ]
+  section(b,m,shaft)
+  for(const u of [-.378,.378])for(const v of [-.378,.378]){
+    const [x,y,z]=monumentPoint(m,u,0,v)
+    const col={...m,x,y,z}
+    section(b,col,near?[
+      [5.032,.205],[5.091,.205,shadow],[5.134,.183,granite],
+      [5.151,.174,soot],[5.521,.174,0x615d5a],[5.537,.193,slate],
+      [5.593,.193,granite],[5.593,.171,shadow],[5.827,.246,limestone],
+      [5.863,.246,shadow],[5.922,.263,limestone],[5.98,.264,soot]
+    ]:[[5.03,.181],[5.6,.181,0x605c57],[5.99,.248,limestone]],b.level===3?4:near?12:6)
+    if(!b.level)for(let i=0;i<9;i++){
+      const angle=i*tau/9
+      const p=(r,h)=>monumentPoint(col,r*Math.sin(angle),h,r*Math.cos(angle))
+      b.pipe(p(.167,5.578),p(.244,5.775),.023,0x9c8d78,'ashlar',.046,5,false)
+    }
+  }
+  b.face('ashlar',shadow,...[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>monumentPoint(m,u*.666,5.964,v*.666)))
+  const lower=[[5.964,.666],[6.027,.712,soot],
+    [6.088,.709,limestone],[6.126,.652,soot],[6.169,.605,granite],
+    [6.828,.605,limestone],[6.886,.676,granite],[6.886,.748,soot],
+    [6.944,.748,washed],[7.012,.779,soot],[7.088,.779,limestone],
+    [7.416,.635,slate],[7.569,.592,soot]]
+  // The lower courses are much darker than the worn limestone at
+  // the foot and tip. Narrow reveals articulate the sloping arrises.
+  const tower=[[8.062,.546,soot],[8.587,.496,0x635852],[9.072,.451,0x675c54],
+    [9.548,.408,0x584f4b],[10.081,.363,0x574c48],[10.407,.334,slate],
+    [10.985,.278,0x746860],[11.57,.229,0x8c7d72],[12.182,.166,0xa4998b]]
+  for(const [h,w,t] of tower){
+    lower.push([h,w,t])
+    if(near)lower.push([h+.012,w-.006,0x4e4541],[h+.021,w-.001,0xa29484])
+  }
+  lower.push([12.251,.173,limestone],[12.251,.214,slate],[12.314,.204,granite],
+    [12.337,.168,washed],[m.top-.093,.077,limestone],[m.top,0,washed])
+  section(b,m,lower)
+  if(b.level===3)return
+  for(let i=0;i<4;i++)b.at(m.x,m.y,m.z,m.yaw+i*pi/2,()=>{
+    // Blank arched metal tablets, recessed surrounds, masonry joints.
+    const plaque=0x373537
+    b.box(0,3.035,.795,1.213,.954,.023,soot,'ashlar')
+    b.box(0,3.032,.814,1.138,.905,.025,washed,'ashlar')
+    b.box(0,2.957,.829,1.017,.653,.021,plaque,'metal')
+    const n=near?12:6
+    const pt=(i,d)=>[-.51*Math.cos(pi*i/n),3.276+.181*Math.sin(pi*i/n),d]
+    for(let j=0;j<n;j++){
+      const a=pt(j,.841),e=pt(j+1,.841)
+      b.face('metal',plaque,[a[0],3.269,.841],[e[0],3.269,.841],e,a)
+      if(near)b.pipe(a,e,.017,0x92877b,'metal',.017,5,false)
+    }
+    if(i===1)b.box(0,1.618,.949,.291,.211,.023,plaque,'metal')
+    if(!near)return
+    for(const s of [-1,1]){
+      b.box(s*.579,3.047,.834,.052,.981,.056,limestone,'ashlar')
+      b.box(s*.868,1.509,.951,.009,.896,.008,shadow,'ashlar')
+      b.box(s*.496,4.818,.588,.054,.178,.122,soot,'ashlar')
+    }
+    b.box(0,1.306,.944,1.884,.009,.008,shadow,'ashlar')
+    for(let j=-1;j<=1;j++)b.box(j*.205,10.164,.365,.093,.11,.026,0x382f2b,'metal')
+    // Small pointed gables at the four springing points of the spire.
+    for(const sign of [-1,1])
+      b.pipe([sign*.133,7.077,.765],[0,7.341,.688],.044,limestone,'ashlar',.037,7)
+  })
+  // Sloping foot tablet on the north side. The stone is split at
+  // different angles in the recent views, so model two plain slabs.
+  const [u,v,w,d]=m.marker
+  const slab=(a,h,t,j)=>{
+    const p=(i,y,f)=>monumentPoint(m,u+i*w,y,v+f*d)
+    const l=p(-1,h,a),r=p(1,h,a),q=p(1,j,t),g=p(-1,j,t)
+    b.face('ashlar',limestone,g,q,r,l)
+    b.face('ashlar',soot,p(-1,-.1,t),p(1,-.1,t),q,g)
+    b.face('ashlar',granite,p(-1,-.1,a),p(-1,-.1,t),g,l)
+    b.face('ashlar',granite,p(1,-.1,t),p(1,-.1,a),r,q)
+  }
+  slab(-1,.861,-.27,.738)
+  slab(-.27,.707,1,.087)
+}
+
+const builders={onehunga:scoriaGate,epsom:scoriaGate,nixon,northcote,lamps,beacon,howick,manurewa,clevedon,drury,waiuku,waikumete,warkworth,portAlbert,wellsford}
 function monument(b,m){
   if(m.steps.length)steps(b,m)
   builders[m.kind](b,m)

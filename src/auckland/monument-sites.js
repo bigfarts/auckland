@@ -5,8 +5,28 @@
 export const northcoteID=-1347029538
 export const threeLamps={kind:'lamps',x:-503.947,z:-1032.046,y:53.966,yaw:-.016,top:10.93,
   steps:[],foot:.196,reach:1.097,lens:8.574}
+// Local u along the wall, v towards the public approach. Onehunga's
+// passage axes are oblique to its front face. A cross section centred
+// on a at depth v is therefore drawn at u = a - shear * v.
+// Openings are [centre, half width, spring, rise]. Low returns are
+// [centre, depth offset, half width, half length, coping height].
+export const parkArches=[
+  {kind:'onehunga',x:2492.89,z:6829.54,y:48.882,yaw:-1.743,top:5.037,reach:12,
+    steps:[],depth:1.929,shear:.695,eave:4.438,wing:3.297,
+    arches:[[-6.095,1.104,1.973,.591],[0,2.445,2.104,1.585],[6.095,1.104,2.074,.557]],
+    piers:[[-9.072,-7.199],[-4.991,-2.445],[2.445,4.991],[7.199,9.072]],
+    returns:[[-3.572,2.247,.881,.395,.472]],bollards:[[-1.013,1.847],[1.031,1.847]]},
+  {kind:'epsom',x:2217.225,z:3215.406,y:78.819,yaw:2.125,top:3.376,reach:6,
+    steps:[],depth:1.222,shear:0,eave:3.169,apronWalk:5.642,
+    arches:[[0,1.052,1.347,.967]],piers:[[-2.908,-1.052],[1.052,2.908]],
+    lights:[[-2.407,2.236,.323,.316],[2.407,2.236,.323,.316]],
+    returns:[[-1.274,2.225,.192,1.081,.438],[1.274,2.225,.192,1.081,.472]]}
+]
 export const monumentSites=[
-  threeLamps,
+  threeLamps,...parkArches,
+  {kind:'nixon',x:8271.55,z:10517.64,y:23.524,yaw:2.808,top:12.642,
+    steps:[[2.182,.334],[1.774,.672],[1.368,1.009]],foot:.945,
+    marker:[0,2.221,.338,.475]},
   {kind:'northcote',x:-486.985,z:-5093.051,y:30.174,yaw:.7463,top:5.851,
     steps:[],foot:2.167,depth:2.786,wall:.437,door:.924,apse:1.448,reach:11,
     // 2024 returns show level paving under the colonnade, where the
@@ -99,6 +119,14 @@ function inside(u,v,w,d,r){
 // a kerbside mast into a doorway or one of the freestanding columns.
 export function coveredMonument(x,z,margin){
   const m=at(x,z)
+  if(m?.arches){
+    const u=(x-m.x)*m.c-(z-m.z)*m.s,v=(x-m.x)*m.s+(z-m.z)*m.c
+    // Protect the full approach to the kerbside pavement as well as
+    // the enclosed passage when a junction moves a name blade.
+    if(m.apronWalk&&Math.abs(u)<1.25+margin&&v>m.depth&&v<m.apronWalk+margin)return true
+    return Math.abs(u+m.shear*v)<=m.piers.at(-1)[1]+margin&&Math.abs(v)<m.depth+margin||
+      monumentBlocked(x,z,margin)
+  }
   if(!m?.pads)return false
   const u=(x-m.x)*m.c-(z-m.z)*m.s,v=(x-m.x)*m.s+(z-m.z)*m.c
   const [a,,e]=m.apronCorners
@@ -109,6 +137,24 @@ export function monumentBlocked(x,z,r=.22){
   const m=at(x,z)
   if(!m)return false
   const u=(x-m.x)*m.c-(z-m.z)*m.s,v=(x-m.x)*m.s+(z-m.z)*m.c
+  if(m.arches){
+    // Project onto the nearest edge of a sheared pier. The walking
+    // radius is a true distance, including at the acute corners.
+    const {shear:s,depth}=m
+    function wall(a,b,w,d){
+      const p=u-a+s*v,t=v-b
+      const edge=Math.max(0,Math.abs(p)-w)*Math.sign(p)
+      const q=Math.min(d,Math.max(-d,t-s*edge/(1+s*s)))
+      return Math.hypot(Math.max(0,Math.abs(p+s*(q-t))-w),t-q)<=r
+    }
+    for(const [a,b] of m.piers)if(wall((a+b)*.5,0,(b-a)*.5,depth))return true
+    for(const [a,b,w,d] of m.returns)if(wall(a,b,w,d))return true
+    if(m.lights)for(const [a,b,w,d] of m.lights)if(wall(a,b,w,d))return true
+    if(m.bollards)for(const [a,b] of m.bollards)
+      if(Math.hypot(u-a+s*b,v-b)<=r+.047)return true
+    return false
+  }
+  if(m.marker&&inside(u-m.marker[0],v-m.marker[1],m.marker[2],m.marker[3],r))return true
   if(m.kind==='northcote'){
     const {foot:w,depth:d,wall,door}=m,a=Math.abs(u),b=Math.abs(v)
     // Three open arches, a screened rear apse and two colonnades.

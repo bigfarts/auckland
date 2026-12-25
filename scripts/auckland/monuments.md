@@ -89,3 +89,70 @@ Use the same Auckland 2024 LiDAR workflow above. Waikumete is in NZ24_Auckland, 
 Use BA31_1000_3049, NZ24_Auckland Part 1 and the matching Council 7.5 cm aerial. In local axes u across the front and v towards the intersection, the fitted hipped roof has elevation 35.909 − 0.5847 × max(|u|, |v| − 0.641) metres NZVD2016. A robust fit to class 6 elevations from 34.569 to 36.029 m within 4.4 m of the roof centre gives a 22 mm median absolute vertical residual across 486 points. Run the measurement script with `--site northcote` to check this plane. The rendered slab, roof and pergola are raised slightly to meet the viewer pavement. The timber rows are centred at setbacks 3.15 and 5.93 m, with the top returns near 3 m above the local ground.
 
 The eastern landing retains the nearly level band of returns at u = 3–5 m under the pergola where the coarser ground grid drops away. Two planar triangles grade the exposed end to the viewer footway. The walkway test follows all three arch openings, crosses this landing, and checks the occupied rear grille and posts. Screen bars and stone courses are simplified. Inscriptions, artwork, interior dedication and floor decoration are omitted.
+
+## Ōtāhuhu, Onehunga and Epsom
+
+All three sites use the Auckland 2024 Part 1 point cloud and corresponding
+7.5 cm Auckland Council aerials. Use the source patterns above. The
+controls below refer to elevations relative to the median class 2
+ground within four metres of each fitted centre. The arch measures are
+95th percentiles of the roof samples in the central strip. The spire
+measure is the highest ordinary return close to its axis.
+
+| Site | Grid | Tile | OSM | Ground (m NZVD2016) | Measured (m) | Fitted above viewer grade (m) |
+|---|---|---|---|---:|---:|---:|
+| Nixon Monument, Ōtāhuhu | BB32 | 0218 | n2133445495 | 23.373 | 12.501 | 12.642 |
+| Arch of Remembrance, Onehunga | BA32 | 4706 | w1278403702 | 48.744 | 5.051 | 5.037 |
+| Epsom War Memorial Arch | BA32 | 4205 | n12576740015 | 78.708 | 3.380 | 3.376 |
+
+Run from the project root with the same Python dependencies as above.
+
+```sh
+for name in nixon onehunga epsom
+do
+  python3 scripts/auckland/measure_monuments.py /path/to/laz --site "$name"
+done
+node test/street-monuments.mjs
+node test/monument-passages.mjs
+node test/signposts.mjs
+```
+
+* [Ōtāhuhu](https://nzhistory.govt.nz/memorial/nixon-memorial-otahuhu).
+  [NE](https://commons.wikimedia.org/wiki/File:Nixon_Monument_from_NE.jpg)
+  and [NNW](https://commons.wikimedia.org/wiki/File:Nixon_Monument_from_NNW.jpg)
+  views from July 2026 show the three steps, angled foot tablet, recessed
+  arched panels, four open columns and dark courses of the tapering spire.
+  The upper 2024 returns include ordinary points at 12.501 m and a point
+  flagged as noise at 12.535 m. The model allows another 11 cm above
+  the latter for the tip. The foot tablet stands on the north side.
+  It blocks that narrow portion of the steps. The adjacent First World
+  War figure is outside this architectural reconstruction.
+* [Onehunga](https://nzhistory.govt.nz/memorial/onehunga-war-memorial).
+  The [2025 street view](https://commons.wikimedia.org/wiki/File:Onehunga_Arch_of_Remembrance.jpg)
+  shows three openings, two central bollards, a small low tablet on
+  the left and darker scoria at the base. The oblique plan is important.
+  Fit the front and rear edges to the roof points and align the passage
+  axes with the oblique ends of the footprint. There is a 2.68 m offset
+  along the wall from one end of a passage to the other. The central
+  roof has 385 samples and the side wings have a 3.291 m median.
+  The archive also interprets two groups of roof returns as trees.
+  The correction checks their grid positions and original heights
+  before excluding them from the near and packed tree passes.
+* [Epsom](https://nzhistory.govt.nz/memorial/epsom-war-memorial).
+  The [front view](https://commons.wikimedia.org/wiki/File:Epsom_War_Memorial_Arch.jpg)
+  from June 2025 shows the single low arch, two plaque panels, centre
+  tablet, low returns and two wire guards. The 348 roof samples below
+  the surrounding tree canopy give a 3.258 m median height and 2.51 m
+  depth between the outer percentiles. Keep the entrance apron clear
+  of the junction sign that a kerb fit would place 5.30 m off the
+  recorded sign location.
+
+The arch profiles, individual rubble faces, weathering, grille details,
+metalwork, tablet dimensions and joinery are estimates from the ground
+views. The aerial survey cannot resolve openings under solid masonry.
+The paintings, portraits, dedications and lists of names are omitted.
+The geometry and approach masks share one survey frame. Walking tests
+pass through all four openings on the centre and on both sides, verify
+the Epsom apron and climb the three unobstructed sides of the spire.
+The same pier geometry controls collisions through the skew passages.
+The three walking meshes and packed page share the same opening spans.

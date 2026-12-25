@@ -5,6 +5,9 @@ import {regionalSpread} from './vegetation-spread.js'
 // Floor(x,z), height in fifths of a metre, optional legacy AKV2 offsets
 // in cm. Only the corresponding old heights can be removed on a refresh.
 const spikes=[
+  // Both apparent crowns coincide with the continuous scoria roof
+  // of the Onehunga park gate. See the sections in monuments.md.
+  [2493,6826,22],[2492,6831,24],
   // Road structures and mapped masts.
   [-2402,5148,92,148,90],
   [-7552,642,71],
@@ -52,7 +55,8 @@ for(const [x,z,h,dx=0,dz=0] of spikes){
 }
 
 export function falsePeak(t){
-  return !t.tagged&&!t.reference&&!t.inferred&&t.h>=9&&
+  return !t.tagged&&!t.reference&&!t.inferred&&
+    (t.h>=9||Math.abs(t.x-2493)<1&&Math.abs(t.z-6829)<3)&&
     heights.get(cell(t.x,t.z))===Math.round(t.h*5)
 }
 

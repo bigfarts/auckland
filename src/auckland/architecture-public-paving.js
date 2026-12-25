@@ -1,4 +1,5 @@
 import {eden,remuera,mary,birkenhead,teAtatu,panmure,fireCourt as fire} from './architecture-public-walk.js'
+import {parkArches} from './monument-sites.js'
 import {marketPaving} from './market-paving.js'
 import {paintApproaches} from './architecture-public-approaches.js'
 import {balmoralFrame} from './streetscape-control-survey.js'
@@ -78,6 +79,26 @@ function ancillaryPaving(g,b){
 
 export function paintPublic(g,b){
   marketPaving(g,b)
+  // Sealed approaches in the 2024–25 aerial, before the path and road
+  // layers. Preserve the existing 3D street surface under each opening.
+  for(const m of parkArches)if(near(b,m,m.reach)){
+    g.save()
+    g.transform(m.c,-m.s,m.s-m.c*m.shear,m.c+m.s*m.shear,m.x,m.z)
+    if(m.wing){
+      g.fillStyle='#00db00'
+      g.fillRect(-7.295,-2.28,14.59,4.63)
+      g.beginPath()
+      for(const [a,v] of [[-7.24,2.22],[-4.72,4.95],[-1.73,6.33],[6.64,5.92],[7.18,3.42],[7.19,2.21]])
+        g.lineTo(a,v)
+      g.closePath()
+      g.fill()
+    }else{
+      // Warm exposed mix, joints aligned to the reserve entrance.
+      g.fillStyle='#1ae56b'
+      g.fillRect(-1.146,-1.441,2.292,5.015)
+    }
+    g.restore()
+  }
   if(b.level<2)ancillaryPaving(g,b)
   if(b.level<2||b.quality>0)paintApproaches(g,b)
   if(near(b,balmoralFrame,61)){
