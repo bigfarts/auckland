@@ -1,16 +1,30 @@
 import {regionalSpread} from './vegetation-spread.js'
 import {regionalWhorls} from './vegetation-norfolk.js'
 import {parkPeaks} from './vegetation-park-fans.js'
-// Isolated elevated returns at bridge lights, gantries and OSM power
-// poles. LINZ Auckland DSM: at most four 1 m pixels reach 70% of the
-// peak in a 9 m square. No mapped tree. Other narrow trees are retained.
 // Floor(x,z), height in fifths of a metre, optional legacy AKV2 offsets
 // in cm. Only the corresponding old heights can be removed on a refresh.
+// Temporary construction equipment and one unfinished roof. Match
+// individual returns only, including multiple apparent trees on the
+// same jib. See scripts/auckland/vegetation-lifts.md for cross sections.
+export const constructionPeaks=[
+  [-1901,939,55],[-1893,942,88],[-1148,-1299,251,28,-32],
+  [-712,6803,103],[-704,6804,227],
+  [1923,290,202],[2108,1596,208],
+  [2663,699,187],[2684,696,193],[2719,2520,156],
+  [3248,-2913,234],[3254,-2901,187],
+  [5278,-387,171],[5285,-392,171,18,-248],
+  [5827,-286,133],[5829,-295,142],
+  [5936,-233,120,32,-28],[5944,-240,156],[5969,-263,182],
+  [7906,1839,203],[7907,1864,202],[7909,1885,193],[7908,1893,187],
+  [7903,1904,120],
+]
+
 const spikes=[
   // Both apparent crowns coincide with the continuous scoria roof
   // of the Onehunga park gate. See the sections in monuments.md.
   [2493,6826,22],[2492,6831,24],
-  // Road structures and mapped masts.
+  // Road structures, mapped masts and power poles. At most four
+  // LINZ 1 m pixels reach 70% of the peak in a 9 m square.
   [-2402,5148,92,148,90],
   [-7552,642,71],
   [14572,8623,88],
@@ -49,7 +63,7 @@ const spikes=[
 const cell=(x,z)=>Math.floor(x)*262144+Math.floor(z)
 const tile=(i,j)=>i*1024+j
 const heights=new Map(),pages=new Map()
-for(const [x,z,h,dx=0,dz=0] of spikes.concat(parkPeaks)){
+for(const [x,z,h,dx=0,dz=0] of spikes.concat(parkPeaks,constructionPeaks)){
   heights.set(cell(x,z),h)
   const key=tile(Math.floor(x/1200),Math.floor(z/1200))
   if(!pages.has(key))pages.set(key,[])
