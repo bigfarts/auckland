@@ -6,6 +6,7 @@ import {clamp} from './world.js'
 import {corners,edges} from './roofs.js'
 import {arcades,display} from './architecture-arcades.js'
 import {profile} from './architecture-elevation.js'
+import {floorCount} from './architecture-shop-height.js'
 import {surveyedEaves} from './architecture-eaves.js'
 import {retailWalk} from './architecture-walk.js'
 import {canopyProfile} from './architecture-awning.js'
@@ -36,10 +37,7 @@ export function highStreet(fronts,wall,low,floors){
   }
   return Math.min(floors,count)
 }
-export function floorCount(p,wall,n){
-  const pitch=p.storey||(p.kind===6?5.8:p.residential?3.181:3.563)
-  return !p.storey&&n>0&&wall/n>2.52&&wall/n<4.7?n:Math.max(1,Math.round(wall/pitch))
-}
+export {floorCount}
 function plan(b,m,p){
   if(!p)p=profile(m)
   if(p.special)return null

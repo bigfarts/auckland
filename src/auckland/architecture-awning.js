@@ -1,3 +1,4 @@
+import {canopyLevels} from './architecture-shop-height.js'
 import {clamp,hash} from './world.js'
 import {shade} from '../mesh.js'
 import {elevation} from './architecture-elevation.js'
@@ -108,14 +109,11 @@ function upper(b,p,e,base,top,material){
 }
 
 export function canopyProfile(m,e,p,wall,measured,front){
-  const top=Math.max(wall,Math.min(measured.top,m.r[4]*.1+1.217))
+  const {top,h,thickness,head}=canopyLevels(measured,wall,m.r[4]*.1)
   const seed=hash(e.cx,e.cz,p.seed)
   const tint=washed[seed%washed.length]
-  const h=clamp(measured.canopy,1.9,top-.163)
   const start=Math.min(top,h+.153)
   const face={...p,body:tint,seed}
-  const thickness=clamp(h*.125,.34,.614)
-  const head=h-thickness
   const row={...front,depth:measured.depth,head,thickness,retail:true}
   return {seed,top,tint,h,start,face,thickness,head,row}
 }

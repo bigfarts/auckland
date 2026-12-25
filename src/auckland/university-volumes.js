@@ -14,21 +14,27 @@ import {symondsCanopy} from './terrain-wellesley-cut.js'
 
 const survey=new Map()
 
+export function localVolumes([x,z,angle],shapes){
+  const volumes=[]
+  const c=Math.cos(angle),s=Math.sin(angle)
+  for(const shape of shapes){
+    const [u,v,right,back]=shape
+    const [bottom,top]=shape.slice(-2)
+    const ring=Array.isArray(u)?u:[[u,v],[u,back],[right,back],[right,v]]
+    const X=ring.map(([u,v])=>x+c*u-s*v)
+    const Z=ring.map(([u,v])=>z+s*u+c*v)
+    const path=X.flatMap((px,i)=>[px,Z[i]])
+    volumes.push({path,bottom,top,x:Math.min(...X),z:Math.min(...Z),
+      east:Math.max(...X),south:Math.max(...Z)})
+  }
+  return volumes
+}
+
 function include(records){
-  for(const [id,[x,z,angle],shapes] of records){
+  for(const [id,axis,shapes] of records){
     const volumes=survey.get(id)??[]
+    volumes.push(...localVolumes(axis,shapes))
     survey.set(id,volumes)
-    const c=Math.cos(angle),s=Math.sin(angle)
-    for(const shape of shapes){
-      const [u,v,right,back]=shape
-      const [bottom,top]=shape.slice(-2)
-      const ring=Array.isArray(u)?u:[[u,v],[u,back],[right,back],[right,v]]
-      const X=ring.map(([u,v])=>x+c*u-s*v)
-      const Z=ring.map(([u,v])=>z+s*u+c*v)
-      const path=X.flatMap((px,i)=>[px,Z[i]])
-      volumes.push({path,bottom,top,x:Math.min(...X),z:Math.min(...Z),
-        east:Math.max(...X),south:Math.max(...Z)})
-    }
   }
 }
 

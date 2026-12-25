@@ -5,6 +5,10 @@ import {District} from '../src/auckland/batch.js'
 import {homes} from '../src/auckland/homes.js'
 import {pathBounds} from '../src/auckland/world.js'
 import {clearances} from '../src/auckland/architecture-balcony-sites.js'
+import {stripClearances} from '../src/auckland/architecture-balcony-strips.js'
+import {measuredSides} from '../src/auckland/architecture-street-cladding.js'
+import {hasEntry} from '../src/auckland/architecture-entrances.js'
+import {bandSurvey} from '../src/auckland/architecture-band-plan.js'
 import {balconySpan,clearSpans} from '../src/auckland/architecture-balcony-survey.js'
 
 const {world,area,get}=district()
@@ -34,7 +38,8 @@ function draw(m,level){
   return {decks:b.decks,solids,labels,faces}
 }
 
-const entries=[...clearances].sort(([,a],[,b])=>a[0]-b[0]||a[1]-b[1])
+for(const id of stripClearances.keys())assert(!clearances.has(id))
+const entries=[...clearances,...stripClearances].sort(([,a],[,b])=>a[0]-b[0]||a[1]-b[1])
 let previous
 for(const [index,[id,row]] of entries.entries()){
   if(!all&&index%17&&row.length===4)continue
@@ -45,6 +50,8 @@ for(const [index,[id,row]] of entries.entries()){
   }
   const r=s.b.find(q=>q[0]===id)
   const m={id,r,s,...pathBounds(r[1],.1,s.x,s.z)}
+  const table=clearances.has(id)?clearances:stripClearances
+  if(table===stripClearances)assert(!hasEntry(m)&&!measuredSides(m)&&!bandSurvey(r))
   assert.equal(clearSpans(m),row)
   assert(!clearSpans({...m,s:{i:i+1,j}}))
   for(const k of [2,3,4,6,7]){
@@ -56,9 +63,9 @@ for(const [index,[id,row]] of entries.entries()){
   path[0]++
   assert(!clearSpans({...m,r:[id,path,...r.slice(2)]}))
   for(let level=0;level<3;level++){
-    clearances.delete(id)
+    table.delete(id)
     const before=draw(m,level)
-    clearances.set(id,row)
+    table.set(id,row)
     const after=draw(m,level)
     if(level===2){
       assert.deepEqual(before,after)

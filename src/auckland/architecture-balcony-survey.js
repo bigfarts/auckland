@@ -3,6 +3,7 @@
 // at one elevation. A revised footprint or a new opening layout invalidates it.
 import {structureStamp} from './architecture-plan-stamp.js'
 import {clearances} from './architecture-balcony-sites.js'
+import {stripClearances} from './architecture-balcony-strips.js'
 
 export function balconyPlan(i,j,stamp,wall,peak,kind,levels){
   let h=stamp
@@ -17,7 +18,7 @@ export function balconySpan(x,z,y,nx,nz,w){
 }
 
 export function clearSpans({id,r,s}){
-  const q=clearances.get(id)
+  const q=clearances.get(id)??stripClearances.get(id)
   if(q&&q[0]===s.i&&q[1]===s.j&&q[2]===balconyPlan(s.i,s.j,structureStamp(r),r[3],r[4],r[6],r[7]))return q
 }
 

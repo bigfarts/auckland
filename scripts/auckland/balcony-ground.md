@@ -78,3 +78,91 @@ walking clearance stay in place. The coarsest geometry is unchanged.
 The mesh test compares all three levels and checks that no unrelated
 balcony disappears. The extra burial depth used to hide gaps below a
 coarser foundation no longer moves the floor datum.
+
+## Checking the outer edge with denser points
+
+The 1 m raster often supplies too few cell centres under a 1.164 m slab.
+An independent pass uses the original classified first echoes from the
+Auckland 2024 surveys. Sources are credited in [the viewer](../../public/credits.txt).
+The signed records derive from RSHL and Woolpert's laser data provided by
+the Ministry for the Environment and Toitū Te Whenua LINZ, CC BY 4.0.
+The existing plans and map-derived registration keys include
+© OpenStreetMap contributors, ODbL 1.0.
+
+Take the rendered landing frame before any exclusions. Preserve registered
+elevations, observed openings and every house in the earlier grid pass.
+Exclude later returns and noise classes 7 and 18. Ignore a site within 6 m
+of a tile edge so both halves of its profile come from one tile. Measure
+horizontally in centimetres from the wall plane and vertically from the
+planned landing.
+
+* Behind the wall, at least 14 first returns from a 43–145 cm strip
+  must be compatible with the proposed roof height. They must occupy
+  65% of the frontage and account for 72% of the returns in the strip.
+* Reject a plan if any return from 45 to 128 cm outside the wall lies
+  between 88 cm below and 160 cm above the landing. This protects
+  plausible slab, rail, post and canopy profiles. Keep a clear margin
+  of 18 cm at the ends.
+* In the 55–105 cm band require at least 13 low first returns and 81%
+  clear coverage. At least three must be 88 cm or more from the wall.
+  The echoes must cover 70% of the frontage with evidence in every
+  fifth, a median within 72 cm of the building datum, and no extremely
+  high or low values. The remaining uncertain cases retain their
+  original projection.
+* Require further low echoes beyond both margins. At 36–54 cm from
+  the wall require one low return and at least 20% of the sample.
+  At 106–137 cm require three or more low returns and at least 75%.
+  In both cases the low threshold is 90 cm below the landing.
+
+The result is evidence against a continuous solid platform of this size
+on that flight date. A smaller balcony, an open railing across a window,
+a later addition or a very different wall position may go undetected.
+This check cannot establish which sort of window or door is behind the
+former balcony. All labels, stair links and nearby unrelated projections
+must survive a replay of the actual meshes.
+
+This pass tested 2,801 positions on 123 of the 148 available tiles.
+The roof check rejected 1,236. Another 968 showed possible obstructions
+or supported features. Coverage, margin and grade checks rejected 356.
+Of 241 physical candidates, 225 additional spans on 203 houses survived
+the prior registrations and actual building replay. Those matches span
+58 laser tiles and 66 viewer sheets. They contain 6,620 low echoes within
+the landing and 20,038 high echoes under the corresponding roof test.
+All 593 excluded projections from both passes were checked at the three
+walking levels. The checks also retain 358 nearby unrelated projections.
+
+### Reproduce the point check
+
+The list below identifies the original 1:1000 tiles. Store them in a
+single folder as `BA31_1149.laz` and use one copy of each. Only compact
+span and building signatures are shipped.
+
+```text
+AY30  4850
+AZ31  0110 1736 4735 4936 4941 4942 5033
+BA31  0438 1149 1741 2122 2131 2142 2734 2735 2832 3049 3119 3232
+BA31  3250 3350 3525 3531 3533 3548 3631 3632 3649 3722 3742 3750
+BA31  3845 3849 3921 3946 3949 4032 4125 4128 4141 4148 4237 4238
+BA31  4326 4343 4349 4428 4433 4533 4536 4637 4645 4646 4737 4750
+BA31  4931
+BA32  2202 2705 2802 2805 3007 3111 3504 3602 3604 3615 3703 3711
+BA32  3718 3805 3806 4015 4205 4215 4218 4221 4247 4248 4249 4301
+BA32  4303 4308 4315 4330 4333 4335 4336 4406 4407 4435 4510 4532
+BA32  4610 4627 4706 4709 4727 4732 4837 4907 4918 4937 5036 5037
+BA33  2905
+BB31  0327 0704 3442 4840 4945 4946 4947
+BB32  0108 0218 0313 0408 0415 0417 0531 0615 0625 0627 0630 0631
+BB32  0632 0633 0721 0726 0802 0829 1127 1321 1322 1327 1527 1731
+BB32  1843 2036 2141 2231 2446 2546 2637 2927 4024 4532
+BB33  0903
+```
+
+```sh
+work=$(mktemp -d)
+python3 -B scripts/auckland/balcony-strips.py "$work/extent.json" "$CLOUDS"/*.laz
+node scripts/auckland/balcony-sites.mjs 1 0 "$work/extent.json" > "$work/replay.jsonl"
+python3 -B scripts/auckland/balcony-strips.py "$work/matches.json" "$CLOUDS"/*.laz --proposals "$work/replay.jsonl"
+node scripts/auckland/pack-balconies.mjs "$work/matches.json" --strips --check
+python3 -B test/balcony-strips.py
+node test/balcony-ground.mjs --all
+```

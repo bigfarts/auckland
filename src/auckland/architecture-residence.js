@@ -1056,7 +1056,7 @@ export function residence(b,m,outline,lines,low,under,roofColour){
   const overhang=tiers||cap||folded||parking?null:layout&&shelter(m,b.region,lines,layout)
   if(overhang)soffit(b,p,overhang,roofline.wall)
   let shortEaves
-  const water=spoutPlan(p,b.level)
+  const water=spoutPlan(p,b.level,r,layout,roofline)
   const house=p,observed=measuredSides(m),samples=!p.mappedWall&&sampledTones(m)
   const profiles=!tiers&&!cap&&!folded&&!insetWalls&&cornerRows(m)
   for(let j=0;j<sides.length;j++){
@@ -1180,7 +1180,12 @@ export function residence(b,m,outline,lines,low,under,roofColour){
       wall(b,e,coat,l,r,bottom,head,street,accent,plan?.cuts,raked)
       if(!combined)shadeEave(b,p,e,foot,bottom,head,p.material==='siding'&&street&&!accent,grade,
         raked&&finish.material==='archBrick')
-      if(!facade)return
+      if(!facade){
+        // Blank sides of a one-bay garage lose their cladding detail
+        // here. Keep the outlet at its walking-scale corner.
+        if(water?.utilityRoof&&!main)service=null
+        return
+      }
       if(!corner&&!local?.wall)composition(b,e,p,plan,level,height,rows,street)
       if(street)periodWindows(b,p,e,plan,level,height)
       if(street&&!combined)cornice(b,p,e,skin,low,height,plan)

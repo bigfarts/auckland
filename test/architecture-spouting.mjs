@@ -34,6 +34,26 @@ assert(!fall(2.08,.029,4.28))
 assert(!fall(1.272,.018,4.16))
 assert(!spoutPlan({shed:true},0))
 assert(!spoutPlan({},2))
+// A sloping garage can drain only onto the falling edge. Its high
+// parallel fascia has the same length, height change and visibility.
+const garageSkin=Object.assign((x,z)=>2.9-.07*z,{style:1})
+const shell=[121,[0,0,0,40,60,40,60,0],0,24,29,0,9,1,1,'',[],[],[-32768,500,1,0,-700,5000,1]]
+const garageWall={nx:0,nz:1}
+const make=(r=shell,g={garage:{}},level=0)=>spoutPlan({shed:true,trim:0xeeeeee},level,r,g,garageSkin)
+const shed=make()
+assert(shed)
+assert(!make(shell,{}))
+assert(!make(shell,{garage:{},shutters:[1]}))
+assert(!make(shell.slice(0,11)))
+assert(!make([...shell.slice(0,12),[-32768,500,1,0,0,5000,1]]))
+assert(!make(shell,{garage:{}},2))
+const startLip={x:0,z:0,y:2.9,u:0,v:.14,outer:2.89}
+const endLip={...startLip,x:6,u:6}
+assert(catchment(startLip,endLip,null,shed,garageWall))
+assert(!catchment(startLip,endLip,null,shed,{nx:0,nz:-1}))
+assert(!catchment(startLip,{...endLip,y:3.23},null,shed,garageWall))
+assert(!catchment(startLip,{...endLip,x:.43,u:.43},null,shed,garageWall))
+
 const p={frame:0x62423a,trim:0xdad8c7,salt:2}
 const e={x:0,z:0,u:10,v:0,w:10,cx:5,cz:0,nx:0,nz:1,yaw:0,
   left:[-1,1],right:[1,1],pitchBreaks:[0,.354,.827,1]}
@@ -81,6 +101,19 @@ for(const level of [0,1])for(const type of [{},{old:true},{modern:true}]){
 // receivers are in regional metres. Heights are NZVD2016 at the
 // socket axis on the underside of each channel profile.
 const samples=[
+  // Fitted garage eaves. Include a service door and a slanting
+  // connector where a pitch break shortens the receiving channel.
+  [3704152,-6439.68638,3313.35566,16.57322,-6439.70861,3313.43874,18.51209,-0.25851,0.96601],
+  [3705725,-6427.95286,3327.68687,16.4658,-6427.87475,3327.72285,18.54199,0.90826,0.41841],
+  [3719386,-7773.43783,7556.18242,87.30918,-7773.35705,7556.21193,89.6517,0.93926,0.34319],
+  [3908911,-1395.17833,-4661.22692,36.09896,-1395.2029,-4661.14451,38.31111,-0.28581,0.95829],
+  [4103072,13801.54998,13219.82098,33.33256,13801.46593,13219.80277,36.18277,-0.97732,-0.21175],
+  [5209477,2873.09266,37609.995,63.16401,2873.1449,37609.92669,66.28279,0.60745,-0.79436],
+  [4205777,9989.4351,21228.09975,16.28621,9989.42355,21228.18497,18.48061,-0.13436,0.99093],
+  [5187744,-12830.68735,-26527.04363,111.19588,-12830.60148,-26527.03895,114.76577,0.99852,0.05446],
+  [5193090,-12188.71053,-51160.06476,65.73776,-12188.66969,-51159.98908,68.1325,0.47493,0.88002],
+  [3697410,-11058.88858,1998.73973,15.27083,-11058.92762,1998.81636,17.22097,-0.45393,0.89104],
+  [3650066,-11840.67482,-1276.15347,57.09242,-11840.58886,-1276.15589,59.06,0.9996,-0.02816],
   [-170277441360,8150.3138,12675.4503,10.5634,8150.1765,12675.1415,18.5468,-.4061,-.9138],
   [3978808,-217.5889,-78.329,55.7238,-217.4637,-78.0432,60.3661,.4012,.916],
   [3676594,-3812.8569,6775.8291,38.308,-3812.6709,6776.0121,41.2113,.9876,-.1571],

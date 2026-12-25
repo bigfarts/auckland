@@ -126,7 +126,7 @@ function rebuild(page,objects,hasRoof){
   if(!page)return
   const rows=objects.b,updates=[]
   next:for(let k=2;k<page.length;k++){
-    const [previous,houses,context]=page[k]
+    const [previous,houses,context,local]=page[k]
     if(houses.length<previous.length||houses.some(r=>rows.some(q=>q[0]===r[0])))continue
     const old=[]
     for(const [id,shape,,,,full,bare,colour] of previous){
@@ -137,13 +137,14 @@ function rebuild(page,objects,hasRoof){
       old.push(r)
     }
     if(vicinityStamp(objects,[...old,...houses],3)!==context)continue
-    updates.push([old,houses])
+    updates.push([old,houses,local])
   }
   // Preserve the slot of every unrelated building. Any additional
   // houses follow all the original slots and keep their own IDs.
-  for(const [old,houses] of updates)for(let k=0;k<houses.length;k++){
+  for(const [old,houses,local] of updates)for(let k=0;k<houses.length;k++){
     const r=copyPlan(houses[k])
-    developments.add(r)
+    // A gap under established canopy does not imply a new development.
+    if(!local)developments.add(r)
     if(k<old.length)rows[rows.indexOf(old[k])]=r
     else rows.push(r)
   }
@@ -199,7 +200,7 @@ function copyPlan(r){
   const q=r.slice(0,9)
   q[1]=q[1].slice()
   const profile=r[10]
-  if(profile?.length===6)q.push('',[],[],profile.slice())
+  if(profile?.length===6||profile?.length===11)q.push('',[],[],profile.slice())
   if(profile?.length===5)bindPassageStep(q,profile)
   return q
 }

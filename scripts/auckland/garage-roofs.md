@@ -122,6 +122,31 @@ clearance test. Held cell intersection over union at walking level
 increased from 18/33 to 21/30. Unchanged height, both radii, initial
 offset and form are required at walking and regional scales.
 
+## Drainage on measured pitches
+
+The slope test also applies to previously fitted garages on other streets.
+It requires a four-sided single-storey shell, an explicit pitch, a resolved
+garage or service opening and no second entrance, courtyard or shutter row.
+Leave an unmeasured or flat shed alone. The roof, sill and driveway stay
+where the surface and entrance surveys put them.
+
+At each candidate eave, sample the height 24 cm towards the inside along
+the wall normal. Require a fall towards the gutter of at least 2.2% and
+reject a fall along the eave steeper than 64% of that value. The existing
+limits on trough length, longitudinal slope and mitred returns still apply.
+A clear outlet needs at least 1.73 m to ground and may not intersect a
+portal or neighbouring wall. Choose the lower available end, keep the
+shaft and shoe at walking distance, and simplify the same bends at block
+distance. Local geometry tests cover the receiving face, neck and shaft.
+Water flow, hardware placement and paint are inferred from the roof form
+and trim. They have not been measured on individual properties.
+
+The first regional audit rebuilt all three levels of 5,796 candidates.
+Of these, 4,959 had at least one eligible channel. The two nearest meshes
+agreed on positions for 5,987 outlets on 4,201 sheds. The mean cost per
+candidate was 139 additional triangles at the nearest level and less than
+one at the next. The third level and skyline did not change.
+
 ## Replay
 
 Use the caches in [recent roofs](recent-roofs.md) for SURVEY and PRIOR.
@@ -144,6 +169,7 @@ do
   node scripts/auckland/roof-facets-report.mjs "$WORK/$name.jsonl.gz" "$WORK/$name.json" --garages
 done
 node test/garage-roofs.mjs --all
+node test/architecture-spouting.mjs
 node test/garage-crowns.mjs
 node test/back-lanes.mjs
 ```

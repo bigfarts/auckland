@@ -463,6 +463,42 @@ the right end. The model estimates species and individual shrubs
 from these groups. The [roof controls](veranda-surveys.md#stepped-gables-and-side-garage)
 explain the change in footprint.
 
+## Heybridge Street
+
+The [survey-only house at number 65](survey-additions.md#65-heybridge-street-manurewa)
+stands between the road and garage 4235585. BB32_1000_1324 shows a
+short vehicle crossing leading to a grassy strip. No continuous hard
+drive to the garage is visible. The earlier inferred side strip extended
+19.2 m, past the real lawn and onto the adjoining title. Use the opening
+of 4235585 as origin. U follows its facade, with positive W away from the
+street. Follow the kerb flare, the 2.45 m inner crossing and only the
+visible 0.89 m strip leading inward to W −20.50. Stop before the car
+and canopy. The wider parking area, surface material and any gate or
+fence beneath the trees are uncertain.
+
+On BB32_1324, 99 ground returns within 1 m of U 2.0 between W −27 and
+−23.8 have median intensity 2,040. The neighbouring 34 ground returns
+on grass within 1 m of U −1 between W −27 and −26 have median 4,084.
+Inward at W −23 to −20.5 the exposed strip at U 0.96–1.92 has median
+2,136 across 42 returns. The adjoining grass at U 1.94–3.25 has median
+3,705 across 47 returns. These local comparisons support the visible
+edges in the photo while the exact finish remains uncertain.
+
+The apron has no visible hedge. In a 2.30 × 0.90 m box centred at
+U −0.13, W −23.10 the 35 returns are all between 32.84 and 32.94 m,
+including 34 classified ground. At U 4.687, W −23.06 the same box has
+37 ground returns and overhanging branches. There is no indication
+of a continuous second clipped hedge there. Omit the two invented
+rows and retain the measured tree.
+
+Keep the guessed threshold and a walkable corridor across the garden.
+Low returns near this opening are obscured by foliage. The modelled
+landing is reachable in both directions with rises below 11 cm.
+There is no clear evidence for additional steps.
+The location of a paved connector to that door is unverified. Test the
+public footpath, the actual road crossing, the side passage around the
+tree and the detached garage entrance with `node test/heybridge.mjs`.
+
 ## Replay
 
 Use classified LAZ tiles for each area with laspy, lazrs, NumPy and SciPy to

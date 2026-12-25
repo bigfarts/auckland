@@ -1,5 +1,6 @@
 // Rasterise the survey to Albedo+opacity cells in WASM memory. Heights
 // are NZVD metres. Grid columns are x+z*n; the vertical stride is n*n.
+import {shopLight} from './architecture-shop-light.js'
 import {parkingBay} from './architecture-open-bays.js'
 import {courtSurfaces} from './architecture-court-roofs.js'
 import {airlink} from './architecture-airlink-plan.js'
@@ -13,6 +14,7 @@ import {District} from './batch.js'
 import {bridgeClearances,keyOf,unpackSheet} from './archive.js'
 import {airportVolumes} from './airport-grid.js'
 import {landingVolumes} from './ferry-volumes.js'
+import {byronVolumes} from './architecture-byron-light.js'
 import {campusVolumes,campusShelters} from './university-volumes.js'
 import {serviceRole} from './architecture-service-plan.js'
 import {profile} from './architecture-elevation.js'
@@ -153,7 +155,7 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
         for(let k=a;k<=c;k++)grid[index+k*N]=k===high?finish:building
       }
     }
-    const volumes=airportVolumes(fid)??landingVolumes(fid)??campusVolumes(fid)
+    const volumes=airportVolumes(fid)??landingVolumes(fid)??campusVolumes(fid)??byronVolumes(r)
     const link=kind===11&&airlink(r)
     if(link){
       polygon(s.x,s.z,.1,[path],block(id(link.soffit),id(link.top)))
@@ -204,7 +206,19 @@ export function lightGrid(region,grid,options,wide,centre,day=46){
       })
       continue
     }
-    polygon(s.x,s.z,.1,[path,...holes],block(low,y))
+    const shop=raised==null&&!canopy&&shopLight(m,region,style)
+    if(shop){
+      if(shop.cover)continue
+      if(shop.canopies){
+        polygon(0,0,1,[shop.path],block(low,y))
+        for(const shade of shop.canopies)
+          polygon(0,0,1,[shade.path],block(id(shade.base),id(shade.top)))
+      }else{
+        const soffit=Math.min(y,id(shop.underside))
+        polygon(0,0,1,[shop.path],block(low,soffit))
+        polygon(s.x,s.z,.1,[path],block(soffit,y))
+      }
+    }else polygon(s.x,s.z,.1,[path,...holes],block(low,y))
     // A measured canopy occupies one cell vertically, leaving the
     // courtyard underneath open to side light and pedestrians.
     if(holes.length)for(const court of courtSurfaces(m)??[]){

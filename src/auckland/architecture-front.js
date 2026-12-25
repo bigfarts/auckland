@@ -17,6 +17,7 @@ import {yardOpening} from './architecture-yard-opening.js'
 import {gardenEntry} from './architecture-garden-entry.js'
 import {padOpening} from './architecture-pad-openings.js'
 import {drivewayEntry} from './architecture-driveways.js'
+import {laneEntry} from './architecture-lane-entries.js'
 import {courtStair} from './architecture-court-stair.js'
 import {courtyardEntry} from './architecture-courts.js'
 import {entryPositions} from './architecture-threshold.js'
@@ -308,6 +309,7 @@ export function frontage(b,m,lines=undefined){
   if(result.garage?.inferred&&!result.court&&!result.slab&&screenedPanel(m,result.front))
     result.garage=null
   if(m.r[6]===1)courtStair(region,m,result,lines)
+  laneEntry(region,m,result,lines,a)
   cache.set(m.id,result)
   return result
 }

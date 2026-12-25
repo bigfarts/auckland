@@ -7,7 +7,7 @@ import {raw} from './terrace-rays.mjs'
 import {District} from '../src/auckland/batch.js'
 import {unpackSheet} from '../src/auckland/archive.js'
 import {homes} from '../src/auckland/homes.js'
-import {frontage,dwelling} from '../src/auckland/architecture-front.js'
+import {frontage,dwelling,housePeriod} from '../src/auckland/architecture-front.js'
 import {frontagePlan} from '../src/auckland/streetscape-access.js'
 import {corners,edges,openingHeight} from '../src/auckland/roofs.js'
 import {outlook} from '../src/auckland/outlook-build.js'
@@ -15,6 +15,7 @@ import {registeredBuildings} from '../src/auckland/architecture-registration.js'
 import {installAdditions,newDevelopment} from '../src/auckland/architecture-renewed.js'
 import {surveyAdditions} from '../src/auckland/architecture-survey-additions.js'
 import {pathBounds,within,nearSegment} from '../src/auckland/world.js'
+import {walking} from '../scripts/auckland/inner-step-walk.mjs'
 import controls from '../scripts/auckland/survey-additions.json' with {type:'json'}
 
 const {get,area,world}=district()
@@ -60,7 +61,10 @@ for(const [key,page] of Object.entries(surveyAdditions)){
     assert(!checked.has(id))
     checked.add(id)
     const r=s.b.find(q=>q[0]===id)
-    assert(r&&dwelling(r)&&newDevelopment(r))
+    const control=controls.find(q=>q.id===id)
+    const local=control.period==='local'
+    assert(r&&dwelling(r))
+    assert.equal(newDevelopment(r),!local)
     assert.deepEqual(bare.b.find(q=>q[0]===id),r)
     const span=spans.find(q=>q.r[0]===id)
     for(const field of [0,1,2,3,4,6,7,8,12])assert.deepEqual(span.r[field],r[field])
@@ -79,7 +83,6 @@ for(const [key,page] of Object.entries(surveyAdditions)){
     assert(m&&m.r===r)
     for(const t of world.trees(x,z,31))assert(!within(ring,t.x-s.x,t.z-s.z,.1))
     for(let k=0;k<trees?.stem?.length;k+=4)assert(!within(ring,trees.stem[k]-s.x,trees.stem[k+2]-s.z,.1))
-    const control=controls.find(q=>q.id===id)
     const claims=s.d.filter(([u,v])=>edgeDistance(ring,u,v)<.50)
     assert.equal(claims.length,1)
     const a=claims[0]
@@ -112,7 +115,8 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       compare(districtHeights([b]),level)
       if(level)continue
       const f=frontage(b,m)
-      assert(f?.door&&f.period==='modern')
+      assert(f?.door)
+      assert.equal(f.period,local?housePeriod(null,m):'modern')
       if(f.number){
         assert.equal(f.number,a[2])
         assert.equal(f.street,a[3])
@@ -124,6 +128,19 @@ for(const [key,page] of Object.entries(surveyAdditions)){
       assert(!world.blocked(px,pz,.48),'Blocked spawn '+id)
       const edge=frontagePlan(b,m)
       assert(edge?.paths?.length)
+      if(control.flights){
+        // A second, transverse hip can vanish if the five-value step
+        // record and longer ridge profiles are decoded interchangeably.
+        assert.equal(r[12].length,11)
+        assert(r[12][1]>0&&r[12][6]<0)
+        assert(Math.abs(world.terrain(x,z)-r[2]*.1)<.24)
+        const p=edge.foot
+        assert(p&&(!p.joined||p.maskOnly&&p.observed&&edge.yard))
+        const length=Math.hypot(p.bx-p.ax,p.bz-p.az)
+        const route=walking(world)((_,d)=>[p.ax+(p.bx-p.ax)*d/length,
+          p.az+(p.bz-p.az)*d/length],length)
+        assert(!route.blocked&&route.probes>=60&&route.worst<.205)
+      }
       for(const {ax,az,bx,bz} of edge.paths){
         const steps=Math.max(1,Math.ceil(Math.hypot(ax-bx,az-bz)*8))
         for(let k=0;k<=steps;k++){

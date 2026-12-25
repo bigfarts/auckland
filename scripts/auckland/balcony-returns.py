@@ -31,7 +31,7 @@ def signatures(row, points):
     )
 
 
-def read(file, rows):
+def read(file, rows, measure=signatures):
     with laspy.open(file, laz_backend=laspy.LazBackend.Lazrs) as fp:
         left, bottom, _ = fp.header.mins
         right, top, _ = fp.header.maxs
@@ -65,7 +65,7 @@ def read(file, rows):
             q = pts[tree.query_ball_point((x, z), 5.8)]
             dx, dz = q[:, 0] - x, q[:, 1] - z
             data = np.column_stack([dx*nz - dz*nx, dx*nx + dz*nz, q[:, 2] - y])
-            yield row, signatures(row, np.rint(data*100).astype(int))
+            yield row, measure(row, np.rint(data*100).astype(int))
 
 
 def main():

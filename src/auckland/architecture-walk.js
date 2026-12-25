@@ -1,3 +1,4 @@
+import {byronEntry} from './architecture-byron-plan.js'
 import {kowhaiOpen} from './architecture-kowhai-plan.js'
 import {clubOpening,betweenTanks} from './architecture-ostend-plan.js'
 import {villageAccess} from './architecture-span-plan.js'
@@ -188,6 +189,7 @@ export function retailWalk(m,world){
   return plans.get(m)
 }
 export function insideArcade(m,x,z,r,world){
+  if(m.id===3788511&&byronEntry(m,x,z,r))return true
   if(m.r[6]===7&&(kowhaiOpen(m,x,z,r)||villageAccess(m,x,z,r)||clubOpening(m.r,x,z,r)))return true
   if(m.r[6]===6&&betweenTanks(m.r,x,z,r))return true
   const covered=ridgeSite(m.r)

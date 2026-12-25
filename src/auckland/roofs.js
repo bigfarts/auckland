@@ -339,7 +339,7 @@ export function fascia(b,e,y,h,col,trim,enable,flat=false,lining='plaster',depth
       }
       if(b.level<2&&!flat&&(!water||over>.087)){
         const dh=Math.abs(d.y-a.y)
-        const gutter=water?catchment(a,d,header):dh<.126&&(!header||dh<(split[i]-split[i-1])*w*.065)
+        const gutter=water?catchment(a,d,header,water,e):dh<.126&&(!header||dh<(split[i]-split[i-1])*w*.065)
         if(gutter){
           gutterRun(b,e,a,d,i===1,i+1===split.length,h.flashing,!!home,water)
         }else if(!b.level&&split.length>2&&over>.16&&!header&&!heads?.length&&!tapered){

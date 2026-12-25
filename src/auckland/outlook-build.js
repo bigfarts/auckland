@@ -1,3 +1,4 @@
+import {byronHouse} from './architecture-byron.js'
 import {spencerTower} from './architecture-spencer.js'
 import {sentinelTower} from './architecture-sentinel.js'
 import {parkingBay,bayWall} from './architecture-open-bays.js'
@@ -275,6 +276,7 @@ function building(b,s,r){
   if(nathanResidences(b,r))return
   if(domusApartments(b,r))return
   if(sentinelTower(b,r)||spencerTower(b,r))return
+  if(byronHouse(b,r))return
   if(loxleyApartments(b,r))return
   if(northbridgeApartments(b,r)||gardenBuildings(b,r))return
   if(koAwatea(b,r))return

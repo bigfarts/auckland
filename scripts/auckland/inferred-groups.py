@@ -279,7 +279,7 @@ def fit_arrays(site, polygon, xy, dem, heights, learn):
     return best
 
 
-def resolve(site, source, index, controls):
+def resolve(site, source, index, controls, laser=None):
     shapes = [shape(site, spec[2:]) for spec in site["homes"]]
     result = []
     for slot, ((levels, kind, *_), poly) in enumerate(zip(site["homes"], shapes)):
@@ -290,6 +290,18 @@ def resolve(site, source, index, controls):
         learn = inner & (bucket < 4)
         checked = inner & (bucket == 4)
         fid = site["id"] - slot * 1_000_000_000_000
+        if "flights" in site:
+            # A canopy can hide most of a roof even in the surface model.
+            # Separate ground, roof and foliage with two raw laser strips.
+            from survey_hips import solve
+            assert len(shapes) == levels == kind == 1 and valid.all() and inner.sum() >= 30
+            assert np.all(h - dem >= 1.75)
+            bottom, wall, peak, pitch, controls[fid], visible = solve(
+                site, poly, xy, dem, h, inner, rotation(site["angle"]), laser or source / "laser")
+            swatch = tint(site, xy[visible] + (h - dem)[visible, None] * site["lean"])
+            ring = np.rint(np.array(poly.exterior.coords[:-1]) * 10).astype(int).ravel().tolist()
+            result.append([fid, ring, bottom, wall, peak, swatch, kind, levels, 1, "", [], [], pitch])
+            continue
         if slot == 0 and "arrays" in site:
             assert levels == 1 and kind == 1
             fit_result = fit_arrays(site, poly, xy, dem, h, learn)
@@ -327,8 +339,9 @@ if __name__ == "__main__":
     source = Path(sys.argv[1])
     lookup = tiles(source)
     output, controls = {}, {}
+    laser = Path(sys.argv[5]) if len(sys.argv) > 5 else None
     for site in json.loads(Path(sys.argv[2]).read_text()):
-        records = resolve(site, source, lookup, controls)
+        records = resolve(site, source, lookup, controls, laser)
         output[site["id"]] = records
     Path(sys.argv[3]).write_text(json.dumps(output))
     Path(sys.argv[4]).write_text(json.dumps(controls))

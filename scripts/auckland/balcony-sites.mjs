@@ -1,6 +1,10 @@
 // Emit possible slab positions in worker coordinates before testing the
 // 2024 terrain. Only shallow, generated first-floor balconies use this
 // section. The final packing pass replays homes(), including split sites.
+import {readFileSync} from 'node:fs'
+import {stripClearances} from '../../src/auckland/architecture-balcony-strips.js'
+import {hasEntry} from '../../src/auckland/architecture-entrances.js'
+import {measuredSides} from '../../src/auckland/architecture-street-cladding.js'
 import {district} from '../../test/district.mjs'
 import {District} from '../../src/auckland/batch.js'
 import {structureStamp} from '../../src/auckland/architecture-plan-stamp.js'
@@ -17,6 +21,7 @@ import {clearances} from '../../src/auckland/architecture-balcony-sites.js'
 // Recover what the uncorrected planner proposes. Applying last month's
 // results here would make the exclusions disappear on the next survey.
 clearances.clear()
+stripClearances.clear()
 const {world,area,get,keys}=district()
 const sort=k=>k.split('_').reduce((s,n)=>s*1024+Number(n),0)
 keys.sort((a,b)=>sort(a)-sort(b))
@@ -27,11 +32,15 @@ class ReadBack extends District{
     this.list.push([a.x,a.z,a.y,axis[8],axis[10],w+.049])
   }
 }
-const [mod='1',part='0']=process.argv.slice(2)
+const [mod='1',part='0',extent]=process.argv.slice(2)
+const bounds=extent&&JSON.parse(readFileSync(extent,'utf8'))
 if(!Number.isInteger(+part)||!Number.isInteger(+mod)||+part<0||+part>=+mod)throw Error('Expected [part count] [zero-based part index]')
 let count=0,sampled=0,sent=0,start=Date.now(),sheets=0
 for(const [index,key] of keys.entries()){
   if(index%Number(mod)!==Number(part))continue
+  const [ox,oz]=key.split('_').map(i=>Number(i)*1200)
+  const cover=bounds?.filter(([a,b,c,d])=>a<=ox+1200&&b<=oz+1200&&c>=ox&&d>=oz)
+  if(cover&&!cover.length)continue
   const s=get(key),plots=[]
   for(const r of s.b){
     if((r[6]!==1&&r[6]!==2)||r[3]<39||r[3]>113||r[7]>3||r[11]?.length||bandSurvey(r)||!dwelling(r))continue
@@ -42,6 +51,8 @@ for(const [index,key] of keys.entries()){
   const spans=[]
   for(const r of plots){
     const id=r[0],m={id,r,s,...pathBounds(r[1],.1,s.x,s.z)}
+    if(cover&&(hasEntry(m)||measuredSides(m)||
+      !cover.some(([a,b,c,d])=>a<m.c&&b<m.d&&c>m.a&&d>m.b)))continue
     const outline=corners(r[1],s),lines=edges(outline)
     count++
     if(!lines.some(e=>e.w>3.657))continue

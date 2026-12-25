@@ -8,12 +8,15 @@ import {hasEntry} from './architecture-entrances.js'
 import {entryPositions} from './architecture-threshold.js'
 import {sealDistance} from './road-footprint.js'
 import {trunkInPath} from './vegetation-measured.js'
+import {measuredSides} from './architecture-street-cladding.js'
+import {aprons} from './architecture-apron-sites.js'
 
 const plans=new Map([
+  ...aprons,
   [-709709705086,{
     stamp:1169377407,road:475162961,lane:2823829573,
     front:2,door:2.13,garage:[2,-2.49,4.82],
-    pad:[5.92,4.21,5.72],crossing:[1.36,3.96,9.4,1.89],link:[8.05,3.53]
+    pad:[5.92,4.90,5.72],crossing:[1.36,3.96,9.4,1.89],link:[8.05,3.53]
   }],
   [-1106772411,{
     stamp:1039920808,road:460290607,lane:2092126189,
@@ -91,7 +94,16 @@ export function slabEntry(world,m,lines,f){
   if(!p||hasEntry(m)||p.stamp!==structureStamp(m.r)||m.r[6]!==1||!f.door||f.court||f.wing||f.units||
     f.near?.road.id!==p.road||laneStamp(f.near.road.r)!==p.lane)return
   const [index,t,w]=p.garage,e=lines[index],front=lines[p.front]
-  if(front!==f.front){
+  if(p.prior){
+    // Keep subsequent observed openings and mapped drives. Only
+    // replace the signed provisional layout, even on a parallel return.
+    const [old,door,garage,width]=p.prior
+    if(lines[old]!==f.front||Math.round(f.door.t*100)!==door||f.door.observed||
+      measuredSides(m)||registeredElevation(m.r)||!front||!e||
+      e.nx*front.nx+e.nz*front.nz<.99||!!f.garage!==(garage!=null))return
+    if(f.garage&&(!f.garage.inferred||Math.round(f.garage.t*100)!==garage||
+      Math.round(f.garage.w*100)!==width))return
+  }else if(front!==f.front){
     // Projecting rooms can hide the door from a longest-wall guess.
     // Only registered, forward-facing entrances can move off the
     // provisional garage side. Keep any previously measured opening.
@@ -119,7 +131,10 @@ export function slabEntry(world,m,lines,f){
   if(p.platform)fit.door.observed={platform:p.platform}
   const link=p.link&&point(e,...p.link)
   if(link&&trunkInPath(fit.door.x,fit.door.z,...link,.57,world))return
-  if(wing!==fit)f.wing=wing
+  if(wing!==fit){
+    if(p.prior)wing.driveway=p.road
+    f.wing=wing
+  }
   const post=p.post&&point(e,...p.post)
   Object.assign(f,fit,{slab:{pad,crossing,link,post,extension}})
 }

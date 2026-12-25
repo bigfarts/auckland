@@ -3,6 +3,7 @@
 // Units in the output are decimetres relative to the 1,200 m sheet.
 import {readFileSync,existsSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {byron,byronOffice} from '../../src/auckland/architecture-byron-plan.js'
 import {unpackSheet} from '../../src/auckland/archive.js'
 import {corners} from '../../src/auckland/roofs.js'
 import {measuredRow} from '../../src/auckland/architecture-row-pitch.js'
@@ -55,11 +56,12 @@ for(const file of readdirSync(new URL('sheets/',source)).sort()){
     const cover=r[6]===11&&identitySite(raw)
     const stand=r[6]===11&&standPlan(raw,s)
     const cargo=landingPlan(raw)
-    const peak=stand?Math.round(10*standPeak(stand)):cargo?Math.round(10*(cargo.h+.069))-raw[2]:r[4]
+    const office=key==='1_-7'&&byronOffice(raw)
+    const peak=office?Math.round(10*byron.peak)-raw[2]:stand?Math.round(10*standPeak(stand)):cargo?Math.round(10*(cargo.h+.069))-raw[2]:r[4]
     const bin=siloSurvey(raw)
     const span=spanSite(raw)
     const stepped=!!(span?.courts||span?.garden||span?.village||bin?.mate||bin?.neck||stand||lowerDeck(raw)||cover?.step||bays?.step||bandSurvey(r)||shopSection(raw)||r[10]?.length||tierRecord({r,s},path)||setbackRecord({r,s},path))
-    const named=!!(landmark(path[0]?.[0],path[0]?.[1],id)||stand&&raw[9])
+    const named=!!(office||landmark(path[0]?.[0],path[0]?.[1],id)||stand&&raw[9])
     const folded=rowSections[key]&&measuredRow({id,r,s,...pathBounds(r[1],.1,s.x,s.z)})
     const link=r[6]===11&&airlink(raw)
     const fitted=cargo||ridgeSite(raw)||bandSite(raw)||span||id===-329287762&&mahunga.unit(raw)||id===4076293&&mill.unit(raw)||

@@ -1703,6 +1703,12 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
     // the continuous UV. Keep divisions at bay boundaries deterministic.
     let form = round(fragmentIn.elevation.z);
     var salt = round(fragmentIn.elevation.w);
+    // A dark solar-control curtain wall. Recover the same office and
+    // tenancy key before computing daylight, blinds and night lighting.
+    let solarGlass = form == 1f && salt < 0f;
+    if (solarGlass) {
+        salt = -salt - 1f;
+    }
     // These two window forms are cut into measured walls. Decode
     // their room use before deriving light and blind variation.
     let institution = (form == 2f || form == 3f) && salt < 0f;
@@ -1909,6 +1915,9 @@ fn main(stageData: FragmentInput) -> @location(0) vec4f {
         var spandrel = mix(vec3f(0.051f, 0.073f, 0.081f), vec3f(0.113f, 0.138f, 0.136f), vec3(key));
         if (form == 1f) {
             spandrel *= vec3f(0.52f, 0.507f, 0.56f);
+            if (solarGlass) {
+                spandrel *= 0.321f;
+            }
         }
         tone = mix(spandrel * (0.893f + 0.182f * row), frame, vec3(ridge));
         tone *= 1f - 0.46f * score;
@@ -1997,6 +2006,9 @@ ${Shading.distanceFade}
         var strength: f32;
         if (curtain) {
             strength = select(0.249f, 0.193f, form == 1f) + 0.063f * key;
+            if (solarGlass) {
+                strength = 0.069f + 0.023f * key;
+            }
         } else {
             strength = 0.134f;
         }
@@ -2574,7 +2586,10 @@ ${Shading.distanceFade}
         var paneColour = outgoingLight * scatter + mirror + roomLight * (1f - angle);
         if (plate) {
             let haze = select(0.047f, 0.214f, form == 25f);
-            paneColour = mirror + (roomLight + outgoingLight * haze) * (1f - layer);
+            // External daylight enters and leaves through the filter.
+            // Keep grazing reflections, spectrum and the direct glint.
+            let through = select(1f, 0.206f, solarGlass);
+            paneColour = mirror + (roomLight + outgoingLight * haze) * (1f - layer) * through;
         }
         if (backed) {
             paneColour = roomLight * 1.174f;
@@ -2614,8 +2629,9 @@ ${Shading.distanceFade}
             let roomFinish = mix(nightFinish, vec3f(1f), vec3(coverM));
             reflectance *= roomFinish;
             let cover2 = select(1f - 0.683f * angle, (1f - 0.743f * layer) * lining, plate && !backed);
+            // Electric room light passes through the glass only once.
             paneColour += source * (reflectance + vec3(select(0.292f, 0.017f, retail) * ceiling) + vec3(direct))
-                * cover2 * (0.516f + 0.484f * occlusion);
+                * cover2 * (0.516f + 0.484f * occlusion) * select(1f, 0.454f, solarGlass);
         }
         if (curtain) {
             outgoingLight += mirror * 0.239f * (1f - jamb);

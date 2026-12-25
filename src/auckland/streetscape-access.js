@@ -706,6 +706,14 @@ function plan(b,m){
     if(use==='garage'||use==='shed'||use==='greenhouse')return frontageAt(b,m,{...f,door:f.service})
   }
   if(!f?.near||!f.front||!f.door&&!f.garage)return
+  if(f.laneWalk){
+    // The measured branch ends in a private drive. Reserve the strip
+    // without creating a kerb cut, gate or inferred frontage garden.
+    const {laneWalk:foot,kerb:{x,z},near:{road}}=f
+    const depth=Math.hypot(foot.ax-x,foot.az-z)
+    return {m,f,foot,paths:[foot],road,x,z,tx:road.tx,tz:road.tz,nx:-f.front.nx,nz:-f.front.nz,
+      path:0,rim:depth,depth,lane:true,shared:true,observed:true}
+  }
   if(!f.units?.length)return frontageAt(b,m,f)
   // Each addressed terrace has its own threshold and nearest road
   // chord. The house still owns a single set of driveway and path masks.

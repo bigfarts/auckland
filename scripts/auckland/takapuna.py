@@ -37,15 +37,16 @@ parking = [
 ]
 
 
-def survey(path):
+def survey(path, bounds=(1968, -7476, 2100, -7225)):
     import laspy
+    left, top, right, bottom = bounds
     rows = []
     flights = {}
     with laspy.open(path, laz_backend=laspy.LazBackend.Lazrs) as src:
         assert src.header.global_encoding.gps_time_type == 1
         for q in src.chunk_iterator(300000):
             x, z = np.asarray(q.x)-1756000, 5919600-np.asarray(q.y)
-            mask = (x > 1968) & (x < 2100) & (z > -7476) & (z < -7225)
+            mask = (x > left) & (x < right) & (z > top) & (z < bottom)
             if not mask.any():
                 continue
             ids = np.asarray(q.point_source_id)[mask]

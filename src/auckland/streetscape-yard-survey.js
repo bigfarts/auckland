@@ -20,6 +20,16 @@ const framed={top:1.31,jamb:.084,clearance:.089,edge:0x292e2e,
 // supplies a heading toward the street, not an inferred kerb location.
 // Additional strips and fence runs share that frame and may turn corners.
 const surveys=new Map([
+  // A short pad and a narrow walk. The strip beside the house
+  // and the grass at the detached rear garage remain unpaved.
+  [-708715254521,{
+    sheet:[9,15],stamp:793203663,road:39128328,links:[[39128328,2099830414],[1573507884,374063598]],
+    base:[11441.4,18911.4,.7592566024,.6507913735],
+    threshold:[-7.694,-13.907],gate:[2.277,-23.61],clear:[2.277,-23.61],
+    crossing:[2.264,-23.02,2.309,-28,1.226,aggregate,1.435],
+    side:[[1.469,-20.502,1.488,-23.221,.443,aggregate]],
+    walk:[[-7.438,-25.088,.548]],turf:true,garden:[]
+  }],
   // Direct returns reach the patio floor under the transparent banks.
   // The vehicle and pedestrian approaches share a single open apron.
   [4100745,{

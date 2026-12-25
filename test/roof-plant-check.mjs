@@ -6,6 +6,7 @@ import {district} from './district.mjs'
 import {measureSheet} from '../scripts/auckland/mesh-heights.mjs'
 import {surveyBuildings} from '../src/auckland/architecture-registration.js'
 import {structureStamp} from '../src/auckland/architecture-plan-stamp.js'
+import {byronOffice} from '../src/auckland/architecture-byron-plan.js'
 import {plateEnvelope} from '../src/auckland/architecture-plate-plan.js'
 import {plantChecks,packedPlant} from '../src/auckland/architecture-plant-check-data.js'
 import {checkedPlant,packedPlantChecks} from '../src/auckland/architecture-plant-check.js'
@@ -77,8 +78,14 @@ function points(r,s){
     if(tint)closed++
     else removed++
     const y=(a[2]+wall)*.1+(tint?h:0)
-    for(const [u,v] of [[0,0],[-.23,-.23],[.23,-.23],[.23,.23],[-.23,.23]])
-      probes.push([x+c*w*u-sn*d*v-.5,z+sn*w*u+c*d*v-.5,y,slot])
+    // The original bright registration at 5–7 Byron is the fourth
+    // glazed hip. Keep all five signed probes. Check the fitted faces
+    // at those same points, including the fall to the public pavement.
+    const hip=byronOffice(r)&&slot===4
+    if(hip)assert.deepEqual([wall,tint,h],[46,13817300,1.3])
+    const levels=hip?[25.683,24.973,24.956,24.827,24.854]:null
+    for(const [i,[u,v]] of [[0,0],[-.23,-.23],[.23,-.23],[.23,.23],[-.23,.23]].entries())
+      probes.push([x+c*w*u-sn*d*v-.5,z+sn*w*u+c*d*v-.5,levels?.[i]??y,slot])
   }
   return probes
 }

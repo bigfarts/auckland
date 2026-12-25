@@ -1,3 +1,4 @@
+import {byron,byronOffice} from '../auckland/architecture-byron-plan.js'
 import {gardenShelters} from '../auckland/architecture-park-shelter-plan.js'
 import {gardens,kowhaiID} from '../auckland/architecture-kowhai-plan.js'
 import {standPlan,standPeak} from '../auckland/architecture-grandstand-plan.js'
@@ -61,6 +62,7 @@ export function footprint(r,s){
   // shed the original terrain datum may be under water.
   const id=r[0],shed=boatSurvey(r),store=storagePlan(r),section=volumeSurvey(r),shop=shopSection(r)
   const stand=r[6]===11&&standPlan(r,s)
+  const office=s.i===1&&s.j===-7&&byronOffice(r)
   const apartment=surveyedApartment(r,s)
   const pavilion=id===kowhaiID&&s.i===0&&s.j===-6&&gardens.unit(r)
   const registered=shelters.get(id),stamp=structureStamp(r)
@@ -68,17 +70,17 @@ export function footprint(r,s){
   const base=open?.deck??shed?.floor??shop?.base??r[2]*.1
   // The original highest point remains in the archive for registration.
   // The atlas reports the crest of the roof that is actually drawn.
-  const lower=open?open.peak-base:apartment||pavilion?r[3]*.1:stand?standPeak(stand):shed?shed.peak-base:store?Math.max(...store.h):section?.stepped?sectionPeak(section.sections.roofs):
+  const lower=office?byron.terrace-base:open?open.peak-base:apartment||pavilion?r[3]*.1:stand?standPeak(stand):shed?shed.peak-base:store?Math.max(...store.h):section?.stepped?sectionPeak(section.sections.roofs):
     section?.sections.peakHeight??shop?.crest??baySurvey(s,r)?.peak??recoverRoof(r)[4]*.1
   // In a stepped plan the principal outline can be a low podium.
   // Each upper ring carries its own height above the same base.
-  let height=lower
+  let height=office?byron.peak-base:lower
   for(const [rise,ring] of r[10]||[]){
     if(ring?.length>=6&&rise*.1>height)height=rise*.1
   }
   const moved=placement(r)
   const offset=moved&&{dx:moved.dx,dz:moved.dz}
-  const name=open?'Open garden shelter':landmark(null,null,id)?.name??apartment??((stand||pavilion||ridgeSite(r))&&r[9]||undefined)
+  const name=open?'Open garden shelter':landmark(null,null,id)?.name??apartment??((stand||pavilion||office||ridgeSite(r))&&r[9]||undefined)
   return {id,kind:r[6],offset,stamp,name,owner:s.i+'_'+s.j,
     ...pathBounds(path),path,holes,area:Math.max(0,area(path)-holes.reduce((n,q)=>n+area(q),0)),
     height,base,lower:height>lower+.04?lower:undefined}

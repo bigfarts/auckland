@@ -1269,6 +1269,11 @@ https://thesentinel.co.nz/
 Northcroft Street to Huron Street, Takapuna
 The two open shelters and planter locations interpret Auckland Council and RSHL 2024 laser survey and Auckland Council aerial imagery BA32_1000_2705, CC BY 4.0, and pedestrian area 625058995 © OpenStreetMap contributors, ODbL 1.0. The glass, supports, landscaping and finishes are estimates. See scripts/auckland/takapuna.md for evidence and replay.
 
+5–7 Byron Avenue, Takapuna
+Auckland 2024 laser survey BA32_1000_2705 © RSHL and Auckland Council, Auckland Council aerial imagery and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. Building 324695466, part 1058445581 and footway 1257632208 © OpenStreetMap contributors, ODbL 1.0. Tower, service roof, folded canopy and terraces fitted to measured returns. The Multiplex New Zealand Property Fund report describes the 13 office levels. Exterior references from Bayleys and the adjacent Spencer project. No images reproduced. See scripts/auckland/byron-house.md.
+https://au.brookfield.com/wp-content/uploads/2019/03/New-Zealand-pds-052005.pdf
+https://www.bayleys.co.nz/listings/commercial/auckland/north-shore/level-part-ground-floor-5-7-byron-avenue-takapuna-1507326
+
 Spencer on Byron, 9 Byron Avenue, Takapuna
 Auckland 2024 laser survey BA32_1000_2705 © RSHL and Auckland Council, Auckland Council aerial imagery and NZ Building Outlines © Toitū Te Whenua LINZ, CC BY 4.0. Building ways 319666781 and 625074867, swimming, tennis and access geometry © OpenStreetMap contributors, ODbL 1.0. The tower and podium fit the survey. The lobby, interiors, colours and unseen openings are estimates. Project references by Symonite and UNEX.
 https://www.symonite.co.nz/project/spencer-on-byron/

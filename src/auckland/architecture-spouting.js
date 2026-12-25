@@ -1,4 +1,5 @@
 import {V,rgb,clamp} from '../mesh.js'
+import {facetTag} from './architecture-facet-planes.js'
 import {recess} from './architecture-recess.js'
 import {wallBlocked} from './architecture-opening-clearance.js'
 
@@ -30,8 +31,19 @@ const compactBox=compact(.127),compactRound=compact(.132),compactZinc=compact(.1
 // Pick the profile once for the entire house. The local character
 // overlay, construction period and palette already inform this fit.
 // Neither the ornamental section nor outlet positions are surveyed.
-export function spoutPlan(p,level){
-  if(level>=2||p.shed)return
+export function spoutPlan(p,level,r,layout,skin){
+  if(level>=2)return
+  if(p.shed){
+    // Only a measured, pitched single-bay shell with its entrance
+    // resolved. A speculative pitch can put the pipe on the high edge.
+    if(!skin?.style||!r?.[12]?.length||r[1].length!==8||r[11]?.length||
+      r[7]!==1||r[3]<21||r[4]>46||r[4]-r[3]<2||!layout||
+      layout.shutters||layout.wing||layout.door||!layout.garage&&!layout.service)return
+    const roof=r[12]
+    if(roof[0]===facetTag&&roof[2]===1&&!roof[3]&&!roof[4])return
+    return {profile:level?compactZinc:spouting,square:false,tone:p.trim,match:true,
+      invert:.14,utilityRoof:skin,runs:[],sockets:[]}
+  }
   const square=p.modern||p.pavilion
   const rolled=!square&&(p.old||p.cottage||p.salt%3===1)
   const tone=square?p.frame:p.trim
@@ -44,8 +56,16 @@ export function spoutPlan(p,level){
 // A fixed height tolerance admits short strips of steep bargeboard,
 // yet rejects a long, gently falling eave. Compare longitudinal fall
 // with its measured length and check which way the tiles shed water.
-export function catchment(a,d,header){
+export function catchment(a,d,header,water,e){
   const span=Math.hypot(d.x-a.x,d.z-a.z),dh=Math.abs(d.y-a.y)
+  if(water?.utilityRoof){
+    if(span<.56)return false
+    // Sample inside the roof, normal to the wall. The direction of the
+    // mitre is unreliable at either end, particularly on short barges.
+    const x=(a.x+d.x)*.5,z=(a.z+d.z)*.5,h=water.utilityRoof
+    const fall=(h(x-e.nx*.24,z-e.nz*.24)-h(x,z))/.24
+    if(fall<.022||dh>span*Math.min(.055,fall*.64)+.006)return false
+  }
   const fall=(a.y-a.outer)+(d.y-d.outer)
   const reach=Math.hypot(d.u-a.u,d.v-a.v)
   if(Math.abs(d.outer-a.outer)>reach*.063+.009)return false
@@ -331,9 +351,9 @@ export function outlet(b,e,p,grade,low,water,from,plan,visible){
       const rank=h+Math.abs(u-x)*.376+(sign<0?.019:0)
       if(rank>score||rank===score&&sign<0||!clearBay(plan,x))continue
       const x0=cx+nz*x+nx*.121,z0=cz-nx*x+nz*.121
-      if(wallBlocked(b.region,e,x0,z0,.055)||wallBlocked(b.region,e,cx+nz*u+nx*z,cz-nx*u+nz*z,.053))continue
+      if(wallBlocked(b.region,e,x0,z0,water.utilityRoof?.078:.055)||wallBlocked(b.region,e,cx+nz*u+nx*z,cz-nx*u+nz*z,.053))continue
       const y=grade(x,.121)
-      if(h-low<y+1.073)continue
+      if(h-low<y+(water.utilityRoof?1.73:1.073))continue
       best={x:x0,z:z0,t:x,u,y,h:h-low,d:z}
       run=water.runs[i]
       score=rank

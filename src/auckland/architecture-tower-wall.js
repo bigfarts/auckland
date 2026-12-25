@@ -6,7 +6,7 @@ import {facade,apartmentUV} from './architecture-survey-wall.js'
 export function towerWall(b,site,A,B,body,frame){
   const [x,z]=site.point(...A),[u,v]=site.point(...B),w=Math.hypot(x-u,z-v)
   return facade(b,{x,z,w,nx:(z-v)/w,nz:(u-x)/w},
-    {body,material:'paint',frame,trim:frame,base:site.units[0].base,kind:3})
+    {body,material:'paint',frame,trim:frame,base:site.base??site.units[0].base,kind:3})
 }
 
 export function apartmentBay(w,l,r,y,h,n,seed,depth,tint,rail=false){

@@ -27,7 +27,7 @@ function span(c,l,r,trough=false){
     const s=c.cuts[i-1],t=c.cuts[i]
     if(t<=a||s>=d||t<=s)continue
     const p=c.points[i-1],q=c.points[i]
-    const gutter=trough&&c.skin.style&&(c.water?catchment(p,q,c.header):Math.abs(p.y-q.y)<.126)
+    const gutter=trough&&c.skin.style&&(c.water?catchment(p,q,c.header,c.water,e):Math.abs(p.y-q.y)<.126)
     for(const f of [(Math.max(s,a)-s)/(t-s),(Math.min(t,d)-s)/(t-s)]){
       const out=p.outer+(q.outer-p.outer)*f
       lowest=Math.min(lowest,p.y+(q.y-p.y)*f,out)
