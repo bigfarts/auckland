@@ -390,7 +390,7 @@ def heights(xy, group, planes):
     return out
 
 
-def trial(row, raw, stats, corner=False, laser=None):
+def trial(row, raw, stats, corner=False, laser=None, profile=envelope, shift=0., local_gain=False):
     points = np.array(raw).reshape(-1, 2)
     indices = points[:, 0]
     xy = np.column_stack([indices % 1200, indices // 1200]) + 0.5
@@ -424,12 +424,12 @@ def trial(row, raw, stats, corner=False, laser=None):
     tr = g < 3
     local = (xy - path[0]) @ basis(angle)
     cap = ext if laser is not None else None
-    cut = bounds(local[tr], y[tr], marks, cap)
+    cut = bounds(local[tr], y[tr] - shift, marks, cap)
     if not cut:
         return
     cuts = []
     if corner or cap:
-        a, b = local[tr], y[tr]
+        a, b = local[tr], y[tr] - shift
         for _ in range(2 if cap else 1):
             change = notch(a, b, cut, marks, cap)
             if not change:
@@ -466,7 +466,7 @@ def trial(row, raw, stats, corner=False, laser=None):
             return
         boxes2 = np.array([r[1:] for r in boxes if r[0] == k])
         box = [boxes2[:, 0].min(), boxes2[:, 1].max(), boxes2[:, 2].min(), boxes2[:, 3].max()]
-        plan = envelope(local[hit], y[hit], box, k == 0)
+        plan = profile(local[hit], y[hit], box, k == 0)
         if not plan:
             return
         fits.append(plan)
@@ -492,7 +492,12 @@ def trial(row, raw, stats, corner=False, laser=None):
         scores.append([int(count), round(a, 5), round(b, 5)])
         if j == 2:
             continue
-        if b > (0.27 if j == 0 else 0.347) or b > a * 0.705 or a - b < 0.147:
+        # A garage-sized part of a larger house may gain metres locally
+        # without changing the mean by 15 cm over the entire building.
+        if local_gain:
+            if b > (0.26 if j == 0 else 0.325) or b > a * 0.759 or a - b < 0.091:
+                return
+        elif b > (0.27 if j == 0 else 0.347) or b > a * 0.705 or a - b < 0.147:
             return
         if (mb[select] > 0.46).mean() > (0.151 if j == 0 else 0.188):
             return
@@ -500,6 +505,14 @@ def trial(row, raw, stats, corner=False, laser=None):
     for zone in [high, ~high]:
         use = zone & (g < 4)
         if mb[use].mean() > 0.308 or mb[use].mean() > ma[use].mean() + 0.116:
+            return
+    if local_gain:
+        # Require repeated support in the same region on both groups.
+        def benefit(zone, select):
+            use = zone & select
+            return np.mean(ma[use] - mb[use])
+
+        if not any(min(benefit(zone, tr), benefit(zone, g == 3)) > 0.213 for zone in [high, ~high]):
             return
     stats["areas"] += 1
     params = [angle, boxes, joints, fits]

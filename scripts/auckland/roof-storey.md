@@ -4,7 +4,7 @@ A single ridge across a garage and the taller house next to it can hide a whole 
 
 The first [published overlay](../../src/auckland/architecture-stepped-data.js) contains **884 houses on 387 sheets**. Of these, 331 had a single storey in the earlier model. The other 553 already had two storeys but now have separate low and high eaves. The median observed height difference across a step was 2.403 m. The 111,601 byte overlay compresses to 72,204 bytes with gzip.
 
-The [second survey](#additional-steps-and-recessed-corners) adds **170 houses on 129 sheets**, including 134 plans with a recorded roof projection. Together the two surveys cover **1,054 houses on 429 sheets**.
+The [second survey](#additional-steps-and-recessed-corners) adds **170 houses on 129 sheets**, including 134 plans with a recorded roof projection. Together the two surveys cover **1,054 houses on 429 sheets**. A [third survey](#unequal-eaves) brings the total to **1,570 houses on 504 sheets**.
 
 ## Geometry
 
@@ -103,5 +103,55 @@ node test/architecture-stepped.mjs --mesh
 node test/street-cladding.mjs
 node test/setback-glazing.mjs
 ```
+
+## Unequal eaves
+
+At [Boscawen Street](https://bigfarts.github.io/auckland/?here=-4044.2051,-388.0439,-.0934,.0622,15.515,43) the single-storey envelope included a low street wing and a taller structure behind it. At [Thistle Close](https://bigfarts.github.io/auckland/?here=22792.3714,3777.3024,-1.9559,.0446,33.532,41) a garage and a higher wall meet on the same frontage. A centred pitch can put a false ridge across such a junction. The [third overlay](../../src/auckland/architecture-asymmetric-data.js) adds 516 homes across 279 sheets. It restores the higher wall at 240 previously single-storey houses and separates a lower roof at 276 others. In 37 cases a high volume adjoins two distinct lower roofs. The median observed step is 2.338 m. The overlay is 70,980 bytes, or 45,865 bytes with gzip.
+
+### Fitting
+
+* The inventory excludes the first two overlays, current wall measurements, corrected garage and driveway layouts and every registered plan offset. It considers houses both with and without an existing surveyed roof stack. Starting from 197,163 eligible plans, the same surface grid screen retained 59,387.
+* The [additional solver](roof-storey-asymmetric.py) keeps an existing low-error fit. On other sections, a common pitch can have a separate eave on each exposed face. For a trial pitch, each face must reach above the lower envelope of all faces. Initialise its intercept from the 81.8th percentile of observed height minus rise along that axis. Refine the best three candidate shapes, assigning each cell to its lowest plane. Repeat five times, weighting large residuals inversely. Require three training cells per new plane within 29 cm and at most 1.34 m between eave intercepts. Each extra face costs 9 mm in the mean error score. Among the retained houses, 233 have at least one section with eaves differing by more than 52.5 cm.
+* Keep the original step vote first. If a fit fails, try the two-level boundary 42 cm higher and 39 cm lower, then the recessed corner. Only the classifier moves. All pitches and vertical errors use the measured heights. Of the 516 selected plans, 325 use the original boundary, 61 the higher threshold, 120 the lower threshold and 10 a recessed corner.
+* Small wings can have substantial local errors on a large plan. Require the same high or low area to improve by more than 21.3 cm in both training and group 3. Require at least 9.1 cm improvement across the entire house, reducing the error to at most 75.9% of the earlier value in both groups. Their absolute mean errors must stay below 26 and 32.5 cm respectively. The later per-house surface, laser, clearance and actual mesh checks match the earlier overlays.
+* The earlier ground plans, apertures and thresholds remain in place. The unchanged door and stair checks include canopy placement. All 516 entry layouts and 133 garage apertures were retained. The atlas computes the updated crest from the same planes. Window positions under the new eaves and on the exposed steps remain estimates.
+
+### Checks
+
+The first 1,678 proposals reduced mean absolute error on 49,804 reserved 1 m cells from 47.92 cm to 18.89 cm. The 33 proposals with a larger initial error were rejected. The registration checks retained 516 plans. Each improved on its own earlier walking mesh and packed skyline by more than 7.5 cm on the reporting cells. A separate replay changed every group 4 height at those plans by 2.5 m. The proposed geometry and model choice remained identical. The reporting scores changed, and those scores are used in final acceptance.
+
+| Mesh comparison | Houses | Samples | Walking before | Walking after | Skyline before | Skyline after |
+|---|---:|---:|---:|---:|---:|---:|
+| Individual laser returns before final screen | 53 | 80,417 | 58.00 cm | 31.73 cm | 58.16 cm | 31.20 cm |
+| Selected group 4 cells | 516 | 15,688 | 43.54 cm | 17.44 cm | 43.84 cm | 17.35 cm |
+| Selected individual laser returns | 16 | 21,106 | 63.17 cm | 26.90 cm | 64.05 cm | 26.38 cm |
+| Selected occupied half-metre squares | 16 | 8,714 | 66.97 cm | 27.12 cm | 67.81 cm | 26.52 cm |
+
+The separate point checks use single building returns outside group 4 from the same acquisition. The grid remains the only height evidence for most selected plans. The metre samples can mix two levels at a step and obscure narrow extensions. These errors describe the selected sites only.
+
+### Replay
+
+Use the same 198 DSM sheets and outline review lists as above. The following 21 point tiles supplied every qualifying comparison.
+
+```sh
+set --
+for tile in AZ31_0110 AZ31_4942 BA31_2734 BA31_2832 BA31_3548 BA31_3649 BA31_3742 \
+            BA31_4238 BA31_4433 BA31_4750 BA32_2202 BA32_4218 BA32_4248 BA32_4249 \
+            BA32_4303 BA32_4336 BA32_4435 BB32_0531 BB32_0631 BB32_1327 BB32_2231
+do
+  set -- "$@" "$LAS/$tile.laz"
+done
+node scripts/auckland/roof-wing-rows.mjs "$OUTLINES" --steps --remaining | gzip -1 > "$work/remaining.gz"
+python3 -B scripts/auckland/roof-storey-grid.py "$work/remaining.gz" "$SURVEY/dsm" "$work/other.gz"
+python3 -B scripts/auckland/roof-storey-asymmetric.py "$work/other.gz" "$work/adapt.jsonl"
+python3 -B scripts/auckland/roof-storey-check.py "$work/adapt.jsonl" "$work/other.gz" "$work/check.gz" "$work/cloud.gz" "$@"
+node scripts/auckland/roof-storey-pack.mjs "$work/adapt.jsonl" "$work/check.gz" "$work/cloud.gz" "$work/asymmetric.js" "$work/new.json" --asymmetric
+cmp "$work/asymmetric.js" src/auckland/architecture-asymmetric-data.js
+python3 -B test/architecture-stepped.py "$work/adapt.jsonl" "$work/new.json"
+python3 -B test/architecture-asymmetric.py "$work/other.gz" "$work/adapt.jsonl" "$work/new.json"
+node test/architecture-stepped.mjs --mesh
+```
+
+## Survey credits
 
 Auckland 2024 [Part 1](https://doi.org/10.5069/G9HH6H8T) and [Part 2](https://doi.org/10.5069/G9M906V9) were provided by the Ministry for the Environment, Regional Software Holdings Ltd (RSHL), Auckland Council and Toitū Te Whenua Land Information New Zealand. Captured by Woolpert, published by LINZ and OpenTopography under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Copyright in the underlying datasets from which this work has been derived is owned by RSHL for Part 1 and Auckland Council for Part 2. See [credits](../../public/credits.txt). The viewer includes no raw point clouds.

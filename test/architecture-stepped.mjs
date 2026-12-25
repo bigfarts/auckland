@@ -8,6 +8,8 @@ import {district} from './district.mjs'
 import {District} from '../src/auckland/batch.js'
 import {pathBounds,hash,nearSegment} from '../src/auckland/world.js'
 import {corners,edges,edgeLevel} from '../src/auckland/roofs.js'
+import {asymmetricPages} from '../src/auckland/architecture-asymmetric-data.js'
+import {offsetPage} from '../src/auckland/architecture-infill.js'
 import {elevatedPages} from '../src/auckland/architecture-upper-data.js'
 import {steppedPages} from '../src/auckland/architecture-stepped-data.js'
 import {steppedRows,storeySurvey,applyStoreys} from '../src/auckland/architecture-stepped-plan.js'
@@ -274,10 +276,12 @@ function skyline(s,span,city,n,used){
   assert(!used.subarray(span.first,span.end).includes(1),'obsolete triangles '+span.r[0])
 }
 
-for(const [idx,key] of Object.keys({...steppedPages,...elevatedPages}).entries()){
+for(const [idx,key] of Object.keys({...steppedPages,...elevatedPages,...asymmetricPages}).entries()){
   if(!all&&idx%23)continue
   const s=live.get(key),{i,j}=s
   const table=steppedRows(i,j),rows=new Map(s.b.map(q=>[q[0],q]))
+  const count=page=>page?steppedRows(i,j,page).size:0
+  assert.equal(table.size,count(steppedPages[key])+count(elevatedPages[key])+count(asymmetricPages[key]))
   const source=raw(key),offset=16+14*source.readUInt32LE(8)
   const n=source.readUInt32LE(offset),p=source.subarray(offset+8)
   const spans=new Map(oldEnvelopes(i,j,p,n).map(q=>[q.r[0],q]))
@@ -286,6 +290,7 @@ for(const [idx,key] of Object.keys({...steppedPages,...elevatedPages}).entries()
   let first=true
   for(const [id,q] of table){
     assert(id>0&&!ids.has(id))
+    assert(!offsetPage(i,j)?.byId.has(id))
     ids.add(id)
     const r=rows.get(id),span=spans.get(id)
     assert(r&&span,'absent '+id)

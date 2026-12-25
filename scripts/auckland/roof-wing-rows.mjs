@@ -35,7 +35,16 @@ import {nativeRoofs} from '../../src/auckland/architecture-native.js'
 import {hasEntry} from '../../src/auckland/architecture-entrances.js'
 import {compoundPages} from '../../src/auckland/architecture-compound-data.js'
 
+import {asymmetricPages} from '../../src/auckland/architecture-asymmetric-data.js'
+import {offsetPage} from '../../src/auckland/architecture-infill.js'
+import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
+import driveways from '../../src/auckland/architecture-driveway-data.js'
+import gardens from '../../src/auckland/architecture-garden-data.js'
+import omitted from '../../src/auckland/architecture-unserved-data.js'
+import garages from '../../src/auckland/architecture-garage-data.js'
+
 const stepped=process.argv.includes('--steps')
+const remaining=stepped&&process.argv.includes('--remaining')
 const stacked=stepped&&process.argv.includes('--stacks')
 const compounds=process.argv.includes('--compound')
 // A single measured colour can follow the same complete wall. Keep
@@ -46,6 +55,7 @@ function reservedFace(m){
     q.bands.length!==1||q.bands[0].upper))
 }
 const houses=stepped||compounds
+if(remaining)for(const k of Object.keys(asymmetricPages))delete asymmetricPages[k]
 if(!stepped)for(const k of Object.keys(compoundPages))delete compoundPages[k]
 if(!houses)for(const k of Object.keys(wingPages))delete wingPages[k]
 // Exclude pages with low laser support, and mapped services, historical
@@ -55,6 +65,8 @@ for(const name of ['empty','bad']){
   const rows=JSON.parse(readFileSync(process.argv[2]+'/'+name+'.json','utf8'))
   for(const [,[id]] of rows)reserved.add(id)
 }
+if(remaining)for(const table of [driveways,gardens,omitted,garages])
+  for(const id of table.keys())reserved.add(id)
 const data=new URL('../../Auckland-data/',import.meta.url)
 const raw=(part,key)=>{
   const path=new URL(part+'/'+key+'.js',data)
@@ -71,12 +83,14 @@ const stats={pages:0,eligible:0}
 for(const key of keys){
   if(key==='-7_-7')continue
   const s=unpackSheet(raw('sheets',key),false,raw('roofs',key))
+  if(remaining)for(const id of offsetPage(s.i,s.j)?.byId.keys()??[])reserved.add(id)
   const page=[],solar=solarPage(s.x,s.z)
   const flat=flatSheds(s.i,s.j)
   const corrected=new Set(outlinePages[key]?.map(r=>r[0]))
   const hips=hipEnds(s.i,s.j),primary=primaryRoofs(s.i,s.j),mono=monoRoofs(s.i,s.j)
   for(const r of s.b){
     const [id,path,base,wall,peak,,kind,levels,form]=r
+    if(remaining&&bandSurvey(r))continue
     if(stepped&&(peak<48||wall<21||path.length>40))continue
     if(compounds&&(wall<24*levels||peak-wall<7||path.length>48))continue
     if(houses&&(kind!==1&&kind!==2||nativeRoofs[id]||
@@ -84,7 +98,8 @@ for(const key of keys){
     if(id<=0||kind===9&&r[12]?.length||kind!==9&&!dwelling(r)||r[9]||!r[5]||
        levels<1||levels>2||wall<20||wall>69||peak<32||peak>107||
        form!==1&&form!==2&&(!stepped||form!==0)||path.length<(houses?8:12)||path.length>58||
-       r[10]?.length||r[11]?.length||(stacked?r[13]?.length!==6:!!r[13]?.length)||r[14]?.length)continue
+       r[10]?.length||r[11]?.length||r[14]?.length)continue
+    if(remaining?r[13]?.length&&r[13].length!==6:stacked?r[13]?.length!==6:!!r[13]?.length)continue
     if(surveyFacets[id]||bridgeClearances.has(id)||terrace({id})||recoverRoof(r)!==r||
        flat?.has(id)||reserved.has(id)||corrected.has(id)||hips?.has(id)||mono?.has(id)||primary?.has(id)||
        approaches.has(id)||serviceRole(id)||publicShell(r)||garageRow(r)||ridgeProfiles.has(id)||

@@ -17,6 +17,8 @@ import {pitchStamp} from '../../src/auckland/architecture-hips.js'
 import {nativeRoofs} from '../../src/auckland/architecture-native.js'
 import {bandSurvey} from '../../src/auckland/architecture-band-plan.js'
 import {wingRoof,sectionPeak} from '../../src/auckland/architecture-wing-roof.js'
+import {asymmetricPages} from '../../src/auckland/architecture-asymmetric-data.js'
+import {offsetPage} from '../../src/auckland/architecture-infill.js'
 import {elevatedPages} from '../../src/auckland/architecture-upper-data.js'
 import {steppedPages} from '../../src/auckland/architecture-stepped-data.js'
 import {steppedRows,bindStep} from '../../src/auckland/architecture-stepped-plan.js'
@@ -25,8 +27,10 @@ import {shapeHash} from '../../src/auckland/architecture-clearance.js'
 import {previous} from './roof-spans.mjs'
 import {observations,roofComparison} from './roof-compound-surface.mjs'
 
-const supplement=process.argv.includes('--supplement')
-for(const key of Object.keys(elevatedPages))delete elevatedPages[key]
+const asymmetric=process.argv.includes('--asymmetric')
+const supplement=asymmetric||process.argv.includes('--supplement')
+for(const key of Object.keys(asymmetricPages))delete asymmetricPages[key]
+if(!asymmetric)for(const key of Object.keys(elevatedPages))delete elevatedPages[key]
 if(!supplement)for(const key of Object.keys(steppedPages))delete steppedPages[key]
 const [fits,controls,dense,out,report]=process.argv.slice(2)
 const points=observations(controls),returns=observations(dense)
@@ -37,7 +41,9 @@ for(const line of readFileSync(fits,'utf8').trim().split('\n')){
   page.get(key).push(offer)
 }
 const {world,area,get}=district()
-const data=supplement?
+const data=asymmetric?
+  ['// Independent eave fits. Auckland 2024 LiDAR. See scripts/auckland/roof-storey.md.',
+    'export const asymmetricPages={']:supplement?
   ['// Auckland 2024 LiDAR surface and classified returns. See scripts/auckland/roof-storey.md.',
     'export const elevatedPages={']:
   ['// Two-storey roof changes from the 2024 Auckland DSM. See scripts/auckland/roof-storey.md.',
@@ -171,6 +177,7 @@ for(const key of [...page.keys()].sort()){
   const offers=page.get(key).sort((a,b)=>a[0]-b[0])
   const [i,j]=key.split('_').map(Number)
   const s=get(key)
+  const reserved=asymmetric&&offsetPage(i,j)?.byId
   assert(s&&existsSync(rawFile(key)))
   const raw=gunzipSync(Buffer.from(readFileSync(rawFile(key),'utf8').split('"')[3],'base64'))
   assert.equal(raw.readUInt32BE(0),0x414b5632)
@@ -189,8 +196,8 @@ for(const key of [...page.keys()].sort()){
     const r=old.get(id)
     const m=r&&{id,r,s,...pathBounds(r[1],.1,s.x,s.z)}
     const paint=m&&measuredSides(m)
-    if(!r||r[9]||pitchStamp(r)!==stamp||!dwelling(r)||nativeRoofs[id]||dripMask(m)||
-       paint&&(!supplement||paint.some(q=>q.windows||q.inset||q.gable||q.ground||q.entry||q.visible||
+    if((reserved&&reserved.has(id))||!r||r[9]||pitchStamp(r)!==stamp||!dwelling(r)||nativeRoofs[id]||dripMask(m)||
+       paint&&(asymmetric||!supplement||paint.some(q=>q.windows||q.inset||q.gable||q.ground||q.entry||q.visible||
          q.bands.length!==1||q.bands[0].upper))||bandSurvey(r)) {reject(id,'reserved');continue}
     const shape=corners(r[1],s)
     const local=shape.flatMap(([x,z])=>[Math.round((x-s.x)*10),Math.round((z-s.z)*10)])

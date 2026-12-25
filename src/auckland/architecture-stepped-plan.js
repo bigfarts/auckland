@@ -1,6 +1,7 @@
 // Rectangular roof sections above existing, unmodified wall coordinates.
 // Both distance requests validate their own archived source. Neither
 // depends on the other having finished or even been requested.
+import {asymmetricPages} from './architecture-asymmetric-data.js'
 import {elevatedPages} from './architecture-upper-data.js'
 import {steppedPages} from './architecture-stepped-data.js'
 import {pitchStamp} from './architecture-hips.js'
@@ -25,8 +26,9 @@ function contact(joints,i,j,[x,u,z,w],[a,c,b,d]){
 export function steppedRows(i,j,source){
   const key=i+'_'+j
   const primary=source??steppedPages[key],extra=source==null&&elevatedPages[key]
-  if(!primary&&!extra)return
-  const data=(primary?atob(primary):'')+(extra?atob(extra):'')
+  const other=source==null&&asymmetricPages[key]
+  if(!primary&&!extra&&!other)return
+  const data=(primary?atob(primary):'')+(extra?atob(extra):'')+(other?atob(other):'')
   let at=0
   const byte=()=>data.charCodeAt(at++)
   const short=()=>(byte()|byte()<<8)<<16>>16
