@@ -109,7 +109,7 @@ assert.equal(walk.length,9)
 const meets=(x,z)=>adjacent.some(p=>Math.min(Math.hypot(x-p.ax,z-p.az),Math.hypot(x-p.bx,z-p.bz))<.01)
 assert(meets(walk[0].ax,walk[0].az)&&meets(walk.at(-1).bx,walk.at(-1).bz))
 const series=[[],[],[]]
-let residential=0,slope=0,prior
+let residential=0,slope=0,splitter=0,prior
 for(const {ax,az,bx,bz,half} of walk){
   if(prior)assert(Math.hypot(prior[0]-ax,prior[1]-az)<.001)
   prior=[bx,bz]
@@ -119,6 +119,7 @@ for(const {ax,az,bx,bz,half} of walk){
     const x=ax+(bx-ax)*j/n,z=az+(bz-az)*j/n
     const rise=Math.abs(world.terrain(x+dx*.54,z+dz*.54)-world.terrain(x-dx*.54,z-dz*.54))/1.08
     slope=Math.max(slope,rise)
+    if(x>16930.71&&x<16939.63)splitter=Math.max(splitter,rise)
     assert(!trunkInPath(x,z,x,z,half-.03,world))
     for(let k=0;k<3;k++){
       const d=(k-1)*.24
@@ -127,7 +128,7 @@ for(const {ax,az,bx,bz,half} of walk){
   }
   residential+=len
 }
-assert(residential>197&&residential<198&&slope<.205)
+assert(residential>197&&residential<198&&slope<.17&&splitter<.12)
 courses.push(...series)
 
 const eye={x:0,z:0}
@@ -159,4 +160,4 @@ for(const line of courses)for(const pass of [line,line.slice().reverse()]){
   }
 }
 assert(worst<.215&&steps>=13290)
-console.log('Display court',{metres,residential,samples,steps,worst,crossfall,slope})
+console.log('Display court',{metres,residential,samples,steps,worst,crossfall,slope,splitter})

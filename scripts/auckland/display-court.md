@@ -18,6 +18,28 @@ For an elevation check sample the [2024 ground grid](street-surveys.md) BA32 100
 
 The six source heights in the ground TIFF, in row order of `kerbReturn`, are approximately 14.475, 14.451, 14.422, 14.292, 14.222 and 14.170 m NZVD2016. Each is the mean of the four cells around the integer metre post. The two inner posts use the full correction. The four outer corrections are blended by about 46%, 86%, 53% and 69% respectively to avoid a new step along the pavement. Round the blended result to the nearest 1/64 m. The largest height change is 12.5 cm. All six posts lie outside the seal by at least 75 cm. Drop the group if the road stamp, signed offset or input elevations change.
 
+### Residential side by the splitter
+
+On [way 665247306](https://www.openstreetmap.org/way/665247306) the walking
+surface passes between a steep bank and a planted strip. The [2024
+point survey](https://doi.org/10.5069/G9HH6H8T), BA32_4336, separates the
+path from both. Between viewer (16939.63,4415.70) and (16930.71,4422.15)
+the unadjusted metre posts produce a 20% peak crossfall. Across 1.08 m
+the adjusted path peaks near 11%. All thirteen adjusted posts are at
+least 2.72 m from the actual seal. None is at a building entrance.
+
+To reproduce the height targets, extend the main straight axis from
+(16917.65,4421.15) towards (16846.75,4472.4). Use signed distance along
+it as T, and perpendicular distance to the left less 8.46 m as D. At
+each interior metre post with −21.8 < T < −9.7 and |D| < 1.37 m, fit
+an elevation plane by least squares to class 2 returns within 1.29 m
+along the path and |D| < 0.56 m. Require eight or more returns. Blend
+the fitted height into the original metre post using the smallest of
+1, (1.37 − |D|)/0.81, (T + 21.8)/1.15 and (−9.7 − T)/1.4. Round in
+1/64 m and keep differences of at least four units. The largest change
+is 17.2 cm. The road stamp, signed offset and original posts guard
+the update. The controls on the shop side are independent.
+
 Regenerate with `node scripts/auckland/terrain-footways.mjs --keys=13_3,14_3` then run `node test/terrain-footways.mjs`. The source elevation grids stay unchanged.
 
 ## Checks

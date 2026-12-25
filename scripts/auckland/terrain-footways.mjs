@@ -19,23 +19,35 @@ import {laneStamp} from '../../src/auckland/architecture-plan-stamp.js'
 import {footwayOffset} from '../../src/auckland/streetscape-verge.js'
 import {datum,edge} from '../../src/auckland/contours.js'
 
-// Six measured grid posts at the Selwyn Road return. The path moved
-// towards its kerb. Keep the road grade and both packet edges intact.
+// Measured grid posts at two Selwyn Road returns. Keep the road grade
+// and both packet edges intact. Guard the opposite sides separately.
 // Source and blended target in 1/64 m NZVD2016. See display-court.md.
 function kerbReturn(s,changes){
   if(s.i!==14||s.j!==3)return
-  const r=s.r.find(q=>q[0]===28462419)
-  if(!r||laneStamp(r)!==1674093210||footwayOffset(r,-1)!==1.02)return
-  const updates=[]
-  for(const [x,z,source,target] of [
+  const posts=(id,stamp,side,cm,rows)=>{
+    const r=s.r.find(q=>q[0]===id)
+    if(!r||laneStamp(r)!==stamp||Math.round(footwayOffset(r,side)*100)!==cm)return
+    const updates=[]
+    for(const [x,z,source,target] of rows){
+      const k=x-s.x+(z-s.z)*edge
+      if(s.mesh[k]+datum*64!==source||changes.some(([i])=>i===k))return
+      updates.push([k,target-source])
+    }
+    changes.push(...updates)
+  }
+  posts(28462419,1674093210,-1,102,[
     [16908,4420,924,925],[16909,4419,932,926],[16910,4418,935,929],
     [16910,4419,923,915],[16911,4418,919,913],[16911,4419,913,907]
-  ]){
-    const k=x-s.x+(z-s.z)*edge
-    if(s.mesh[k]+datum*64!==source||changes.some(([i])=>i===k))return
-    updates.push([k,target-source])
-  }
-  changes.push(...updates)
+  ])
+  // Residential side, by the planted splitter. The original metre
+  // grid blends the concrete with the steep bank beside it.
+  posts(665247306,2574142060,1,402,[
+    [16932,4422,872,861],[16933,4421,859,851],[16933,4422,875,871],
+    [16934,4420,849,844],[16934,4421,864,857],[16935,4420,852,843],
+    [16936,4419,841,833],[16937,4418,831,825],[16937,4419,848,843],
+    [16938,4416,808,814],[16938,4417,822,817],[16938,4418,835,827],
+    [16939,4417,824,815]
+  ])
 }
 
 const option=flag=>process.argv.find(a=>a.startsWith(flag+'='))?.slice(flag.length+1)
