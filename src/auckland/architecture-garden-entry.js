@@ -7,6 +7,8 @@ import widths from './architecture-width-data.js'
 import projections from './architecture-projected-data.js'
 import unserved from './architecture-unserved-data.js'
 import blocked from './architecture-blocked-shutters.js'
+import planted from './architecture-planted-drives.js'
+import {vehicleReading} from './streetscape-vehicle-survey.js'
 import {registeredFront} from './architecture-survey-plan.js'
 import {measuredSides,sampledTones} from './architecture-street-cladding.js'
 import {vehicleAccess} from './streetscape-verge.js'
@@ -37,6 +39,17 @@ function stillUnserved(world,m,f,record){
     Math.hypot(x-e.cx-t*nz,z-e.cz+t*nx)>.001)return false
   if(world.roadAt(x+nx*2.72,z+nz*2.72,5.31,vehicleAccess)||
     world.roadAt(x+nx*2.15,z+nz*2.15,2.37,r=>r.k>=3&&r.k<=9&&!(r.flags&6)))return false
+  if(record===planted.get(m.id)){
+    // A newly mapped lane at either end or anywhere along the former
+    // inferred driveway supersedes the surface estimate.
+    if(!f.near||!m.s?.b?.includes(m.r)||vehicleReading(m))return false
+    const dx=record[1]*.01,dz=record[2]*.01,half=record[3]*.01
+    const run=Math.hypot(dx,dz)
+    for(let h=2;h<run-1;h+=1){
+      if(world.roadAt(x+h*dx/run,z+h*dz/run,half+.8,vehicleAccess,true))return false
+    }
+    return true
+  }
   if(record.length===1)return true
   // A narrow gap between standing homes is only conclusive while
   // both surveyed plans are still present.
@@ -68,14 +81,15 @@ function closedCrossing(world,m,f,record){
 
 export function gardenEntry(world,m,f,lines){
   const prior=entries.get(m.id)
-  const record=prior??unserved.get(m.id)??driveSurvey(m)?.garden??closed.get(m.id)??blocked.get(m.id)
+  const record=prior??unserved.get(m.id)??driveSurvey(m)?.garden??
+    closed.get(m.id)??blocked.get(m.id)??planted.get(m.id)
   if(!record||!f.garage||!f.door||prior&&!f.near||f.wing||f.units||f.court||f.shutters||f.service||
     f.approach||hasEntry(m)||bays.has(m.id)||approaches.has(m.id)||garageSides.has(m.id)||
     aprons.has(m.id)||record[0]!==gardenStamp(m,f))return
   if(record===closed.get(m.id))return closedCrossing(world,m,f,record)
   const {front:e,garage:g,door:d}=f
-  if(record===blocked.get(m.id)&&(d.observed||g.observed||sampledTones(m)||registeredFront(m.r)||
-    widths.has(m.id)||projections.has(m.id)||driveSurvey(m)))return
+  if((record===blocked.get(m.id)||record===planted.get(m.id))&&(d.observed||g.observed||
+    sampledTones(m)||registeredFront(m.r)||widths.has(m.id)||projections.has(m.id)||driveSurvey(m)))return
   if(world.roadAt(e.cx+2.4*e.nx,e.cz+2.4*e.nz,6,a=>a.k===21))return
   if(!prior&&!stillUnserved(world,m,f,record))return
   // Keep the same doorway and pedestrian path, without inventing

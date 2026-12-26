@@ -28,9 +28,9 @@ export function reading(code){
     length:5+(code>>>8&7)*.2,t:(code<<24>>24)*.125}
 }
 
-const crossing=approachReader(records)
+export const vehicleReading=approachReader(records)
 export function crossingObservation(q){
-  const pick=crossing(q.m)
+  const pick=vehicleReading(q.m)
   if(pick&&pick.stamp===crossingStamp(q))return pick.code
   // Secondary evidence only for unrecorded, synthetic parking strips.
   // Keep even a stale primary reading out of this pass.

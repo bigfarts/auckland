@@ -123,7 +123,11 @@ def main():
     p.add_argument('tiles', nargs='+', type=Path)
     p.add_argument('--proposals', type=Path)
     p.add_argument('--rays', action='store_true', help='Also test nearby split-return directions')
+    p.add_argument('--ground-rays', action='store_true',
+                   help='Also require paired ground and slab coverage for single lines')
     args = p.parse_args()
+    if args.ground_rays and not args.rays:
+        p.error('--ground-rays needs --rays')
     files = sorted(args.tiles, key=lambda q:q.name)
     if len({f.name for f in files}) != len(files):
         raise ValueError('Supply each tile only once')
@@ -143,7 +147,7 @@ def main():
             if score:
                 accepted.append([row, score])
         if pending:
-            accepted.extend(rays.survey(file, pending, stats))
+            accepted.extend(rays.survey(file, pending, stats, args.ground_rays))
     accepted.sort(key=lambda r:(r[0][0], r[0][1], r[0][-1]))
     args.dest.write_text(json.dumps(accepted))
     print(stats, len(seen), 'probes')

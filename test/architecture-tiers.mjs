@@ -1,4 +1,4 @@
-// node test/architecture-tiers.mjs [--all | --wings] [--gable-returns <samples.json>]
+// node test/architecture-tiers.mjs [--all | --wings] [--gable-returns <samples.json>] [--front-returns <fronts.json>]
 // The two planes need a common, closed step. Check every vertex in the
 // worker mesh against that plane, not just the bounding box elevations.
 import assert from 'node:assert/strict'
@@ -62,7 +62,7 @@ function mesh(m,outline,row){
     }
   }
   assert(Math.abs(coverage-target)<.001,'Missing or doubled roof surface '+id)
-  assert(joints.length&&joints.length<12,'Missing or fragmented seam '+id)
+  assert(joints.length&&joints.length<(roof.upper.joints?9*roof.upper.joints.length:12),'Missing or fragmented seam '+id)
   const seam=roof.upper.wall
   let width=0,exposed=0
   const start=roof.head?.upper.wall
@@ -95,7 +95,7 @@ function mesh(m,outline,row){
       assert(near(roof.upper.h(x,z),roof.head.lower.h(x,z)))
     }
   }
-  assert(near(width,seam.w),'Seam length '+id)
+  assert(near(width,roof.upper.joints?.reduce((w,e)=>w+e.w,0)??seam.w),'Seam length '+id)
   joins+=joints.length
   panels+=faces.length
   if(id===-170277441360||id===3802137){
@@ -132,7 +132,7 @@ for(let t=0;t<keys.length;t++){
   const ids=new Set(wingPages[k]?.map(row=>row[0]))
   if(wings)for(const id of ids)assert(rows.has(id)&&rows.get(id).original!=null)
   for(const row of rows.values()){
-    if(wings&&!ids.has(row.id)||!ordinary&&!row.gable)continue
+    if(wings&&!ids.has(row.id)||!ordinary&&!tierFacets[k]?.includes(row))continue
     if(ids.has(row.id)){
       assert(row.id>0&&page!=='-7_-7'&&[1,2,9].includes(row.kind))
       assert(row.a%256===0||row.b%256===0)
@@ -188,17 +188,40 @@ for(let t=0;t<keys.length;t++){
     }
     // Every installed page must carry the same exposed wall at the
     // same position, whether patched now or already baked in the page.
-    const e=skin.upper.wall
-    const x=Math.round((e.x-s.x-600)*32),z=Math.round((e.z-s.z-600)*32)
-    const a=Math.round(skin.lower.h(e.x,e.z)*32),c=Math.round(skin.upper.h(e.x,e.z)*32)
-    let matched=false
-    const at=(k,y)=>Math.abs(city.position[k*3]-x)<=1&&Math.abs(city.position[k*3+2]-z)<=1&&
-      Math.abs(city.position[k*3+1]-y)<=1
-    for(let k=q?n:0;k+3<used.length;k++){
-      if(!used[k]||city.colour[k*4+3]!==18)continue
-      if(at(k,a)&&at(k+3,c)){matched=true;break}
+    for(const e of skin.upper.joints??[skin.upper.wall]){
+      const x=Math.round((e.x-s.x-600)*32),z=Math.round((e.z-s.z-600)*32)
+      const a=Math.round(skin.lower.h(e.x,e.z)*32),c=Math.round(skin.upper.h(e.x,e.z)*32)
+      let matched=false
+      const at=(k,y)=>Math.abs(city.position[k*3]-x)<=1&&Math.abs(city.position[k*3+2]-z)<=1&&
+        Math.abs(city.position[k*3+1]-y)<=1
+      for(let k=q?n:0;k+3<used.length;k++){
+        if(!used[k]||city.colour[k*4+3]!==18)continue
+        if(at(k,a)&&at(k+3,c)){matched=true;break}
+      }
+      assert.equal(matched,!replacement,'Unexpected split level in skyline '+id)
     }
-    assert.equal(matched,!replacement,'Unexpected split level in skyline '+id)
+    if(row.turns){
+      assert.equal(skin.upper.joints.length,row.turns.length+1)
+      const file=process.argv.indexOf('--front-returns')
+      if(file!==-1){
+        const sample=JSON.parse(readFileSync(process.argv[file+1],'utf8'))[id]
+        const old=openingHeight({...m,s:{...s,tierRecords:new Map()}},edges(outline))
+        // First array is a spatial hold-out across both tiers. The
+        // second is the front strip, including some training returns.
+        assert.deepEqual(sample.map(p=>p.length),id===4100183?[336,118]:[300,278])
+        for(const [i,points] of sample.entries()){
+          const err=f=>points.map(([x,z,h])=>Math.abs(f(x,z)-h)).sort((a,b)=>a-b)
+          const priorError=err(old)
+          const actual=err((x,z)=>skin(x,z)-r[2]*.1)
+          const avg=a=>a.reduce((s,x)=>s+x,0)/a.length
+          const near=actual.filter(y=>y<=.10).length
+          console.log('Front',id,points.length,avg(priorError),avg(actual),actual[actual.length>>1],near)
+          assert(avg(actual)<(i?.7:.37)*avg(priorError))
+          assert(avg(actual)<(i?.35:.15)&&actual[actual.length>>1]<.041)
+          assert(near>points.length*(i?.85:.9))
+        }
+      }
+    }
     if(id===4100186){
       assert(row.gable)
       const file=process.argv.indexOf('--gable-returns')
@@ -238,11 +261,11 @@ for(let t=0;t<keys.length;t++){
     area(m.x,m.z,126)
     const source=frontage({region:world},m,edges(outline))
     const landing=stepPlan(world,m,source)
-    if(row.gable){
+    if(tierFacets[k]?.includes(row)){
       gables++
       const prior={...m,s:{...s,tierRecords:new Map()}}
       const entry=frontage({region:world},prior,edges(outline))
-      for(const field of ['door','garage','service'])assert.deepEqual(source[field],entry[field])
+      for(const field of ['door','garage','service'])assert.deepEqual(source[field],entry[field],field+' '+id)
       assert.deepEqual(landing,stepPlan(world,prior,entry))
     }
     const {layout:f,steps,joined}=tierApproach(source,landing,skin.sides)

@@ -73,4 +73,37 @@ world[:, 0] = 100+points[:, 1]
 world[:, 1] = 100-points[:, 0]
 world[:, 2] += 18
 assert rays.measure(row, world, 20)[0] == 'through'
+# A dense single flight supplies two different checks. The actual
+# first strikes land inside the projection and the ray intersections
+# cross an interior strip 3 m above. A second row behind the slab only,
+# an unmeasured direction or a low wall rules the score out.
+def single_pass(rate=.085):
+    rows = []
+    for i in range(52):
+        t = 100 + i*.00035
+        rows.append([8., -8+4*rate, 4., 5, 1, 2, 1, t, -1000, 0])
+        rows.append([8., -8., 0., 5, 2, 2, 1, t, -1000, 0])
+    for i, u in enumerate(np.linspace(-2.2, 2.2, 16)):
+        for d in (.81, .48):
+            rows.append([u, d-2.916*rate, -3., 2, 1, 1, 1, 100.02+i*.0003, -1000, 0])
+    return np.array(rows)
+
+
+single = single_pass()
+why, score = rays.intersecting(single, 5, 3, 26)
+assert why == 'cross' and score[0] == 32 and score[10] == 16 and score[8] >= 28
+assert result(single)[0] == 'parallel'
+assert rays.intersecting(single_pass(.22), 5, 3, 26)[1] is None
+assert rays.intersecting(single[single[:, 4] == 1], 5, 3, 26)[1] is None
+assert rays.intersecting(single, 5, 4, 26)[1] is None
+assert rays.intersecting(single[np.abs(single[:, 0])>.6], 5, 3, 26)[1] is None
+assert rays.intersecting(single[single[:, 1]<.50], 5, 3, 26)[1] is None
+for k, val in [(3, 1), (4, 2), (6, 9), (7, 500), (8, -600), (9, 1)]:
+    damaged = single.copy()
+    damaged[single[:, 3] == 2, k] = val
+    assert rays.intersecting(damaged, 5, 3, 26)[1] is None
+for pulse in [1, 2]:
+    obstruction = [0., .43, -.138, 6, pulse, 2, 1, 100, -1000, 0]
+    assert rays.intersecting(np.vstack([single, obstruction]), 5, 3, 26)[0] == 'occupied'
+
 print('Oblique pulses distinguish a clear slab, an occupied span and insufficient direction evidence')

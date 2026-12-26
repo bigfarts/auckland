@@ -90,17 +90,79 @@ def score(points, width, above, roof_count):
         np.ceil(gap*1000), outer, spread*1000, len(errors), np.ceil(np.percentile(errors, 90)*1000))]
 
 
-def measure(row, points, roof_count):
+def intersecting(points, width, above, roof_count):
+    """Require a clear inner strip both at the ground and on the actual slab."""
+    s, d, h, cls, nth = points[:, :5].T
+    valid = (cls != 7) & (cls != 18)
+    edge = valid & (np.abs(s) < width/2-.11) & (d >= .34) & (d <= 1.38)
+    if np.any(edge & (h >= -1.20) & (h <= 1.74)):
+        return 'occupied', None
+    # A string of first terrain echoes directly under the projection.
+    # Exclude trees, lower terraces and sheer banks from this second test.
+    first = ((cls == 2) & (nth == 1) & (h < -1.9) & (h > -5.1) &
+             (np.abs(h+above) < .75) & (np.abs(s) < width/2+2.7) & (d > -2.1) & (d < 3.6))
+    centres = (np.abs(s) < width/2-.18) & (d >= .44) & (d <= 1.12)
+    direct = first & centres
+    if direct.sum() < max(9, 1.8*width):
+        return 'direct', None
+    if (direct.sum() < .72*np.count_nonzero(valid & (nth == 1) & centres)
+            or np.ptp(s[direct]) < .7*width or np.ptp(h[direct]) > .51):
+        return 'span', None
+
+    def gaps(q):
+        return np.ptp(q), np.max(np.diff(np.sort(np.r_[-width/2, q, width/2])))
+
+    span, gap = gaps(s[direct])
+    if gap > .96:
+        return 'direct_gap', None
+    a, slopes, estimate = directions(points)
+    rows = []
+    for k in np.flatnonzero(first):
+        v = estimate(k)
+        if v is None:
+            continue
+        u, w = points[k, :2]-(h[k]+.084)*v
+        if abs(u) < width/2-.20 and .21 < w < 1.02:
+            rows.append([u, w, h[k], v[1]])
+    if len(rows) < max(13, 2.65*width):
+        return 'few', None
+    u, w, y, tz = np.array(rows).T
+    spread, space = gaps(u)
+    outer = np.sum(w > .65)
+    if spread < .73*width or space > 1.1 or outer < 5 or np.sum(w < .55) < 4:
+        return 'coverage', None
+    if np.ptp(y) > .51 or np.max(np.abs(tz)) > .24:
+        return 'unlevel', None
+    errors = []
+    for i in np.argsort(s[a]**2+d[a]**2)[:60]:
+        v = estimate(a[i])
+        if v is not None:
+            errors.append(np.linalg.norm(slopes[i]-v))
+    if len(errors) < 28 or np.percentile(errors, 95) > .016:
+        return 'uncertain', None
+    return 'cross', [int(x) for x in (
+        len(u), np.floor(spread*1000), np.floor(y.min()*100), roof_count,
+        np.ceil(y.max()*100), np.ceil(space*1000), outer, np.ceil(np.max(np.abs(tz))*1000),
+        len(errors), np.ceil(np.percentile(errors, 95)*1000), direct.sum(), np.floor(span*1000),
+        np.ceil(gap*1000))]
+
+
+def measure(row, points, roof_count, terrain=False):
     x, z, y, nx, nz, width = row[-1]
     local = points.copy()
     dx, dz = points[:, 0]-x, points[:, 1]-z
     local[:, 0] = dx*nz-dz*nx
     local[:, 1] = dx*nx+dz*nz
     local[:, 2] -= y
-    return score(local, width, y-row[3]*.1, roof_count)
+    why, result = score(local, width, y-row[3]*.1, roof_count)
+    # A single flight line has little angular spread. Consider it only
+    # when separate strips at the ground and slab both show open air.
+    if terrain and not result and why in ('coverage', 'parallel', 'few'):
+        return intersecting(local, width, y-row[3]*.1, roof_count)
+    return why, result
 
 
-def survey(file, pending, stats):
+def survey(file, pending, stats, terrain=False):
     """Keep all nearby strikes and split returns in the larger direction fit."""
     if not pending:
         return
@@ -132,7 +194,7 @@ def survey(file, pending, stats):
     index = cKDTree(points[:, :2])
     for (row, roof_count), centre in zip(pending, xz):
         group = points[index.query_ball_point(centre, 42)]
-        reason, score = measure(row, group, roof_count)
+        reason, score = measure(row, group, roof_count, terrain)
         stats['rays_'+reason] += 1
         if score:
             yield [row, score]

@@ -12,6 +12,7 @@ import {measuredRow} from '../src/auckland/architecture-row-pitch.js'
 import {rooftop} from '../src/auckland/architecture-rooftop.js'
 import {profile as elevation} from '../src/auckland/architecture-elevation.js'
 import {drawFold} from '../src/auckland/architecture-folds.js'
+import {refitRanges} from '../src/auckland/architecture-refit-data.js'
 import {fallRanges} from '../src/auckland/architecture-fall-data.js'
 import {bayRanges as hallRanges} from '../src/auckland/architecture-bay-data.js'
 import {baySurvey} from '../src/auckland/architecture-bay-roof.js'
@@ -20,8 +21,9 @@ import {observations} from '../scripts/auckland/roof-compound-surface.mjs'
 import {archived,owner,street,distant,packed,indices,fittings} from '../scripts/auckland/roof-halls-mesh.mjs'
 
 const shallow=process.argv.includes('--falls')
-const bayRanges=shallow?fallRanges:hallRanges
-const [held,out,laser]=process.argv.slice(2).filter(q=>q!=='--falls')
+const refit=process.argv.includes('--refit')
+const bayRanges=refit?refitRanges:shallow?fallRanges:hallRanges
+const [held,out,laser]=process.argv.slice(2).filter(q=>q!=='--falls'&&q!=='--refit')
 const grid=held&&observations(held)
 const cloud=laser&&observations(laser)
 const {get,area,world}=district()
@@ -37,6 +39,19 @@ function strips(m,h,plan){
     if(material==='far'){risers++;return}
     assert.equal(material,'archIron')
     const pts=d?[a,b,c,d]:[a,b,c]
+    // A quantised long edge cannot meet a separately rounded plan corner
+    // in mid-air. It has to stop at that vertex, for both adjoining strips.
+    for(let j=0;j<pts.length;j++){
+      const [x,,z]=pts[j],[u,,v]=pts[(j+1)%pts.length]
+      const h0=h.v(x,z),h1=h.v(u,v)
+      if(Math.abs(h0-h1)>.000001)continue
+      const p=h.u(x,z),q=h.u(u,v)
+      for(const [a,b] of ring){
+        if(Math.abs(h.v(a,b)-h0)>.0000001)continue
+        const t=h.u(a,b)
+        assert(t<Math.min(p,q)+.00002||t>Math.max(p,q)-.00002,'split edge '+m.id)
+      }
+    }
     const mid=pts.reduce((s,[x,y,z])=>s+h.v(x,z),0)/pts.length
     for(const [x,y,z] of pts)assert(Math.abs(y-h.top(h.v(x,z),mid))<1e-6)
     const det=(l,u,v)=>(u[0]-l[0])*(v[2]-l[2])-(v[0]-l[0])*(u[2]-l[2])
@@ -131,6 +146,20 @@ for(const [key,page] of Object.entries(bayRanges)){
     assert.equal(h.peak,d.peak)
     assert.equal(h.wall,d.wall)
     strips(m,h,plan)
+    if(refit){
+      assert(r[12]?.length>=6&&r[12].length%5===1&&r[8]>0)
+      assert.deepEqual(r[12],far[12])
+      assert.equal(baySurvey(s,r).step,!!h.returns)
+      // A revised source ridge still has the original ID, levels,
+      // footprint and fixtures. It must invalidate this replacement.
+      for(const pitch of [[],r[12].slice()]){
+        if(pitch.length)pitch[pitch.length-1]++
+        const revised=r.slice()
+        revised[12]=pitch
+        assert.equal(baySurvey(s,revised),undefined)
+      }
+      assert.equal(baySurvey({x:s.x+1200,z:s.z},r),undefined)
+    }
     if(shallow){
       assert(r[6]>=4&&r[6]<=8&&r[8]<=2&&r[4]-r[3]<=19&&!r[13]?.length)
       assert(h.inset===(!r[8]&&(r[6]===4||r[6]===5)))
@@ -197,7 +226,8 @@ for(const [key,page] of Object.entries(bayRanges)){
   }
 }
 console.log('Measured roof sections',all.size,'on',Object.keys(bayRanges).length,'sheets',stats)
-if(shallow)assert(all.size>0&&stats.profiles>=all.size&&!stats.joints&&!stats.fittings)
+if(refit)assert(all.size>0&&stats.joints>0&&stats.levels===all.size*3)
+else if(shallow)assert(all.size>0&&stats.profiles>=all.size&&!stats.joints&&!stats.fittings)
 else assert(all.size>0&&stats.joints>0&&stats.fittings>0)
 if(grid){
   assert.equal(results.length,grid.size)

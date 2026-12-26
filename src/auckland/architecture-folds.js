@@ -60,6 +60,16 @@ function strips(b,h,ring,tone){
   const trim=shade(h.colour,1.056)
   const gutter=shade(h.colour,.73)
   const at=(u,v,y=0,side=v)=>h.point(u,h.top(v,side)+y,v)
+  // At a concave plan corner the next strip can split in two, or
+  // stop part way along the edge. Rounding a third vertex separately
+  // from the long edge leaves a slit in the 1/32 m skyline. Give both
+  // sides of each measured bay exactly the same edge vertices.
+  const seam=far&&h.crest?new Map():null
+  if(seam)for(const [u,v] of points){
+    if(!seam.has(v))seam.set(v,[])
+    seam.get(v).push(u)
+  }
+  const inside=(v,l,r)=>seam.get(v)?.filter(u=>u>l+.00001&&u<r-.00001).sort((x,y)=>x-y)
   const saved=b.mode
   for(let i=1;i<cuts.length;i++){
     const a=cuts[i-1],d=cuts[i]
@@ -81,6 +91,26 @@ function strips(b,h,ring,tone){
       const p=at(x,a,0,mid),q=at(y,d,0,mid),s=at(v,d,0,mid),t=at(u,a,0,mid)
       const uv=[x*xScale,va,y*xScale,vd,v*xScale,vd,u*xScale,va]
       const light=[gain(a),gain(d),gain(d),gain(a)]
+      if(seam){
+        const bottom=inside(a,x,u),top=inside(d,y,v)
+        if(bottom?.length||top?.length){
+          // Preserve the former p-s diagonal, subdividing its two
+          // triangles independently. U still follows the roof axis.
+          let last=y
+          for(const end of [...(top||[]),v]){
+            if(end-last>.00001)b.face(material,colour,p,at(last,d,0,mid),at(end,d,0,mid),null,
+              [x*xScale,va,last*xScale,vd,end*xScale,vd])
+            last=end
+          }
+          last=x
+          for(const end of [...(bottom||[]),u]){
+            if(end-last>.00001)b.face(material,colour,at(last,a,0,mid),s,at(end,a,0,mid),null,
+              [last*xScale,va,v*xScale,vd,end*xScale,va])
+            last=end
+          }
+          continue
+        }
+      }
       if(u-x<.0001)b.face(material,colour,p,q,s,null,uv.slice(0,6),light.slice(0,3))
       else if(v-y<.0001)b.face(material,colour,p,q,t,null,[...uv.slice(0,4),...uv.slice(6)],
         [light[0],light[1],light[3]])

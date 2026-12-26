@@ -45,6 +45,43 @@ export function gableLaps(b,e,l,r,u,v,base,p,col,course){
   return true
 }
 
+// A registered brick pier can continue into the rake beside a field of
+// boards. Interpolate only the inner edge of the existing roof strip.
+// The plate, apron, outlet and ridge all keep their actual endpoints.
+export function gableBands(b,e,l,r,a,d,y,{bands,low}){
+  const point=s=>{
+    const t=(s-l)/(r-l)
+    return {x:a.x+t*(d.x-a.x),y:a.y+t*(d.y-a.y),z:a.z+t*(d.z-a.z)}
+  }
+  let start=0
+  for(const {end,paint:p} of bands){
+    const stop=end*e.w,left=Math.max(l,start),right=Math.min(r,stop)
+    const sides=[start,stop]
+    start=stop
+    if(right-left<.00001)continue
+    const u=point(left),v=point(right)
+    if(Math.max(u.y,v.y)<y+.00001)continue
+    if(p.brick){
+      gablePanel(b,e,left,right,u,v,y,p.body,{veneer:p,low},true,false)
+      continue
+    }
+    const course=gableCourse(p)
+    if(b.level||!gableLaps(b,e,left,right,u.y,v.y,y,p,p.body,course)){
+      const A=[u.x,y,u.z],B=[v.x,y,v.z],C=[v.x,v.y,v.z],D=[u.x,u.y,u.z]
+      const x=course.first,s=left/2.4,t=right/2.4
+      const U=x+(u.y-y)/course.span,V=x+(v.y-y)/course.span
+      const material=b.level<2?'siding':'far'
+      if(v.y<=y+.00001)b.face(material,p.body,A,B,D,null,[x,s,x,t,U,s],[.91,.68,.68])
+      else b.face(material,p.body,A,B,C,u.y<=y+.00001?null:D,[x,s,x,t,V,t,U,s],[.91,.91,.68,.68])
+    }
+    if(!b.level)for(const at of sides){
+      if(at<left||at>right||at<.02||at>e.w-.02)continue
+      const q=point(at),h=q.y-y-.174
+      if(h>.033)b.at(q.x,y,q.z,e.yaw,()=>b.box(0,h*.5,.019,.035,h,.038,p.body))
+    }
+  }
+}
+
 // Clip the two bends of a small head flashing where the inclined
 // soffit meets the masonry. No plates across a doorway in the rake.
 function drip(b,e,l,r,a,d,y,tone){

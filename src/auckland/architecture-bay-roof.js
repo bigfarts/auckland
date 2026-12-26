@@ -2,23 +2,25 @@
 // Each bay has its own pair of eaves. A continuous join shares one
 // height, a discontinuity needs a vertical face between the two.
 import {bayRanges} from './architecture-bay-data.js'
+import {refitRanges} from './architecture-refit-data.js'
 import {fallRanges} from './architecture-fall-data.js'
 import {pitchStamp} from './architecture-hips.js'
 
 export function baySurvey(s,r){
   if(!s||r[6]<3||r[6]>8)return
   const key=(s.x/1200)+'_'+(s.z/1200)
+  if(r[12]?.length)return sectionAt(refitRanges[key],r,false,true)
   const bay=sectionAt(bayRanges[key],r)
   if(bay)return bay
   if(r[6]>=4&&r[8]<=2&&r[4]-r[3]<=19&&!r[13]?.length)return sectionAt(fallRanges[key],r,true)
 }
 
-function sectionAt(page,r,shallow=false){
+function sectionAt(page,r,shallow=false,refit=false){
   if(!page)return
   for(let k=2;k<page.length;k++){
     const [,,,source,stamp,section]=page[k]
     if(source[0]!==r[0])continue
-    if(r[10]?.length||r[11]?.length||r[12]?.length||r[14]?.length||
+    if(r[10]?.length||r[11]?.length||!!r[12]?.length!==refit||r[14]?.length||
       (r[9]||'')!==(source[9]||'')||pitchStamp(r)!==stamp)return
     if(section.length<5||section.length%3!==2||!section.every(Number.isInteger))return
     if(shallow&&(section.length>8||section[0]<0||section[0]>628319||

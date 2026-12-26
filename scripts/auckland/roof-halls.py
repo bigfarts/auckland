@@ -202,8 +202,30 @@ def decode(cuts, ends):
     return [int(cuts[0]), *[int(n) for row in zip(ends[:, 0], ends[:, 1], cuts[1:]) for n in row]]
 
 
+def existing_pitches(xy, poly, pitch):
+    # Reproduce architecture-ridges.envelope on ordinary non-residential
+    # plans. These quarter-degree records have no eave drop. The old
+    # geometry uses the highest wing at each point and clips to the plate.
+    origin = poly.min(axis=0)
+    theta = pitch[0] * np.pi / 720
+    axis = np.array([np.cos(theta), np.sin(theta)])
+    cross = np.array([-axis[1], axis[0]])
+    result = np.zeros(len(xy))
+    for slope, rise, a, b, offset in np.reshape(pitch[1:], (-1, 5)):
+        along, across = (cross, axis) if slope < 0 else (axis, cross)
+        u = (xy - origin) @ along
+        extent = (poly - origin) @ along
+        run = abs((xy - origin) @ across - offset * 0.1)
+        if a * 0.1 > extent.min() + 0.052:
+            run = np.maximum(run, a * 0.1 - u)
+        if b * 0.1 < extent.max() - 0.052:
+            run = np.maximum(run, u - b * 0.1)
+        result = np.maximum(result, rise * 0.1 - abs(slope) * 0.01 * run)
+    return result
+
+
 def record(row, g, d, stats):
-    id, arr, base, wall, peak, kind, n, form, stamp, units, named, planes, c, s, x0, z0 = row
+    id, arr, base, wall, peak, kind, n, form, stamp, units, named, planes, c, s, x0, z0, *source = row
     poly = np.array(arr).reshape(-1, 2) * 0.1
     box = sh.Polygon(poly)
     a, b, f, h = box.bounds
@@ -248,9 +270,12 @@ def record(row, g, d, stats):
     if np.mean(g[aj, ai] < (0.1 * (base + wall) - 1.12)) < 0.54:
         return
     xy = np.column_stack((i + 0.5, j + 0.5))
-    p = np.array(planes)
-    proj = np.min(xy @ p[:, :2].T + p[:, 2], axis=1).clip(0.0, 1.0)
-    old = 0.1 * wall + min(6.85, 0.1 * (peak - wall)) * proj
+    if source:
+        old = 0.1 * wall + existing_pitches(xy, poly, source[0])
+    else:
+        p = np.array(planes)
+        proj = np.min(xy @ p[:, :2].T + p[:, 2], axis=1).clip(0.0, 1.0)
+        old = 0.1 * wall + min(6.85, 0.1 * (peak - wall)) * proj
     initial = np.abs(old - q)
     if initial.mean() < 0.157:
         return

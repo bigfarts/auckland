@@ -42,19 +42,51 @@ function span(c,l,r,trough=false){
   return {a,d,lowest,drip}
 }
 
+function sampleRim(c){
+  const {e,skin,over}=c
+  if(!c.points){
+    c.points=c.cuts.map(t=>rimPoint(e,skin,over,t,skin.style))
+    const along=p=>(p.u-e.cx)*e.nz-(p.v-e.cz)*e.nx
+    c.start=along(c.points[0])
+    c.width=along(c.points.at(-1))-c.start
+  }
+}
+
+// A low corner on an otherwise rising wall can trim a surveyed head
+// across the whole elevation. Fit only accepted upper lights, keeping
+// the entire weather cap behind both the rake and the lip of the eave.
+export function fitUpperLights(c,windows,slots){
+  if(c.offset||!c.skin.style||c.skin.sideAt||c.header||!slots)return
+  for(const win of windows){
+    if(!win.panes||win.boxHood||win.screen||win.overRoof||win.cap)continue
+    const left=win.x+(c.e.w-win.w)*.5,base=win.y-win.h*.5,top=base+win.h
+    if(Math.abs(top+.181-c.high)>.0001)continue
+    const row=slots.find(([l,r,a])=>Math.abs(l*.01-left)<.001&&
+      Math.abs((r-l)*.01-win.w)<.001&&Math.abs(a*.01-base)<.001)
+    if(!row||row[3]*.01-top<.018)continue
+    sampleRim(c)
+    if(c.width<=.251)continue
+    const {lowest}=span(c,win.l-.121,win.r+.121)
+    // 198 mm soffit, 85 mm casing and cap, 22 mm separation.
+    // Keep the cut below the plate and a positive folded head return.
+    const end=Math.min(row[3]*.01,c.high-.057,lowest-c.low-.305)
+    if(!(end>top+.017))continue
+    win.seedY=win.y
+    win.y=(base+end)*.5
+    win.h=end-base
+    win.c=end+.043
+    if(win.fold)win.fold.c=Math.min(win.c+.065,c.high-.005)
+  }
+}
+
 // Keep door centres, thresholds and the roof fixed. Leave a stop under
 // the actual trough, and account for the depth of the canopy either side.
 // No porch allowance is needed where an upper balcony already covers it.
 export function fitLeaf(c,x,w,y,height,minimum,s=null,suburban=false){
   let occupied
   if(c&&(y+height>=c.high-.716||s&&(s.lean||s.room<3.077))){
-    const {e,skin,over,low}=c
-    if(!c.points){
-      c.points=c.cuts.map(t=>rimPoint(e,skin,over,t,skin.style))
-      const along=p=>(p.u-e.cx)*e.nz-(p.v-e.cz)*e.nx
-      c.start=along(c.points[0])
-      c.width=along(c.points.at(-1))-c.start
-    }
+    const {low}=c
+    sampleRim(c)
     if(c.width>.251){
       const edge=x+c.offset
       occupied=span(c,edge-w*.5,edge+w*.5,true)

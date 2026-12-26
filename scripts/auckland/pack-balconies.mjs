@@ -56,7 +56,12 @@ for(const [[key,id,stamp,base,wall,peak,kind,levels,view],score] of data){
   table.delete(id)
   if(strips){
     assert(score[3]>=14)
-    if(score.length===10){
+    if(score.length===13){
+      const [n,span,min,,max,gap,outer,slope,count,error,direct,width,step]=score
+      assert(n>=Math.max(13,2.65*view[5])&&span>=Math.floor(view[5]*730)&&max<=-190)
+      assert(max-min<=53&&gap<=1100&&outer>=5&&slope<=240&&count>=28&&error<=16)
+      assert(direct>=Math.max(9,1.8*view[5])&&width>=Math.floor(view[5]*700)&&step<=960)
+    }else if(score.length===10){
       const [n,span,min,,max,gap,outer,slope,count,error]=score
       assert(n>=Math.max(10,2.1*view[5])&&span>=Math.floor(view[5]*680)&&max<=-150)
       assert(max-min<=67&&gap<=925&&outer>=3&&slope>=90&&count>=16&&error<=25)

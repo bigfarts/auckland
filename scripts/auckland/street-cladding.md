@@ -252,6 +252,24 @@ python3 scripts/auckland/gabled-tier.py "$LAS/BB32_0631.laz" --output "$TMPDIR/g
 node test/architecture-tiers.mjs --gable-returns "$TMPDIR/gable.json"
 ```
 
+## Gable returns and raised heads
+
+The brick shoulders and middle weatherboards at four more roof edges continue to the inclined soffit. Sequence 3587601 (6 October 2020) shows this on 4100183 edge 11 and 4100186 edge 2 in frames 38–39, and on 4100198 edges 3 and 5 in frames 32–33 and 33–34 respectively. To check, rectify the wall above each upstairs opening. The eight views give board spacings of 139–147 mm in a strip 6–90 cm above the head. The change to sky falls 1.44–1.56 m above the head at the centre of each strip. These are apparent heights on the wall plane. The projecting verge and parallax make the laser a better reference for the roof itself.
+
+The 2024 LINZ Auckland point cloud BB32_0631 shows a high return around a low roof at 4100183 and two parallel street gables ahead of a larger hip and a low side wing at 4100198. The upper and lower ridges reach about 7.25 and 4.30 m above the 41.10 m survey datum at the first house and 7.57 and 4.36 m above 41.60 m at the second. The front crests are about 6.73, 6.64 and 6.66 m above their respective datums. The renderer uses the registered survey ring, the fitted pitches and a shared seam. Where the seam turns, the intermediate points are centimetres east and south of endpoint B, ordered towards A. An empty list of turns still selects the actual two polygons because extending a straight cut can cross another wing. Both the street mesh and distant silhouette use the same roof and vertical joins.
+
+The replay fits two orthogonal slope directions and intercepts per tier. It uses 2,513 single-return building measurements inside the rings and excludes whole square metres from regression. On the reserved 336 and 300 points the mean absolute height errors fall from 57.6 to 12.8 cm and from 35.5 to 10.2 cm respectively. Median errors are 3.0 and 2.5 cm. In all, 601 of 636 reserved points agree within 10 cm. Topology, seam positions and approximate wall plates were interpreted from the same observations. This checks height interpolation within the flight. Some low edge hits remain well below the continuous model. In particular the fronts of the two gables at 4100198 appear closer to one plane in the returns than in the archived perimeter. The eave projection, depth of each wall and hidden parts of the return remain estimates. The measurements do not change the footprint, approach or entrance.
+
+A conservative opening fit previously used the lowest corner to limit all measured windows on a wall. Each eligible upper opening now also checks the actual lip and underside of the roof along the casing. The complete heads of three upstairs lights at 4075714 (Selwyn Road, sequence 3644289, 23 May 2021, frames 99–100), one at 4100183 and two at 4100198 are clear. The window at 4100441 (3587601, frames 25–26) regains 5 cm but still stops under the soffit. The low clearances at 3728302, 4100425 and 4102684 remain. The glass and joints are checked at both walking detail levels.
+
+Use the dependencies for the earlier roof replay and Shapely 2. The optional output contains the held-out returns followed by a front strip used only for a local comparison. The strip includes some fitting points. No images are emitted.
+
+```sh
+python3 scripts/auckland/front-gables.py "$LAS/BB32_0631.laz" --photos "$KARTAVIEW" --output "$TMPDIR/front.json"
+node test/architecture-tiers.mjs --all --front-returns "$TMPDIR/front.json"
+node test/street-cladding.mjs
+```
+
 ## Local replay
 
 Use Python 3 with NumPy and OpenCV, and a local cache of public processed photos, named by numeric photo ID. The existing [reference helper](reference.py) can obtain the specified frames from KartaView where they remain public. Inspect the metadata and source licence before acquiring new views.

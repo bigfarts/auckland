@@ -53,16 +53,17 @@ export function tierRoof(b,row,outline,base,style,tint,skin='roof'){
     const lines=edges(part)
     const cover=skin==='panTiles'&&Math.abs(plan.survey?.[1]??0)<17?'roof':skin
     const h=roof(b,part,[],lines,base+plan.wall,base+plan.peak,style,tint,b.level<2,cover,plan.survey,outline)
-    const wall=lines.pop()
+    const joints=row.turns&&lines.splice(-1-row.turns.length)
+    const wall=joints?joints[0]:lines.pop()
     for(const e of lines)e.tier=h
-    return {h,lines,wall}
+    return {h,lines,wall,joints}
   }
   const joint=row.gable&&divideRoof(row.gable,high)
   const upper=wing(joint?.high??high,row.high),lower=wing(low,row.low)
   // The lower barge ends at the face of the high wall. The upper
   // barge instead wraps the corner like any other outside eave.
   if(b.level<3){
-    lower.lines[0].left=abut(lower.lines[0],lower.wall)
+    lower.lines[0].left=abut(lower.lines[0],lower.joints?.at(-1)??lower.wall)
     lower.lines.at(-1).right=abut(lower.lines.at(-1),lower.wall)
   }
   if(joint){
@@ -95,8 +96,13 @@ export function closeTier(b,tier,base,p,over){
     const {body,wallCourse}=tier.head.shared
     closeTier(b,tier.head,base,{...p,body,wallCourse,brick:false,material:'siding'},Math.min(over??.18,.18))
   }
+  if(tier.upper.joints){
+    for(const e of tier.upper.joints)closeJoint(b,tier,base,p,over,e)
+  }else closeJoint(b,tier,base,p,over,tier.upper.wall)
+}
+
+function closeJoint(b,tier,base,p,over,e){
   const {upper,lower,shared}=tier
-  const e=upper.wall
   const cuts=upper.h.bends?.(e)||[0,1]
   for(const t of lower.h.bends?.(e)??[]){
     if(cuts.every(v=>Math.abs(t-v)*e.w>.001))cuts.push(t)
@@ -111,13 +117,17 @@ export function closeTier(b,tier,base,p,over){
   function station(t){
     const x=e.x+(e.u-e.x)*t,z=e.z+(e.v-e.z)*t
     const h=upper.h(x,z),y=lower.h(x,z)
-    const u=x+e.nx*.158,v=z+e.nz*.158
+    // Mitre the apron around a return so the two strips use the same
+    // folded corner, including the lower roof elevation at the tip.
+    const end=upper.joints&&(t===0?e.left:t===1?e.right:null)
+    const nx=end?end[0]:e.nx,nz=end?end[1]:e.nz
+    const u=x+nx*.158,v=z+nz*.158
     const uv=height=>lap?[lap.first+(height-base)/lap.span,t*e.w/2.4]:[t*e.w/tile,clay+(height-base)/tile]
     const near=Math.min(.457,.357*(h-y))
     return {hi:[x,h,z],lo:[x,y,z],hu:uv(h),lu:uv(y),
       mid:[x,h-near,z],mu:uv(h-near),
-      down:[u,lower.h(u,v)+.026,v],turn:[x+e.nx*.031,y+.037,z+e.nz*.031],
-      cover:[x+e.nx*.031,y+.167,z+e.nz*.031]}
+      down:[u,lower.h(u,v)+.026,v],turn:[x+nx*.031,y+.037,z+nz*.031],
+      cover:[x+nx*.031,y+.167,z+nz*.031]}
   }
   let a=station(0),stop=1
   for(let i=1;i<cuts.length;i++){

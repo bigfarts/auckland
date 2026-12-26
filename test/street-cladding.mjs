@@ -77,6 +77,33 @@ function checkLights(batch,m,records){
       }
       return false
     }
+    // Locate the upper panels on the actual rake, independently
+    // of the colours on the wall, the window head and the trim.
+    const rake=[
+      [4100183,14794,1.47,3.96,6.73], [4100186,14801.4,2.22,4.95,6.675],
+      [4100198,14846.2,.80,2.95,6.64], [4100198,14840.3,2.13,4.28,6.66]
+    ].find(([id,x])=>m.id===id&&Math.abs(x-e.x)<.001)
+    if(rake){
+      const [,,left,right,crest]=rake
+      const high=name=>{
+        const {p,i}=batch.batches.get(name),nodes=[]
+        for(const j of new Set(i)){
+          const x=p[3*j]+batch.ox-e.x,z=p[3*j+2]+batch.oz-e.z
+          const d=x*e.nx+z*e.nz,u=x*e.nz-z*e.nx,h=p[3*j+1]-m.r[2]*.1
+          if(Math.abs(d)<.034&&h>5.46&&u>.023&&u<e.w-.023)nodes.push({u,h})
+        }
+        return nodes
+      }
+      const siding=high('siding'),brick=high('homeBrick')
+      assert(siding.length>=(batch.level?3:45)&&brick.length>=2)
+      assert(Math.abs(Math.max(...siding.map(p=>p.h))-crest)<.02)
+      for(const join of [left,right]){
+        assert(siding.some(p=>Math.abs(p.u-join)<.013))
+        assert(brick.some(p=>Math.abs(p.u-join)<.013))
+      }
+      assert(siding.every(p=>p.u>=left-.013&&p.u<=right+.013))
+      assert(brick.every(p=>p.u<=left+.013||p.u>=right-.013))
+    }
     if(m.id===4100186&&Math.abs(e.x-14806.3)<.001){
       // The exposed light replaces a guessed full-height slider.
       // The measured two-tier roof clears the complete head.
@@ -109,6 +136,14 @@ function checkLights(batch,m,records){
     for(const [l,r,a,c,posts,rails,divider,sideRail] of slots){
       const low=a*.01,top=c*.01
       assert(find('housePane',l*.01-.01,r*.01+.01,low,top),`Glass ${m.id} at level ${batch.level}`)
+      // Actual glass overlaps each rebate by 1 cm. Confirm the six
+      // former clips reach their heads. The remaining low eaves keep
+      // the clearance imposed by the inner plate or projecting lip.
+      const stop=[[4100441,97,4.91425],[4100425,441,4.779],[4102684,402,4.5695],[3728302,266,2.5222]]
+        .find(([id,x])=>m.id===id&&x===l)
+      if(stop||[4075714,4100183,4100198].includes(m.id)){
+        assert(find('housePane',l*.01-.01,r*.01+.01,low-.01,stop?.[2]??top+.01,true))
+      }
       for(const x of posts){
         const t=x*.01
         const halves=divider?[divider*.01]:[.023,.031]

@@ -1,6 +1,7 @@
 // Small page-local records fitted to measured jumps in the LINZ surface.
 // Decode only pages in use. In particular, do not unpack the entire
 // survey in every worker at startup.
+import {within,nearSegment} from './world-math.js'
 import {passageStep} from './architecture-passage-stamp.js'
 import {wingPages} from './architecture-wing-data.js'
 import {splitPages} from './architecture-split-data.js'
@@ -112,6 +113,30 @@ export function divideRoof(row,outline){
     for(let i=1+(l>>8);i<=((r-1)>>8);i++)part.push(outline[i%n])
     part.push(q)
     return part
+  }
+  // An upper return can step into a lower wing and then turn back
+  // inside the plan. Share its corners, in cm relative to the first
+  // joint, between both roof meshes and the opening sampler.
+  if(row.turns){
+    const bends=row.turns.map(([x,z])=>[B[0]+x*.01,B[1]+z*.01])
+    const high=ring(a,b,A,B).concat(bends)
+    const low=ring(b,a,B,A).concat(bends.slice().reverse())
+    const chain=[B,...bends,A],path=low.flat(),upper=high.flat()
+    const nearest=(line,x,z)=>{
+      let gap=Infinity
+      for(let i=1;i<line.length;i++)
+        gap=Math.min(gap,nearSegment(x,z,...line[i-1],...line[i]))
+      return gap
+    }
+    const distance=(x,z)=>{
+      const gap=Math.sqrt(nearest(chain,x,z))
+      // Exactly on an outer wall, use that wing rather than the
+      // winding test's arbitrary choice at a boundary vertex.
+      if(within(path,x,z))return -gap
+      if(within(upper,x,z))return gap
+      return nearest(low,x,z)<nearest(high,x,z)?-gap:gap
+    }
+    return {high,low,distance}
   }
   const dx=A[0]-B[0],dz=A[1]-B[1],span=Math.hypot(dx,dz)
   const distance=(x,z)=>((x-A[0])*dz-(z-A[1])*dx)/span

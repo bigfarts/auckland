@@ -4,7 +4,7 @@ import {facetTag,shallowFacets} from './architecture-facet-planes.js'
 import {nativeRoofs} from './architecture-native.js'
 import {stackCover} from './architecture-stack-covers.js'
 import {continuousRoof} from './architecture-stack-survey.js'
-import {fitLeaf,rimPoint} from './architecture-lintels.js'
+import {fitLeaf,fitUpperLights,rimPoint} from './architecture-lintels.js'
 import {appearanceFor} from './architecture-appearance.js'
 import {mappedWall} from './architecture-house-wall.js'
 import {surveyTone} from './architecture-colour.js'
@@ -652,6 +652,7 @@ function openingPlan(b,e,p,layout,grade,bottom,high,rows,main,street,steps,party
       }
     }
   }
+  if(eaves&&seen?.windows)fitUpperLights(eaves,windows,seen.windows)
   return fitDoor(result,p,high,eaves,detail)
 }
 
@@ -720,7 +721,7 @@ function openings(b,e,p,layout,plan,grade,high,street){
   for(const win of windows){
     const {x,y,w,h}=win
     const from=b.batches.get('housePane')?.u.length??0
-    withSeed(hash(x,y,p.id),()=>{
+    withSeed(hash(x,win.seedY??y,p.id),()=>{
       if(win.projected&&projectingBay(b,p,x,win.base,Math.min(win.step,w+.841),
         Math.min(win.covered?2.977:3.438,win.storey),win.covered))return
       if(street&&p.bungalow)eyebrow(b,p,win,plan)
@@ -1131,7 +1132,11 @@ function drawResidence(b,m,outline,lines,low,under,roofColour,baseTrims){
     const depth=crowded?.046:over
     const wing=layout?.wing?.front
     const wingFace=wing&&wing.x===e.x&&wing.z===e.z
-    const eaves=full&&!inset&&!combined&&(main||wingFace)?
+    const bands=full&&p.claddingBands&&tiers?.fronts?.some(k=>{
+      const f=lines[k]
+      return f.x===e.x&&f.z===e.z&&f.u===e.u&&f.v===e.v
+    })&&p.claddingBands.every(q=>!q.upper&&(q.paint.brick||q.paint.material==='siding'))
+    const eaves=full&&!inset&&!combined&&(main||wingFace||p.observedWindows?.windows)?
       {e:rim,skin,over:depth,low,high:height,water,header,cuts:pitchStations(rim,skin,header),offset:0}:null
     const reference=patternEdge(e)
     const accent=!corner&&!local?.wall&&!p.mappedWall&&p.modern&&!main&&w>=1.14&&noise(reference.cx,reference.cz,p.id+403)<.413
@@ -1207,7 +1212,7 @@ function drawResidence(b,m,outline,lines,low,under,roofColour,baseTrims){
       foundation(b,p,band,l,r,bottom,grade,plan,party==null&&under==null?height:null)
       // A brick gable has no level soffit here. Omit the deep horizontal
       // frieze, leaving room for a narrow drip at a change of material.
-      const raked=!b.level&&p.brick&&!accent&&!p.shed&&!local&&!inset&&!combined&&skin.style&&
+      const raked=bands||!b.level&&p.brick&&!accent&&!p.shed&&!local&&!inset&&!combined&&skin.style&&
         (eaves?.cuts??pitchStations(rim,skin,header)).some(t=>
           skin(rim.x+t*(rim.u-rim.x),rim.z+t*(rim.v-rim.z))>low+height+.246)
       // Continuous brickwork reaches the coping. Leave the actual
@@ -1215,7 +1220,7 @@ function drawResidence(b,m,outline,lines,low,under,roofColour,baseTrims){
       const head=extended?profiles.coping-copingDepth:height
       wall(b,e,coat,l,r,bottom,head,street,accent,plan?.cuts,raked)
       if(!combined)shadeEave(b,p,e,foot,bottom,head,p.material==='siding'&&street&&!accent,grade,
-        raked&&finish.material==='archBrick')
+        bands||raked&&finish.material==='archBrick')
       if(!facade){
         // Blank sides of a one-bay garage lose their cladding detail
         // here. Keep the outlet at its walking-scale corner.
@@ -1249,7 +1254,7 @@ function drawResidence(b,m,outline,lines,low,under,roofColour,baseTrims){
     const panel=accent&&!local&&face.material!=='siding'
     const lining=panel?'batten':face.material
     const tone=panel?p.accent:face.body
-    const laps=panel?accentCourse:face.course
+    const laps=bands?{bands:p.claddingBands,low,soffit:p.body}:panel?accentCourse:face.course
     if(depth<over)(shortEaves??=new Set()).add(j)
     const first=water?.runs.length
     fascia(b,rim,low+height,skin,tone,p.trim,full||!p.shed||surveyedRim!=null,!skin.style,lining,depth,street?gable:null,header,laps,water,eaves)
